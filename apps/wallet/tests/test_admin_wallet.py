@@ -47,7 +47,7 @@ def wallet_on(settings):
 
 
 def make_citizen(world, n: int, *, name: str | None = None) -> CitizenAccount:
-    user = User.objects.create_user(username=f"citizen.w{n}", name=name or f"Citizen {n}", password="48213957")
+    user = User.objects.create_user(username=f"citizen.w{n}", name=name or f"Citizen {n}", password="Nela@4821")
     ref = world.ref("kolakaluru")
     RoleAssignment.objects.assign(user, CITIZEN_ROLE, AreaRef(AreaLevel.VILLAGE, ref.id))
     email, mobile = f"person{n}@gmail.com", f"9{n:09d}"

@@ -30,7 +30,7 @@ pytestmark = pytest.mark.django_db
 
 BASE = "/api/v1/admin/citizen-accounts/"
 FIND = BASE + "find/"
-PASSWORD = "48213957"
+PASSWORD = "Nela@4821"
 OFFICIALS = [
     "da_guntur", "da_krishna", "ma_tenali", "ma_mangalagiri", "ma_gannavaram", "va_kolakaluru", "va_nandivelugu",
     "va_kaza", "va_nidamanuru", "pm_kolakaluru", "pm_nandivelugu", "pm_kaza", "pm_nidamanuru",
@@ -241,7 +241,7 @@ def test_the_new_email_is_confirmed_through_forgot_password(admin, api, citizen,
     entry = AuditLog.objects.get(action="citizen.email_set_by_admin")
     assert entry.data == {"from": "l***@gmail.com", "to": "n***@gmail.com", "reason": "Lost the email"}
 
-    reset = {"login": "9876543210", "code": old_code, "new_password": "71935284"}
+    reset = {"login": "9876543210", "code": old_code, "new_password": "Vana#7193"}
     stale = api().post("/api/v1/citizen/auth/password/reset/", reset, format="json")
     assert err(stale) == "code_expired"  # codes sent before stop working
 

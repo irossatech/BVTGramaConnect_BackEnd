@@ -30,7 +30,7 @@ pytestmark = pytest.mark.django_db
 
 V1 = "/api/v1"
 A = {"name": "లక్ష్మి దేవి", "mobile": "9876543210", "email": "Lakshmi.Devi@gmail.com", "password": "Kaza-wallet-4821"}
-B = {"name": "Ravi Kumar", "mobile": "9123456780", "email": "ravi.kumar@example.org", "password": "31957284"}
+B = {"name": "Ravi Kumar", "mobile": "9123456780", "email": "ravi.kumar@example.org", "password": "Kona!3195"}
 A_NEW_PASSWORD, A_NEW_EMAIL, A_NEW_MOBILE = "Nava-wallet-7319", "lakshmi.kotha@example.org", "9988776655"
 B_NEW_EMAIL, WRONG = "ravi.new@example.org", "wrong-guess-2026"
 

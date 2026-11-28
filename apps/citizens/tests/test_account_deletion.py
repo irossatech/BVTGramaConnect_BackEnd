@@ -37,7 +37,7 @@ DELETE_WITH_CODE = "/api/v1/citizen/auth/delete/"
 FORGOT = "/api/v1/citizen/auth/password/forgot/"
 ACCOUNT = "/api/v1/citizen/account/"
 LOGIN = "/api/v1/citizen/auth/login/"
-PASSWORD = "48213957"
+PASSWORD = "Nela@4821"
 K, S = WalletEntry.Kind, WalletEntry.Status
 
 

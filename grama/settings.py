@@ -465,9 +465,10 @@ AXES_DISABLE_ACCESS_LOG = True
 AXES_VERBOSE = False
 AXES_ENABLE_ACCESS_FAILURE_LOG = True
  
-# Citizens' wallet accounts have their own password rule (D15, BVTGC-123): at least 8 characters of any kind,
-# not a common password, not like the name or email, not the mobile number. The officials' rule above
-# (AUTH_PASSWORD_VALIDATORS: 12 characters with the composition) is never used for them, nor this one for officials.
+# Citizens' wallet accounts have their own password rule (D15, BVTGC-123; composition since BVTGC-203): at least
+# 8 characters with a capital letter, a small letter, a number and a special character, not a common password,
+# not like the name or email, not the mobile number. The officials' rule above (AUTH_PASSWORD_VALIDATORS: 12
+# characters with the same composition) is never used for them, nor this one for officials.
 CITIZEN_PASSWORD_MIN_LENGTH = env.int("CITIZEN_PASSWORD_MIN_LENGTH", default=8)
 CITIZEN_PASSWORD_VALIDATORS = [
     {
@@ -478,6 +479,7 @@ CITIZEN_PASSWORD_VALIDATORS = [
         "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
         "OPTIONS": {"min_length": CITIZEN_PASSWORD_MIN_LENGTH},
     },
+    {"NAME": "apps.accounts.validators.PasswordCompositionValidator"},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "apps.citizens.passwords.NotTheMobileNumberValidator"},
 ]
