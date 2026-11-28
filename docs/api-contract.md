@@ -1633,7 +1633,7 @@ An optional account for citizens, used **only for the wallet of points and refer
 | `name` | 1 to 100 characters, Telugu or English |
 | `mobile` | 10 digits starting with 6, 7, 8 or 9, without `+91` (`mobile_validator`) |
 | `email` | A valid address, at most 254 characters, stored in lower case. Gmail addresses that differ only by dots or a `+` part before the @ count as the same email |
-| `password` | At least 8 characters of any kind (numbers only is fine); very common passwords, and passwords too close to the name, email or mobile number, are refused with `400 validation_error` on `password`. The app checks "confirm password" itself; the server gets one password |
+| `password` | At least 8 characters with at least one capital letter, one small letter, one number and one special character (anything that is not a letter, a number or a space, such as `@ # $ % & * ! ?`; BVTGC-203); very common passwords, and passwords too close to the name, email or mobile number, are refused with `400 validation_error` on `password`. A password missing some kinds gets one message naming all of them ("The password needs at least a capital letter (A-Z), a special character such as @ # $ % & * ! ?."). The same rule applies to `new_password` of the password change and the forgotten-password reset; existing passwords keep working. The app checks "confirm password" itself; the server gets one password |
 | `village_id` | An active village; in the pilot mandals while the pilot runs |
 | `age_confirmed` | Must be `true` (`400 age_required`) |
 | `consent_version` | The current `wallet_consent_version` from `GET /app-config/` (`400 validation_error` otherwise: the app reloads the notice) |

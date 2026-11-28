@@ -1,8 +1,8 @@
-"""The password rule of citizens' wallet accounts (requirements D15, FR-13; BVTGC-123).
+"""The password rule of citizens' wallet accounts (requirements D15, FR-13; BVTGC-123, BVTGC-203).
 
-At least 8 characters of any kind (numbers only are fine), not a common password, not too like the
-name or the email, and not containing the mobile number. settings.CITIZEN_PASSWORD_VALIDATORS holds
-the list. It is checked only here, never through accounts.credentials.check_new_password, which applies
+At least 8 characters with a capital letter, a small letter, a number and a special character (the
+officials' PasswordCompositionValidator), not a common password, not too like the name or the email,
+and not containing the mobile number. settings.CITIZEN_PASSWORD_VALIDATORS holds the list. It is checked only here, never through accounts.credentials.check_new_password, which applies
 the officials' rule; the global AUTH_PASSWORD_VALIDATORS stay the officials' alone.
 """
 

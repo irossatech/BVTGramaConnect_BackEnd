@@ -56,7 +56,7 @@ def err(response) -> str:
 
 def make_citizen(world, n: int, *, name: str | None = None, language: str = "te", phone: str | None = None) -> CitizenAccount:
     user = User.objects.create_user(
-        username=f"citizen.s{n}", name=name or f"Citizen {n}", password="48213957", preferred_language=language
+        username=f"citizen.s{n}", name=name or f"Citizen {n}", password="Nela@4821", preferred_language=language
     )
     ref = world.ref("kolakaluru")
     RoleAssignment.objects.assign(user, CITIZEN_ROLE, AreaRef(AreaLevel.VILLAGE, ref.id))
