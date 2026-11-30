@@ -31,7 +31,7 @@ pytestmark = pytest.mark.django_db
 LOGIN = "/api/v1/citizen/auth/login/"
 FORGOT = "/api/v1/citizen/auth/password/forgot/"
 RESET = "/api/v1/citizen/auth/password/reset/"
-PASSWORD = "48213957"
+PASSWORD = "Nela@4821"
 
 
 @pytest.fixture
@@ -174,7 +174,7 @@ def test_every_step_answers_the_same_for_every_login(api, world, citizen, mailou
     blocked = make_citizen(world, n=2, email="suresh@gmail.com", mobile="9876500002")
     User.objects.filter(pk=blocked.user_id).update(is_active=False)
     runs = {
-        login: code_journey(login, FORGOT, RESET, new_password="71935284")
+        login: code_journey(login, FORGOT, RESET, new_password="Vana#7193")
         for login in ["9876543210", "nobody@gmail.com", "9000000000", "suresh@gmail.com"]
     }
     assert len({tuple(run) for run in runs.values()}) == 1, runs
@@ -213,10 +213,10 @@ def reset_code(api, mailoutbox, login="9876543210") -> str:
 def test_a_reset_sets_the_new_password_and_ends_every_other_login(api, citizen, mailoutbox):
     old = issue_tokens(citizen.user)
     code = reset_code(api, mailoutbox)
-    response = api().post(RESET, {"login": "lakshmi.devi@gmail.com", "code": code, "new_password": "71935284"}, format="json")
+    response = api().post(RESET, {"login": "lakshmi.devi@gmail.com", "code": code, "new_password": "Vana#7193"}, format="json")
     assert response.status_code == 200 and set(response.json()) == {"access", "refresh", "account"}
     assert err(log_in(api, "9876543210")) == "invalid_credentials"  # the old password no longer works
-    assert log_in(api, "9876543210", "71935284").status_code == 200
+    assert log_in(api, "9876543210", "Vana#7193").status_code == 200
     refreshed = api().post("/api/v1/auth/refresh/", {"refresh": old["refresh"]}, format="json")
     assert (refreshed.status_code, err(refreshed)) == (401, "session_revoked")
     assert mailoutbox[-1].subject == "మీ గ్రామ కనెక్ట్ పాస్‌వర్డ్ మారింది"  # the notice
@@ -238,7 +238,7 @@ def test_a_login_counts_the_day_and_a_refused_one_does_not(api, world, citizen):
 def test_a_reset_counts_the_day(api, citizen, mailoutbox):
     """BVTGC-154: the reset signs the app in, so it is a day of using it."""
     code = reset_code(api, mailoutbox)
-    response = api().post(RESET, {"login": "9876543210", "code": code, "new_password": "71935284"}, format="json")
+    response = api().post(RESET, {"login": "9876543210", "code": code, "new_password": "Vana#7193"}, format="json")
     assert response.status_code == 200
     assert list(citizen.active_days.values_list("day", flat=True)) == [timezone.localdate()]
 
@@ -248,21 +248,22 @@ def test_a_reset_ends_a_lockout(api, citizen, mailoutbox):
         log_in(api, "9876543210", "wrong-pass")
     assert err(log_in(api, "9876543210")) == "locked_out"
     code = reset_code(api, mailoutbox)
-    api().post(RESET, {"login": "9876543210", "code": code, "new_password": "71935284"}, format="json")
-    assert log_in(api, "9876543210", "71935284").status_code == 200
+    api().post(RESET, {"login": "9876543210", "code": code, "new_password": "Vana#7193"}, format="json")
+    assert log_in(api, "9876543210", "Vana#7193").status_code == 200
 
 
 def test_a_reset_confirms_an_email_the_super_admin_set(api, citizen, mailoutbox):
     CitizenAccount.objects.filter(pk=citizen.pk).update(email_verified_at=None)
     code = reset_code(api, mailoutbox)
-    api().post(RESET, {"login": "9876543210", "code": code, "new_password": "71935284"}, format="json")
+    api().post(RESET, {"login": "9876543210", "code": code, "new_password": "Vana#7193"}, format="json")
     citizen.refresh_from_db()
     assert citizen.email_verified_at is not None
 
 
-@pytest.mark.parametrize("new_password", ["1234567", "12345678", "ab9876543210"])
+@pytest.mark.parametrize("new_password", ["1234567", "12345678", "Ab#9876543210", "vana#7193", "Vana71935", "87264519"])
 def test_the_new_password_follows_the_citizen_rule(api, citizen, mailoutbox, new_password):
-    # Too short; common; holds the mobile number, found by its keyed hash (the number is not stored).
+    # Too short; common; holds the mobile number, found by its keyed hash (the number is not stored);
+    # no capital; no special character; digits only (BVTGC-203).
     code = reset_code(api, mailoutbox)
     response = api().post(RESET, {"login": "9876543210", "code": code, "new_password": new_password}, format="json")
     assert response.status_code == 400 and err(response) == "validation_error"
@@ -272,15 +273,15 @@ def test_the_new_password_follows_the_citizen_rule(api, citizen, mailoutbox, new
 def test_a_wrong_code_counts_down_and_an_unknown_login_reads_as_expired(api, citizen, mailoutbox):
     code = reset_code(api, mailoutbox)
     wrong = "000000" if code != "000000" else "111111"
-    response = api().post(RESET, {"login": "9876543210", "code": wrong, "new_password": "71935284"}, format="json")
+    response = api().post(RESET, {"login": "9876543210", "code": wrong, "new_password": "Vana#7193"}, format="json")
     assert (err(response), response.json()["error"]["attempts_left"]) == ("code_wrong", 4)
-    response = api().post(RESET, {"login": "nobody@gmail.com", "code": code, "new_password": "71935284"}, format="json")
+    response = api().post(RESET, {"login": "nobody@gmail.com", "code": code, "new_password": "Vana#7193"}, format="json")
     assert (response.status_code, err(response)) == (400, "code_expired")
 
 
 def test_a_reset_code_works_once(api, citizen, mailoutbox):
     code = reset_code(api, mailoutbox)
-    body = {"login": "9876543210", "code": code, "new_password": "71935284"}
+    body = {"login": "9876543210", "code": code, "new_password": "Vana#7193"}
     assert api().post(RESET, body, format="json").status_code == 200
     response = api().post(RESET, body, format="json")
     assert err(response) == "code_expired"
@@ -289,7 +290,7 @@ def test_a_reset_code_works_once(api, citizen, mailoutbox):
 def test_nothing_personal_in_full_in_the_answers_or_the_audit(api, citizen, mailoutbox):
     log_in(api, "9876543210")
     code = reset_code(api, mailoutbox)
-    answer = api().post(RESET, {"login": "9876543210", "code": code, "new_password": "71935284"}, format="json").json()
+    answer = api().post(RESET, {"login": "9876543210", "code": code, "new_password": "Vana#7193"}, format="json").json()
     stored = json.dumps(answer) + json.dumps(list(AuditLog.objects.values()), default=str, ensure_ascii=False)
-    for secret in ("9876543210", "lakshmi.devi@gmail.com", code, "71935284", PASSWORD):
+    for secret in ("9876543210", "lakshmi.devi@gmail.com", code, "Vana#7193", PASSWORD):
         assert secret not in stored, secret

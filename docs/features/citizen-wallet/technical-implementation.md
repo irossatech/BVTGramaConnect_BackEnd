@@ -317,7 +317,7 @@ Citizens stay out of the officials' user lists without extra code: `authz.manage
 - **What:** `POST /citizen/auth/signup/`, `/signup/resend/`, `/signup/verify/` (contract section 21), and the citizen password rule.
 - **Where:** `apps/citizens/views_account.py` (new), `apps/citizens/services_account.py` (new, the only writer of accounts), `apps/citizens/passwords.py` (new), `apps/citizens/urls.py`, `grama/settings.py`.
 - **How (the password rule, D15):**
-  - a separate list, `CITIZEN_PASSWORD_VALIDATORS`: `MinimumLengthValidator` (`CITIZEN_PASSWORD_MIN_LENGTH`, 8), `CommonPasswordValidator`, `UserAttributeSimilarityValidator` on the name and the email, and a small validator refusing the mobile number itself;
+  - a separate list, `CITIZEN_PASSWORD_VALIDATORS`: `MinimumLengthValidator` (`CITIZEN_PASSWORD_MIN_LENGTH`, 8), the officials' `PasswordCompositionValidator` (a capital, a small letter, a number and a special character; BVTGC-203), `CommonPasswordValidator`, `UserAttributeSimilarityValidator` on the name and the email, and a small validator refusing the mobile number itself;
   - checked with `validate_password(password, user, password_validators=get_password_validators(settings.CITIZEN_PASSWORD_VALIDATORS))`, never `credentials.check_new_password`;
   - the global `AUTH_PASSWORD_VALIDATORS` stay as they are; a test proves an official still needs 12 characters with the composition rule.
 - **How (sign-up):**

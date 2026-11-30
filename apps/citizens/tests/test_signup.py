@@ -46,7 +46,7 @@ def form(world, **changes) -> dict:
         "name": "లక్ష్మి దేవి",
         "mobile": "98765 43210",
         "email": "Lakshmi.Devi@gmail.com",
-        "password": "48213957",  # numbers only, 8 long: allowed for citizens (D15)
+        "password": "Nela@4821",  # 9 long with all four kinds: enough for a citizen (D15, BVTGC-203)
         "village_id": world.ref("kolakaluru").id,
         "age_confirmed": True,
         "consent_version": "2026-11-25",
@@ -108,7 +108,7 @@ def test_a_citizen_signs_up_with_the_email_code(api, world, wallet_on, mailoutbo
     row = CitizenAccount.objects.select_related("user").get()
     assert row.email_key == "lakshmidevi@gmail.com" and row.mobile_hash == hash_mobile("9876543210")
     assert row.email_verified_at is not None and row.consent_version == "2026-11-25"
-    assert row.user.check_password("48213957") and row.user.name == "లక్ష్మి దేవి"
+    assert row.user.check_password("Nela@4821") and row.user.name == "లక్ష్మి దేవి"
     assert authz.is_citizen_account(row.user) and authz.can(row.user, "wallet.use_wallet")
     assert Wallet.objects.filter(account=row).exists()
     assert not PendingSignup.objects.exists() and not VerificationCode.objects.exists()
@@ -151,9 +151,9 @@ def test_nothing_personal_in_full_in_the_answer_the_audit_or_the_database_number
         ({"mobile": "12345"}, "validation_error", "mobile"),
         ({"mobile": "5876543210"}, "validation_error", "mobile"),
         ({"email": "not-an-email"}, "validation_error", "email"),
-        ({"password": "4821395"}, "validation_error", "password"),  # 7 characters
+        ({"password": "Ne@4821"}, "validation_error", "password"),  # 7 characters, every kind
         ({"password": "12345678"}, "validation_error", "password"),  # a common password
-        ({"password": "pw9876543210"}, "validation_error", "password"),  # the mobile number inside
+        ({"password": "Pw#9876543210"}, "validation_error", "password"),  # the mobile number inside
         ({"name": ""}, "validation_error", "name"),
     ],
 )
@@ -163,6 +163,36 @@ def test_the_form_is_checked(api, world, wallet_on, mailoutbox, changes, code, f
     if field:
         assert field in response.json()["error"]["fields"]
     assert not PendingSignup.objects.exists() and not mailoutbox
+
+
+# --- The password rule (D15, BVTGC-203): 8 characters with a capital, a small letter, a number and a special one ---
+
+@pytest.mark.parametrize(
+    "password, missing",
+    [
+        ("nela@4821", ["a capital letter (A-Z)"]),
+        ("NELA@4821", ["a small letter (a-z)"]),
+        ("Nela@kona", ["a number (0-9)"]),
+        ("Nela48213", ["a special character"]),
+        ("87264519", ["a capital letter (A-Z)", "a small letter (a-z)", "a special character"]),  # digits only
+        ("xkcdqwpz", ["a capital letter (A-Z)", "a number (0-9)", "a special character"]),  # small letters only
+        ("guntur123", ["a capital letter (A-Z)", "a special character"]),  # a place and a number
+    ],
+)
+def test_the_password_needs_every_kind_of_character(api, world, wallet_on, mailoutbox, english, password, missing):
+    response = api().post(SIGNUP, form(world, password=password), format="json")
+    assert response.status_code == 400 and err(response) == "validation_error"
+    message = " ".join(response.json()["error"]["fields"]["password"])
+    assert message.startswith("The password needs at least ")
+    for part in missing:
+        assert part in message  # one message names everything missing, so it is fixed in one try
+    assert not PendingSignup.objects.exists() and not mailoutbox
+
+
+@pytest.mark.parametrize("password", ["Nela@482", "Kite@River58", "గ్రామం#Ab1"])
+def test_eight_characters_with_every_kind_are_enough(api, world, wallet_on, mailoutbox, password):
+    signed_up(api, world, mailoutbox, password=password)
+    assert CitizenAccount.objects.get().user.check_password(password)
 
 
 def test_an_inactive_village_is_refused(api, world, wallet_on):
@@ -191,7 +221,7 @@ def test_a_leading_0_does_not_make_a_wrong_number_right(api, world, wallet_on, m
 
 def test_the_officials_password_rule_is_unchanged():
     with pytest.raises(ApiError):
-        check_new_password("48213957")  # fine for a citizen, not for an official
+        check_new_password("Nela@4821")  # fine for a citizen, too short for an official
 
 
 # --- One account per number and per email ------------------------------------------------------------------

@@ -92,7 +92,7 @@ OFFICIAL_ROUTES = [(route, method, url) for route, method, url in api_routes() i
 @pytest.fixture
 def citizen_client(api, world, settings):
     settings.WALLET_ENABLED = True
-    user = User.objects.create_user(username="citizen.scope", name="Citizen", password="48213957")
+    user = User.objects.create_user(username="citizen.scope", name="Citizen", password="Nela@4821")
     now = timezone.now()
     account = CitizenAccount.objects.create(
         user=user, village_id=world.ref("kolakaluru").id, age_confirmed_at=now, consent_version="v1",

@@ -39,7 +39,7 @@ def wallet_on(settings):
 
 
 def make_citizen(world, n: int, *, phone: str = "", email: str | None = None, mobile: str | None = None) -> CitizenAccount:
-    user = User.objects.create_user(username=f"citizen.r{n}", name=f"Citizen {n}", password="48213957")
+    user = User.objects.create_user(username=f"citizen.r{n}", name=f"Citizen {n}", password="Nela@4821")
     ref = world.ref("kolakaluru")
     RoleAssignment.objects.assign(user, CITIZEN_ROLE, AreaRef(AreaLevel.VILLAGE, ref.id))
     email = email or f"citizen{n}@gmail.com"
@@ -76,7 +76,7 @@ def make_due(referral, *, active_days: int = 2) -> None:
 def test_a_friend_signing_up_with_a_code_starts_a_held_referral(api, world, wallet_on, mailoutbox):
     referrer = make_citizen(world, 1, phone="phone-a")
     body = {
-        "name": "లక్ష్మి", "mobile": "9876543210", "email": "lakshmi@gmail.com", "password": "48213957",
+        "name": "లక్ష్మి", "mobile": "9876543210", "email": "lakshmi@gmail.com", "password": "Nela@4821",
         "village_id": world.ref("kolakaluru").id, "age_confirmed": True, "consent_version": "2026-11-25",
         "referral_code": referrer.referral_code, "android_id": "phone-b",
     }
@@ -101,7 +101,7 @@ def test_the_sign_up_day_counts_for_the_active_rule(api, world, wallet_on, mailo
     Before, only opening the app (GET citizen/account/) counted, so the sign-up day was often lost."""
     referrer = make_citizen(world, 1, phone="phone-a")
     body = {
-        "name": "లక్ష్మి", "mobile": "9876543210", "email": "lakshmi@gmail.com", "password": "48213957",
+        "name": "లక్ష్మి", "mobile": "9876543210", "email": "lakshmi@gmail.com", "password": "Nela@4821",
         "village_id": world.ref("kolakaluru").id, "age_confirmed": True, "consent_version": "2026-11-25",
         "referral_code": referrer.referral_code, "android_id": "phone-b",
     }

@@ -31,7 +31,7 @@ EMAIL = "/api/v1/citizen/account/email/"
 EMAIL_VERIFY = "/api/v1/citizen/account/email/verify/"
 MOBILE = "/api/v1/citizen/account/mobile/"
 LOGIN = "/api/v1/citizen/auth/login/"
-PASSWORD = "48213957"
+PASSWORD = "Nela@4821"
 
 
 @pytest.fixture
@@ -138,20 +138,22 @@ def test_the_language_changes(api, citizen):
 
 def test_the_password_changes_and_every_other_login_ends(api, citizen, mailoutbox):
     old = issue_tokens(citizen.user)
-    response = api(citizen.user).post(PASSWORD_URL, {"current_password": PASSWORD, "new_password": "71935284"}, format="json")
+    response = api(citizen.user).post(PASSWORD_URL, {"current_password": PASSWORD, "new_password": "Vana#7193"}, format="json")
     assert response.status_code == 200 and set(response.json()) == {"access", "refresh"}
     refreshed = api().post("/api/v1/auth/refresh/", {"refresh": old["refresh"]}, format="json")
     assert err(refreshed) == "session_revoked"
-    assert api().post(LOGIN, {"login": "9876543210", "password": "71935284"}, format="json").status_code == 200
+    assert api().post(LOGIN, {"login": "9876543210", "password": "Vana#7193"}, format="json").status_code == 200
     assert mailoutbox[-1].subject == "మీ గ్రామ కనెక్ట్ పాస్‌వర్డ్ మారింది"
     assert AuditLog.objects.filter(action="citizen.password_changed").exists()
 
 
 @pytest.mark.parametrize("body, code, field", [
-    ({"current_password": "wrong-pass", "new_password": "71935284"}, "invalid_credentials", None),
+    ({"current_password": "wrong-pass", "new_password": "Vana#7193"}, "invalid_credentials", None),
     ({"current_password": PASSWORD, "new_password": PASSWORD}, "validation_error", "new_password"),
     ({"current_password": PASSWORD, "new_password": "1234567"}, "validation_error", "new_password"),
-    ({"current_password": PASSWORD, "new_password": "x9876543210"}, "validation_error", "new_password"),
+    ({"current_password": PASSWORD, "new_password": "Xy#9876543210"}, "validation_error", "new_password"),
+    ({"current_password": PASSWORD, "new_password": "vana#7193"}, "validation_error", "new_password"),  # no capital
+    ({"current_password": PASSWORD, "new_password": "71935284"}, "validation_error", "new_password"),  # digits only
 ])
 def test_the_password_change_is_checked(api, citizen, english, body, code, field):
     response = api(citizen.user).post(PASSWORD_URL, body, format="json")
@@ -165,7 +167,7 @@ def test_the_password_change_is_checked(api, citizen, english, body, code, field
 def test_guessing_the_password_ends_every_session(api, citizen):
     client = api(citizen.user)
     answers = [
-        client.post(PASSWORD_URL, {"current_password": f"wrong-{n}", "new_password": "71935284"}, format="json")
+        client.post(PASSWORD_URL, {"current_password": f"wrong-{n}", "new_password": "Vana#7193"}, format="json")
         for n in range(5)
     ]
     assert [err(answer) for answer in answers] == ["invalid_credentials"] * 4 + ["session_revoked"]
