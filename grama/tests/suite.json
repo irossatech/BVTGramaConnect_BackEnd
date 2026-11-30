@@ -265,7 +265,8 @@
         "grama/tests/test_security_gaps.py",
         "grama/tests/test_settings_safety.py",
         "grama/tests/test_attack_inputs.py",
-        "apps/posts/tests/test_upload_attacks.py"
+        "apps/posts/tests/test_upload_attacks.py",
+        "grama/tests/test_qa_scripts.py"
       ]
     }
   }

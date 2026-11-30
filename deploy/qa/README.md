@@ -11,7 +11,9 @@ production on a hosting panel uses these scripts with the production settings ("
 hosting panel", below).
 
 Current server: Unix user `bvt_dev`, folder `~/htdocs/dev.bvtgramaconnect.com`, port 9501,
-`http://147.93.102.247:9501` (website `/`, console `/console/`, API `/api/v1/`, Swagger `/api/docs/`).
+`https://dev.gramaconnect.com` (website `/`, console `/console/`, API `/api/v1/`, Swagger `/api/docs/`).
+Once qa listens only on 127.0.0.1 ("Only through the domain", below), the server's own address
+`http://147.93.102.247:9501` no longer answers: use the domain everywhere, debug app builds included.
 
 ## Layout
 
@@ -204,6 +206,27 @@ CSRF_COOKIE_SECURE=True
 ```
 Without `CSRF_TRUSTED_ORIGINS` the console's login fails through the domain.
 
+### Only through the domain (BE-SEC-205, BVTGC-190)
+
+By default qa's `runserver` listens on `0.0.0.0:PORT`, so it also answers on the server's own
+address over plain HTTP, and logins there travel unencrypted. Once the domain works, close that:
+
+1. Check that the panel's nginx reaches Django through `127.0.0.1` (from the server itself):
+   ```
+   for i in 1 2 3 4 5; do curl -s -o /dev/null -w "%{http_code} " https://<domain>/api/v1/health/; done; echo
+   ss -tan '( sport = :9501 or dport = :9501 )' | awk 'NR>1 {print $1, $4, "->", $5}' | sed -E 's/:[0-9]+ / /; s/:[0-9]+$//' | sort | uniq -c
+   ```
+   Five `200`s, and `TIME-WAIT 127.0.0.1 -> 127.0.0.1` lines. If another address shows, set the panel's
+   reverse proxy to `http://127.0.0.1:9501` first, or the domain stops working in step 2.
+2. `QA_BIND=127.0.0.1 bash BVT-start.sh`. It is remembered (`~/.bvt-grama/bind`), so the keep-alive and every
+   later deploy keep it.
+3. Check: `curl -s https://<domain>/api/v1/health/` answers, and from a laptop
+   `http://<server ip>:9501/api/v1/health/` no longer does.
+
+Tell the app and web teams and QA first: Swagger, the console, the website and debug app builds
+(`--dart-define=SITE_URL=https://<domain>/`) use the domain from then on. `QA_BIND=0.0.0.0 bash
+BVT-start.sh` opens the address again.
+
 For shared post links and WhatsApp previews, also add `PUBLIC_BASE_URL=https://<domain>/`.
 `/p/<code>/` and `/app/` reach Django, and preview pictures sit in `media/og/` (served
 through the `media` link). `/.well-known/assetlinks.json` ends in `.json`, so the hosting
@@ -264,7 +287,7 @@ the scripts; the settings go by `DEBUG`), which the first production deploy writ
 | | qa | production on the panel |
 |---|---|---|
 | Settings | `DEBUG=False`, plus `SERVE_FILES`, `API_DOCS_PUBLIC` and integrity off for test builds | `DEBUG=False`: secure cookies, HSTS, the key and host checks |
-| Web server | `runserver` on `0.0.0.0:PORT` | Gunicorn on `127.0.0.1:PORT` (3 workers, `WEB_WORKERS`; `--timeout` 120 s, `GUNICORN_TIMEOUT`), no access log |
+| Web server | `runserver` on `0.0.0.0:PORT`, or `127.0.0.1:PORT` with `QA_BIND` ("Only through the domain") | Gunicorn on `127.0.0.1:PORT` (3 workers, `WEB_WORKERS`; `--timeout` 120 s, `GUNICORN_TIMEOUT`), no access log |
 | Branch | `dev` | `main` (`BRANCH=dev` to override) |
 | Deploy also runs | | `check --deploy` before migrating, `collectstatic` |
 | Refused | | `SEED=1`, `QA_SQLITE=1` |

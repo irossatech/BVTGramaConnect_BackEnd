@@ -4,9 +4,13 @@
 #   PORT=9501 bash BVT-start.sh    the first time: the port is remembered from then on
 #   bash BVT-start.sh              later: the port used last time
 #   bash BVT-start.sh --if-down    the keep-alive: start only when not running (cron, every minute)
+#   QA_BIND=127.0.0.1 bash BVT-start.sh
+#                                  reachable only through the panel's HTTPS domain, not the server's
+#                                  address (BE-SEC-205, BVTGC-190); remembered like the port.
+#                                  QA_BIND=0.0.0.0 opens the address again (the default).
 #
 # Runs two background processes as the current user:
-#   web     Django on 0.0.0.0:PORT: website (/), console (/console/), API (/api/v1/), photos (/media/);
+#   web     Django on QA_BIND:PORT: website (/), console (/console/), API (/api/v1/), photos (/media/);
 #           in production (.env names grama.settings.prod) Gunicorn on 127.0.0.1:PORT instead
 #   worker  background jobs (push notifications, review escalation, translation)
 # They do not belong to the terminal: closing it or logging out leaves them running. Some hosting
@@ -65,6 +69,13 @@ PORT="${PORT:-$(cat "$STATE_DIR/port" 2>/dev/null || true)}"
 [[ -n "$PORT" ]] || fail "No port yet. The first time: PORT=9501 bash BVT-start.sh"
 [[ "$PORT" =~ ^[0-9]+$ ]] && (( PORT >= 1024 && PORT <= 65535 )) \
   || fail "PORT must be a number from 1024 to 65535 (lower ports need root), not '$PORT'."
+# Where qa's runserver listens (BE-SEC-205): 0.0.0.0 answers on the server's own address too, over
+# plain HTTP; 127.0.0.1 answers only the panel's nginx, so qa is reached through its HTTPS domain.
+# Check first that the panel forwards the domain to 127.0.0.1 (deploy/qa/README.md, "Only through
+# the domain"). Production always uses 127.0.0.1 (Gunicorn below).
+BIND="${QA_BIND:-$(cat "$STATE_DIR/bind" 2>/dev/null || echo 0.0.0.0)}"
+[[ "$BIND" == "0.0.0.0" || "$BIND" == "127.0.0.1" ]] \
+  || fail "QA_BIND must be 0.0.0.0 (also on the server's address) or 127.0.0.1 (only through the domain), not '$BIND'."
 [[ -f "$BACKEND_DIR/manage.py" ]] || fail "No backend at $BACKEND_DIR."
 [[ -x "$PYTHON" ]] || fail "No virtual environment at $BACKEND_DIR/.venv. Run BVT-deploy.sh first."
 [[ -f "$BACKEND_DIR/.env" ]] || fail "No $BACKEND_DIR/.env. Run BVT-deploy.sh first."
@@ -83,6 +94,7 @@ if ss -ltnH "sport = :$PORT" 2>/dev/null | grep -q .; then
 fi
 
 echo "$PORT" >"$STATE_DIR/port"
+echo "$BIND" >"$STATE_DIR/bind"
 if is_production; then
   # Production: Gunicorn, reachable only from this server (the panel's nginx forwards the domain
   # to it). No access log: addresses can carry search words, and those stay out of logs.
@@ -96,7 +108,7 @@ else
   # runserver starts a thread per request, and each thread opens its own database connection:
   # kept open (CONN_MAX_AGE) they are never reused and only pile up, so qa closes each one at the
   # end of its request, as Django advises (audit finding BE-DB-011). Production uses Gunicorn above.
-  start_one web env DB_CONN_MAX_AGE="${QA_DB_CONN_MAX_AGE:-0}" "$PYTHON" manage.py runserver "0.0.0.0:$PORT" --noreload
+  start_one web env DB_CONN_MAX_AGE="${QA_DB_CONN_MAX_AGE:-0}" "$PYTHON" manage.py runserver "$BIND:$PORT" --noreload
 fi
 start_one worker "$PYTHON" manage.py qcluster
 
@@ -121,6 +133,10 @@ for _ in $(seq 1 30); do
     if is_production; then
       echo "Running (production settings, Gunicorn on 127.0.0.1:$PORT). Open it through the domain:"
       echo "  Website  https://<domain>/   Console  https://<domain>/console/   API  https://<domain>/api/v1/health/"
+    elif [[ "$BIND" == "127.0.0.1" ]]; then
+      echo "Running on 127.0.0.1:$PORT only (QA_BIND): open it through the panel's HTTPS domain:"
+      echo "  Website  https://<domain>/   Console  https://<domain>/console/   API  https://<domain>/api/v1/health/"
+      echo "  The server's address (http://<server IP>:$PORT/) no longer answers. QA_BIND=0.0.0.0 opens it again."
     else
       ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
       echo "Running. Open, with your server's public IP address:"
