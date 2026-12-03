@@ -19,7 +19,7 @@ from apps.accounts.models import RoleAssignment, User
 from apps.audit.models import AuditLog
 from apps.citizens import services_account as accounts
 from apps.citizens.models import CitizenAccount, CitizenActiveDay, PendingSignup, VerificationCode
-from apps.citizens.services import hash_android_id
+from apps.citizens.services import hash_android_id, hash_deleted_email
 from apps.citizens.services_account import canonical_email, hash_mobile
 from apps.geography.areas import AreaRef
 from apps.geography.models import AreaLevel
@@ -140,7 +140,10 @@ def test_deleting_in_the_app_removes_the_personal_details(api, citizen, mailoutb
         response = client.post(DELETE, {"password": PASSWORD}, format="json")
     assert response.status_code == 204
     assert_deleted(citizen)
-    assert citizen.deleted_email_key == canonical_email("lakshmi.devi@gmail.com")
+    # BVTGC-144 (G1): the email is kept only as a keyed hash, like the number; never the address.
+    assert citizen.deleted_email_key == hash_deleted_email(canonical_email("lakshmi.devi@gmail.com"))
+    assert "@" not in citizen.deleted_email_key and "lakshmi" not in citizen.deleted_email_key
+    assert len(citizen.deleted_email_key) == 64
     assert citizen.deleted_mobile_hash == hash_mobile("9876543210")
     assert not Device.objects.filter(user=citizen.user).exists()
 
@@ -406,6 +409,34 @@ def test_housekeeping_keeps_the_wallet_and_open_accounts(world, citizen):
     citizen.refresh_from_db()
     assert citizen.email == "lakshmi.devi@gmail.com" and citizen.deleted_at is None
     assert Referral.objects.count() == 1 and WalletEntry.objects.count() == 2
+
+
+def test_the_migration_hashes_emails_deleted_before_the_fix(world, citizen, settings):
+    """citizens.0006 (BVTGC-144, G1): an address kept by a deletion before the fix becomes the same keyed
+    hash a deletion makes now; hashed and empty rows stay as they are; a second run changes nothing."""
+    import importlib
+
+    from django.apps import apps as django_apps
+
+    migration = importlib.import_module("apps.citizens.migrations.0006_hash_deleted_emails")
+    settings.PHONE_HASH_KEY = ""
+    old, new, empty = citizen, make_citizen(world, 2), make_citizen(world, 3)
+    for account in (old, new, empty):
+        accounts.delete_account(account, via="app")
+    CitizenAccount.objects.filter(pk=old.pk).update(deleted_email_key=canonical_email("lakshmi.devi@gmail.com"))
+    CitizenAccount.objects.filter(pk=empty.pk).update(deleted_email_key="")
+    new.refresh_from_db()
+    hashed_now = new.deleted_email_key
+
+    migration.hash_deleted_emails(django_apps, None)
+    migration.hash_deleted_emails(django_apps, None)
+
+    for account in (old, new, empty):
+        account.refresh_from_db()
+    assert old.deleted_email_key == hash_deleted_email("lakshmidevi@gmail.com")
+    assert new.deleted_email_key == hashed_now
+    assert empty.deleted_email_key == ""
+    assert not CitizenAccount.objects.filter(deleted_email_key__contains="@").exists()
 
 
 def test_the_citizen_group_stays_for_the_others(world, citizen):

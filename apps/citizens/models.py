@@ -135,6 +135,8 @@ class CitizenAccount(models.Model):
     signup_android_id_hash = models.CharField(max_length=64, blank=True, db_index=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
     deleted_mobile_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    #: Keyed hash of the deleted email's canonical form (services.hash_deleted_email, BVTGC-144), never the
+    #: address; the field keeps its first name and size so no schema change was needed.
     deleted_email_key = models.CharField(max_length=254, blank=True, db_index=True)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
 

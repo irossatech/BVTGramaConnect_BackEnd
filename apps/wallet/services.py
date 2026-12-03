@@ -78,7 +78,9 @@ def _welcome_bonuses_given(*, android_id_hash: str, mobile_hash: str, email_key:
     if mobile_hash:
         before |= Q(wallet__account__deleted_mobile_hash=mobile_hash)
     if email_key:
-        before |= Q(wallet__account__deleted_email_key=email_key)
+        from apps.citizens.services import hash_deleted_email
+
+        before |= Q(wallet__account__deleted_email_key=hash_deleted_email(email_key))
     deleted_had_one = bool(before) and granted.filter(before).exists()
     return on_phone, deleted_had_one
 

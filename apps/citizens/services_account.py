@@ -55,7 +55,7 @@ from grama.exceptions import ApiError
 from . import codes, emails
 from .models import CitizenAccount, CitizenActiveDay, PendingSignup, VerificationCode
 from .passwords import check_citizen_password
-from .services import _active_village, _keyed_hash, _validation, hash_android_id
+from .services import _active_village, _keyed_hash, _validation, hash_android_id, hash_deleted_email
 
 SIGNUP_TTL = timedelta(hours=24)
 SIGNUP_SALT = "citizens.signup"
@@ -612,7 +612,8 @@ def delete_account(account: CitizenAccount, *, via: str, by=None, reason: str = 
     """Close the account at once and remove its personal details (requirements section 9, FR-9).
 
     One transaction: every session ends and the phones are unlinked; the name, username, password, email
-    and number go; the email key and number hash move to deleted_* for a time (requirements Q9), so a new
+    and number go; the number hash and a keyed hash of the email key (BVTGC-144) move to deleted_* for a
+    time (requirements Q9), so a new
     sign-up gets no second welcome bonus; its email codes go; the Citizen role ends. Its referrals still
     waiting are not confirmed (reason "deleted", FR-24: the outcome is already certain), which cancels the
     points on hold on both sides, and anything else on hold in its wallet is cancelled too. Confirmed
@@ -632,7 +633,7 @@ def delete_account(account: CitizenAccount, *, via: str, by=None, reason: str = 
         closed = CitizenAccount.objects.filter(pk=account.pk, deleted_at__isnull=True).update(
             deleted_at=now,
             deleted_mobile_hash=account.mobile_hash or "",
-            deleted_email_key=account.email_key or "",
+            deleted_email_key=hash_deleted_email(account.email_key),
             mobile_hash=None,
             mobile_last4="",
             email="",
