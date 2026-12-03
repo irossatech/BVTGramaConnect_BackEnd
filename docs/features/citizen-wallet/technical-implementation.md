@@ -148,7 +148,7 @@ Built by BVTGC-120. Everyone reads it: it explains the fields the API returns.
 | `referral_code` | Char(8), unique | Generated, no look-alike characters (the alphabet of `apps/accounts/credentials.py`). |
 | `signup_android_id_hash` | Char(64), indexed | From the phone used at sign-up. Limits the welcome bonuses per phone and skips the referrer's reward when both accounts signed up on the same phone (D10). |
 | `deleted_at` | DateTime, null | Set when the account is deleted (5.9). |
-| `deleted_mobile_hash`, `deleted_email_key` | Char(64), Char(254), indexed | Kept after deletion to stop repeat welcome bonuses (requirements Q9; 1 year by default). |
+| `deleted_mobile_hash`, `deleted_email_key` | Char(64), Char(254), indexed | Kept after deletion to stop repeat welcome bonuses (requirements Q9; 1 year by default). Both are keyed hashes (`PHONE_HASH_KEY`): the email's canonical form is hashed by `citizens.services.hash_deleted_email` (BVTGC-144), never kept as the address. |
 | `created_at` | DateTime | |
 
 **PendingSignup**: one row per sign-up waiting for its email code. It is an unfinished form, not a record.
@@ -410,7 +410,7 @@ Citizens stay out of the officials' user lists without extra code: `authz.manage
 - **How (deletion):** in one transaction:
   - `is_active` false and `revoke_all_sessions`;
   - name "Deleted citizen", username scrambled, password unusable;
-  - `email` cleared, and `email_key` moved to `deleted_email_key`;
+  - `email` cleared, and a keyed hash of `email_key` (`hash_deleted_email`, BVTGC-144) stored in `deleted_email_key`;
   - `mobile_hash` moved to `deleted_mobile_hash`;
   - push devices unlinked;
   - the role assignment deactivated;

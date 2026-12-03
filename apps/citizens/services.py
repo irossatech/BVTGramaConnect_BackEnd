@@ -116,6 +116,13 @@ def hash_android_id(android_id: str | None) -> str:
     return _keyed_hash(b"citizen-android-id", (android_id or "").strip().lower())
 
 
+def hash_deleted_email(email_key: str | None) -> str:
+    """What a deleted wallet account keeps of its email (BVTGC-144, G1): a keyed hash of the canonical form
+    (services_account.canonical_email), like the number, so repeat welcome bonuses are still stopped while
+    the address itself is gone. Empty for no email."""
+    return _keyed_hash(b"citizen-deleted-email", email_key)
+
+
 def device_from_request(request) -> CitizenDevice:
     """The phone behind X-Citizen-Token, or 401 citizen_token_invalid."""
     token = (request.META.get(TOKEN_HEADER) or "").strip()

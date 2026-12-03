@@ -17,7 +17,7 @@ from django_q.models import Schedule
 from apps.accounts.models import RoleAssignment, User
 from apps.audit.models import AuditLog
 from apps.citizens.models import CitizenAccount, CitizenActiveDay
-from apps.citizens.services import hash_android_id
+from apps.citizens.services import hash_android_id, hash_deleted_email
 from apps.citizens.services_account import canonical_email, hash_mobile
 from apps.geography.areas import AreaRef
 from apps.geography.models import AreaLevel
@@ -152,11 +152,32 @@ def test_no_second_welcome_bonus_after_deleting_the_account(world, wallet_on):
     services.start_referral(first, referrer)
     CitizenAccount.objects.filter(pk=first.pk).update(
         deleted_at=timezone.now(), deleted_mobile_hash=first.mobile_hash, mobile_hash=None,
-        deleted_email_key=first.email_key, email_key=None,
+        deleted_email_key=hash_deleted_email(first.email_key), email_key=None,
     )
     again = make_citizen(world, 3, phone="c", mobile="9876543210", email="other@gmail.com")
     services.start_referral(again, make_citizen(world, 4, phone="d"))
     assert entries(again) == [(K.WELCOME_BONUS, 20, S.CANCELLED, "welcome_limit")]
+
+
+def test_the_deleted_email_alone_still_stops_a_second_welcome_bonus(world, wallet_on):
+    """BVTGC-144 (G1): a deleted account keeps only a keyed hash of its email. The same person back with a
+    Gmail variant of it, on another phone and another number, still gets no second welcome bonus."""
+    from apps.citizens.services_account import delete_account
+
+    referrer = make_citizen(world, 1, phone="a")
+    first = make_citizen(world, 2, phone="b", mobile="9876543210", email="lakshmi.devi@gmail.com")
+    services.start_referral(first, referrer)
+    delete_account(first, via="app")
+    first.refresh_from_db()
+    assert "@" not in first.deleted_email_key
+
+    again = make_citizen(world, 3, phone="c", mobile="9123456780", email="Lakshmi.Devi+new@googlemail.com")
+    services.start_referral(again, make_citizen(world, 4, phone="d"))
+    assert entries(again) == [(K.WELCOME_BONUS, 20, S.CANCELLED, "welcome_limit")]
+
+    stranger = make_citizen(world, 5, phone="e", mobile="9123456781", email="ravi@gmail.com")
+    services.start_referral(stranger, make_citizen(world, 6, phone="f"))
+    assert entries(stranger) == [(K.WELCOME_BONUS, 20, S.HELD, "")]
 
 
 def test_zero_points_settings_write_no_entry(world, wallet_on):
