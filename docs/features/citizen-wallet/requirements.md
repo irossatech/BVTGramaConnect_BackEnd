@@ -265,20 +265,29 @@ Referral rewards attract fake accounts. Play Integrity is off for now, so the fo
 
 Decided during development (lead's decision of 2026-11-25): until the client answers, the suggestion is the default, and each one is a setting or a text that can change without new code.
 
-| # | Question | Our suggestion |
-|---|---|---|
-| Q1 | What are the points called? | "Grama points" / "గ్రామ పాయింట్లు" |
-| Q2 | Reward and welcome amounts | 50 and 20 |
-| Q3 | Is the welcome bonus also held until the new citizen is active? | Yes (assumed in this document) |
-| Q4 | Do points expire? | No, in this version. Asked again for Bills & Recharges (its Q9), since points then have a value. |
-| Q5 | Do we collect the citizen's email? | Answered 2026-11-25 (v5): yes, it is required at sign-up and confirmed with a code, and used only for codes and account notices (D1, D14). In v3 no email was collected. |
-| Q6 | What will points buy later? | Answered 2026-11-25: a discount on bills and recharges, paid for by the client, after Bills & Recharges go live (D4; Bills and recharges D9 to D13). A lawyer confirms the model first. |
-| Q7 | Should officials have wallets? | No, in this version |
-| Q8 | Citizen accounts can be deleted, as an exception to "data is kept permanently". Agreed? | Answered 2026-11-25: yes. The person's details are removed; wallet history is kept without them. |
-| Q9 | Keep a protected fingerprint of a deleted citizen's mobile number and email for a time, to stop repeat welcome bonuses? | Yes, for 1 year, subject to legal review |
-| Q10 | After how many months without use should signing in ask **Is this your account?** | Withdrawn in v5: login needs the password, so someone given an old number cannot open the account. |
-| Q11 | Which mandals for the pilot, and for how long? (D13) | 2 or 3 mandals the client's team can visit, for about a month, then widen |
-| Q12 | In the later stage (D17), should citizens also be able to log in with a WhatsApp or SMS code instead of the password? | Not at first: confirm the number once and allow password reset by code. Add login by code only if many citizens keep forgetting their password. |
+**Answered on 2026-12-03** (lead's decisions, BVTGC-144), in the last column. The client inputs of section 11 follow the table.
+
+| # | Question | Our suggestion | Answer (2026-12-03 unless dated) |
+|---|---|---|---|
+| Q1 | What are the points called? | "Grama points" / "గ్రామ పాయింట్లు" | Agreed |
+| Q2 | Reward and welcome amounts | 50 and 20 | Agreed; the Super Admin can change them in the console |
+| Q3 | Is the welcome bonus also held until the new citizen is active? | Yes (assumed in this document) | Yes; the holding days and active days are set in the console |
+| Q4 | Do points expire? | No, in this version. Asked again for Bills & Recharges (its Q9), since points then have a value. | No expiry |
+| Q5 | Do we collect the citizen's email? | Answered 2026-11-25 (v5): yes, it is required at sign-up and confirmed with a code, and used only for codes and account notices (D1, D14). In v3 no email was collected. | Answered 2026-11-25 |
+| Q6 | What will points buy later? | Answered 2026-11-25: a discount on bills and recharges, paid for by the client, after Bills & Recharges go live (D4; Bills and recharges D9 to D13). A lawyer confirms the model first. | Answered 2026-11-25 |
+| Q7 | Should officials have wallets? | No, in this version | No; only the Super Admin sees and manages the wallet settings, in the console |
+| Q8 | Citizen accounts can be deleted, as an exception to "data is kept permanently". Agreed? | Answered 2026-11-25: yes. The person's details are removed; wallet history is kept without them. | Answered 2026-11-25 |
+| Q9 | Keep a protected fingerprint of a deleted citizen's mobile number and email for a time, to stop repeat welcome bonuses? | Yes, for 1 year, subject to legal review | 1 year; the number and the email are kept only as keyed hashes (BVTGC-144) |
+| Q10 | After how many months without use should signing in ask **Is this your account?** | Withdrawn in v5: login needs the password, so someone given an old number cannot open the account. | Withdrawn |
+| Q11 | Which mandals for the pilot, and for how long? (D13) | 2 or 3 mandals the client's team can visit, for about a month, then widen | No pilot: open in every mandal; "Pilot mandals" in the console stays empty, which means everywhere |
+| Q12 | In the later stage (D17), should citizens also be able to log in with a WhatsApp or SMS code instead of the password? | Not at first: confirm the number once and allow password reset by code. Add login by code only if many citizens keep forgetting their password. | Later stage (BVTGC-118) |
+
+Client inputs (section 11), 2026-12-03:
+
+- **C4:** the name and the amounts as Q1 and Q2.
+- **C5:** no legal review for this release (client's decision); the current privacy policy and terms apply.
+- **C6:** to come; set up after 2026-12-03.
+- **C7:** for now production sends the codes through the project's Gmail account (SMTP with an app password), the same as the qa server; the own-domain sender and its DNS records are not needed while Gmail is used.
 
 ## 13. Acceptance criteria
 
