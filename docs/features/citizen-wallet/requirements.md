@@ -286,7 +286,7 @@ Client inputs (section 11), 2026-12-03:
 
 - **C4:** the name and the amounts as Q1 and Q2.
 - **C5:** no legal review for this release (client's decision); the current privacy policy and terms apply.
-- **C6:** to come; set up after 2026-12-03.
+- **C6** (2026-12-04): phone +91 94413 18796 and email bawishyatech@gmail.com, the office contact on the website, answered 9:00 AM – 6:00 PM. The app shows the phone and the email in the wallet's "How points work" (build 37).
 - **C7:** for now production sends the codes through the project's Gmail account (SMTP with an app password), the same as the qa server; the own-domain sender and its DNS records are not needed while Gmail is used.
 
 ## 13. Acceptance criteria

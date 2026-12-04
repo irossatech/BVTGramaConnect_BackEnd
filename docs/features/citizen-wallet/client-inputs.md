@@ -2,7 +2,7 @@
 
 For the client's team. Jira BVTGC-144. Prepared on 2026-11-25.
 
-**Answered on 2026-12-03** (lead's decisions, BVTGC-144). The answers are in the last column; only C6 is still to come.
+**Answered on 2026-12-03** (lead's decisions, BVTGC-144). The answers are in the last column. C6 was answered on 2026-12-04 (app build 37); every input is now in.
 
 The wallet is built and switched off. Before we switch it on for the first mandals, we need your answers below. Where we suggest something, that is what the wallet does today: if you agree, just write "Agreed". Most answers are settings or texts, so we can change them later without a new app version.
 
@@ -34,8 +34,8 @@ Points have no cash value and cannot be transferred. The app and the terms say s
 
 | # | Question | Why we need it | Your answer |
 |---|---|---|---|
-| C6 | A phone or WhatsApp number citizens can call about their points or their account, and who answers it | The app shows it under the help-line numbers. The person who answers checks the caller by calling the account's mobile number back, then can set a new email or free a number taken by someone else. They never see or set a password. | To come (set up after 2026-12-03) |
-| — | The hours that number is answered | Shown next to the number | To come, with the number |
+| C6 | A phone or WhatsApp number citizens can call about their points or their account, and who answers it | The app shows it under the help-line numbers. The person who answers checks the caller by calling the account's mobile number back, then can set a new email or free a number taken by someone else. They never see or set a password. | Phone +91 94413 18796 and email bawishyatech@gmail.com, the office contact on the website. The app shows both in the wallet's "How points work" (build 37, 2026-12-04) |
+| — | The hours that number is answered | Shown next to the number | 9:00 AM – 6:00 PM, as on the website's contact page. The app shows no hours |
 
 ## 4. Privacy policy and terms
 
