@@ -199,6 +199,7 @@ All errors share one shape:
 | 403 | `account_blocked` | Blocked user tries to log in |
 | 403 | `not_console_user` | Console login without `web_admin.access_web_console`; no session is created |
 | 403 | `password_change_required` | The official must choose a new password first; only `GET /me/`, `POST /auth/password/change/`, `/auth/session/logout/`, `/auth/refresh/` and `/auth/logout/` work, for sessions and tokens alike |
+| 403 | `contact_details_required` | **(Planned, official wallet)** The official must add their email and mobile number and confirm the email first (section 3, "Contact details"); checked after `password_change_required`. Only `GET /me/`, `POST /me/contact/`, `POST /me/contact/verify/`, `POST /auth/password/change/`, the logouts and `/auth/refresh/` work |
 | 403 | `permission_denied` | No group of the actor grants the permission; also a console request without a valid `X-CSRFToken` |
 | 403 | `password_confirmation_required` | Giving the Super Admin role with a wrong `current_password` (section 3); counted with wrong tries on "Change password", so too many give `401 session_revoked` |
 | 403 | `out_of_area` | Target is outside the actor's area, on writes |
@@ -306,6 +307,7 @@ Returned by `GET /me/`, inside the app login response and inside the console ses
 - In both, each `area` also carries **`parents`** (added 2026-11-19, optional for clients): the ids of the areas above it, by level. A mandal: `"parents": {"STATE": 1, "DISTRICT": 7}`; a village: `{"STATE": 1, "DISTRICT": 7, "MANDAL": 12}`; a district: `{"STATE": 1}`; the state: `{}`. The app opens "Who will see it" at the official's own district and mandal with them. Only in `GET /me/` (and the login responses that contain `Me`); `permissions_by_area` and every other endpoint keep the plain `Area`.
 - `capabilities` is **deprecated**. It is derived from `permissions` and kept so the current app keeps working. `manageable_roles` follows the same rule as the permission checks: a Super Admin's list includes `SUPER_ADMIN` (they manage each other), everyone else's only lower roles (BVTGC-76).
 - `mobile` and `email` may be `null`. When `must_change_password` is true, clients go straight to the change-password screen.
+- **(Planned, official wallet)** `Me` adds `email_verified` (boolean), `contact_required` (boolean: true while the email or the mobile is missing or the email is not confirmed; clients then go straight to the **Add your email and mobile number** screen, after any password change) and `wallet` (`{"referral_code", "invite_url"}` once the email is confirmed and while `wallet_enabled` is on; else `null`). The points themselves come from `GET /wallet/` (section 21).
 - `rules.console_idle_minutes`: the console signs out after this many minutes without input, the same time the server ends the session (`CONSOLE_SESSION_IDLE_MINUTES`, 30; BVTGC-72). The console reads it instead of keeping its own number.
 - `rules.max_photos_per_post`: photos per post, **3** (lead's decision of 2026-11-13). A post has up to that many photos, or one video (when `video_enabled`), never both (section 5).
 
@@ -431,6 +433,15 @@ Lean on purpose, for 2G.
 | `POST /auth/password/change/` | bearer or session | `{"current_password", "new_password"}` | App: `200 {"access", "refresh"}`. Console: `200 {"user": Me}`, and the current session stays (Swagger shows both as `PasswordChangeResult`). Every other session and token ends, and every push device of the user is unlinked (BVTGC-94): the app sends `POST /devices/` again with its new token right after the change, so only the phone in hand gets the alerts. A wrong `current_password`: `400 invalid_credentials`. The `PASSWORD_CHANGE_MAX_FAILURES`-th (5) wrong one within `PASSWORD_CHANGE_WINDOW_MINUTES` (15) ends **every** session of the user, this one too: `401 session_revoked`, and the next try needs a real login, where the lockout applies. Each wrong try is audited (`auth.password_change_failed`, then `auth.password_change_locked`), never the password. |
 | `GET /me/` | bearer or session | — | `200 Me` |
 | `PATCH /me/` | bearer or session | `{"name"?, "name_te"?, "preferred_language"?}` | `200 Me` |
+| `POST /me/contact/` **(Planned, official wallet)** | bearer or session | `{"email", "mobile", "android_id"?}` | `200 {"expires_in", "resend_after", "email_hint"}`: the mobile is saved and a 6-digit code went to the email. Sending it again is the same call (`429 code_cooldown` with `retry_after_s` within 60 seconds, `429 code_limit` after 5 a day). `409 duplicate` with `fields` `email` or `mobile` when another official or a citizen account has it; `400 validation_error`; `503 email_unavailable`. `android_id` as in section 15, kept only as a keyed hash, for the wallet's same-phone rule |
+| `POST /me/contact/verify/` **(Planned, official wallet)** | bearer or session | `{"code"}` | `200 Me` with `contact_required: false`: the email is confirmed, and the wallet and referral code exist. `400 code_wrong` with `attempts_left`, `400 code_expired` (send a new one) |
+
+**Contact details** (Planned, official wallet; lead's decision of 2026-12-10, `docs/features/official-wallet/requirements.md`):
+- Every official needs an email and a mobile number, each unique among officials and citizen accounts, and a confirmed email. Gmail addresses that differ only by dots or a `+` part count as one email.
+- While either is missing, or the email is not confirmed, every endpoint except `GET /me/`, the two above, `POST /auth/password/change/`, the logouts and `/auth/refresh/` answers `403 contact_details_required`, for the app and the console alike. A temporary password is changed first (`password_change_required` comes before it).
+- Codes follow the citizens' rules (section 21, "Rules"): valid 10 minutes, 5 tries, a new one after 60 seconds, at most 5 a day. Only this code is emailed to officials; login and passwords are unchanged (nothing else is emailed).
+- An admin who changes an official's email (`PATCH /users/{id}/`) makes it unconfirmed: the official confirms it at the next request. The official stays logged in.
+- Audited as `user.contact_confirmed` (masked email, last 4 digits).
 
 Login rules:
 - `username` matches the username only, ignoring case, surrounding spaces and extra spaces between words: `" Ravi  Kumar"` finds `ravi kumar`. Usernames are stored in lower case.
@@ -454,7 +465,7 @@ Passwords:
 | Method and path | Needs | Request | Response |
 |---|---|---|---|
 | `GET /users/` | any `accounts.manage_*` | Query: `role`, `status=ACTIVE\|BLOCKED`, `level` + `area_id`, `district`, `q` (name, Telugu name, username, email, mobile), `contact=0` (optional), `page` | Page of `User` inside the actor's areas, plus `"counts": {"total", "active", "blocked", "by_role": {"VILLAGE_ADMIN": 5}}` over the same filters except `role` and `status`. **`contact=0` (BVTGC-75, 2026-11-23):** each row leaves out `mobile` and `email` (the keys are absent) and keeps `mobile_last4` (the last 4 digits, `""` without a mobile) and `email_masked` (`"r***@example.org"`, `""` without an email); `q` still searches both. The console and the app send it for their lists and read the full values from `GET /users/{id}/`. Without it the rows still carry `mobile` and `email` for older clients; that default is to be dropped once both clients send `contact=0`. |
-| `POST /users/` | the group's manage permission over the area | `{"name", "name_te"?, "username", "mobile"?, "email"?, "preferred_language"?, "role", "area": {"level", "id"}, "password"?, "current_password"?}` | `201 {"user": User, "temporary_password"?}`. Without `password`, the server generates one and returns it once as `temporary_password`. `must_change_password` is set. A taken username, email or mobile gives `409 duplicate` with the field. With `role: SUPER_ADMIN`, `current_password` (the actor's own) is required: see "Super Admins" below. |
+| `POST /users/` | the group's manage permission over the area | `{"name", "name_te"?, "username", "mobile"?, "email"?, "preferred_language"?, "role", "area": {"level", "id"}, "password"?, "current_password"?}` | `201 {"user": User, "temporary_password"?}`. Without `password`, the server generates one and returns it once as `temporary_password`. `must_change_password` is set. A taken username, email or mobile gives `409 duplicate` with the field. **(Planned, official wallet)** `email` and `mobile` become required (`400 validation_error` without them), and `PATCH /users/{id}/` cannot set either to empty; a new email is unconfirmed until the official confirms it (Contact details, above). With `role: SUPER_ADMIN`, `current_password` (the actor's own) is required: see "Super Admins" below. |
 | `GET /users/{id}/` | managing the user | — | `User` |
 | `PATCH /users/{id}/` | managing the user | `{"username"?, "name"?, "name_te"?, "preferred_language"?, "email"?, "mobile"?}` | `User`. A new `username` (2026-11-17, the console's Edit details) follows the username rule above; taken by someone else, in any case: `409 duplicate` on `username`, as on create. Audited as `user.username_changed` with `{"from", "to"}`; the other fields as `user.updated`. Sessions and tokens stay valid; the person signs in with the new name next time (tell them in person). An active lockout under the old name does not carry over. A user cannot change their own username (`PATCH /me/` does not take it). |
 | `POST /users/{id}/reset-password/` | `accounts.reset_password` | `{"password"?}` | `200 {"user": User, "temporary_password"?}`. Generated when `password` is left out, shown once. Sets `must_change_password`, bumps `token_version` and unlinks every push device of the user, so their phones get no more of their alerts (BVTGC-94). Audited as `user.password_reset`. |
@@ -1737,7 +1748,7 @@ A mandal id that is not an active mandal, or `referral_active_days` above `refer
 | 400 | `referral_code_invalid`, `referral_code_own`, `referral_not_open` | The referral code at sign-up (see Rules) |
 | 401 | `signup_token_invalid` | The sign-up is older than 24 hours or already finished |
 | 403 | `wallet_not_in_area` | Sign-up for a village outside the pilot mandals |
-| 409 | `mobile_in_use`, `email_in_use` | The number or email belongs to another citizen account. Not `duplicate` (section 1): the app answers these two with **Log in** and **Forgot password?** |
+| 409 | `mobile_in_use`, `email_in_use` | The number or email belongs to another citizen account, or (Planned, official wallet) to an official. Not `duplicate` (section 1): the app answers these two with **Log in** and **Forgot password?** |
 | 409 | `not_enough_points` | An adjustment would take the balance below zero |
 | 429 | `code_cooldown` | A new code was asked for within 60 seconds; `retry_after_s` |
 | 429 | `code_limit` | Too many codes today for this account, address or phone |
@@ -1752,6 +1763,27 @@ A mandal id that is not an active mandal, or `referral_active_days` above `refer
 
   Texts are the notification templates of the same keys (section 7), in the citizen's language, editable in the console.
 - Audit actions: `citizen.account_created`, `citizen.code_sent`, `citizen.password_reset`, `citizen.password_changed`, `citizen.email_changed`, `citizen.mobile_changed`, `citizen.village_changed`, `citizen.account_blocked`, `citizen.account_unblocked`, `citizen.account_deleted` (with `via`: `app`, `website`, `admin`), `citizen.account_found`, `citizen.email_set_by_admin`, `citizen.mobile_released`, `referral.created`, `referral.confirmed`, `referral.rejected`, `wallet.adjusted`, `wallet.mismatch`. Logins use `auth.login` with `via` `citizen`. Audit data holds a masked email and the last 4 digits of a number at most.
+
+### Officials' wallets (Planned, official wallet)
+
+Lead's decision of 2026-12-10: every official gets a wallet and a referral code, and earns **2 ×** the referral reward for each citizen who signs up with their code. Requirements: `docs/features/official-wallet/requirements.md` (OW1 to OW11). Nothing here changes for citizens, except that a citizen's details may no longer be an official's (below).
+
+- **Opening it:** the wallet exists once the official has confirmed their email (section 3, "Contact details"). `Me.wallet` then gives `referral_code` and `invite_url` (`https://<domain>/app/?ref=<code>`, as for citizens).
+- **`GET /wallet/`** also answers an official's JWT or console session: the same shape, the official's own entries. Every official group holds `wallet.use_wallet`. Before the email is confirmed: `403 contact_details_required`. While `wallet_enabled` is off: `404`, as for citizens.
+- **Sign-up with an official's code:** `POST /citizen/auth/signup/` and `/verify/` accept an official's `referral_code`. The same refusals: `referral_code_invalid`, `referral_code_own` (the citizen's mobile or email is the official's), `referral_not_open` (the official is blocked).
+- **Points:** the official's `REFERRAL_REWARD` entry is `2 × referral_reward_points`, fixed when the referral starts; the citizen's `WELCOME_BONUS` is `welcome_bonus_points`, unchanged. The hold, the active days, the monthly limit (`referrals_per_month`) and the same-phone rule (planned: with the Android ID sent to `POST /me/contact/`) work as for citizens. A blocked official's referrals on hold end with `blocked`.
+- **Pushes:** `referral_joined`, `points_confirmed` and `points_not_confirmed` go to the official's phones too (the devices registered at the official's login), in their language.
+- **One person, one wallet:** a citizen sign-up, a citizen's email change and a citizen's mobile change answer `409 email_in_use` / `mobile_in_use` when the address or number belongs to an official (decision OQ1 of 2026-12-10).
+- **`GET /app-config/`** adds `official_referral_multiplier` (2), so the app's invite text for officials shows the right number of points.
+
+Super Admin (console), additions:
+
+| Method and path | Permission | Request | Response |
+|---|---|---|---|
+| `GET /admin/official-wallets/` **(Planned, official wallet)** | `wallet.view_wallets` | `q` (name, Telugu name, username, last 4 digits or referral code), `page`, `page_size` | Page numbers, by name. Rows: `id` (the user id, for `GET /admin/wallets/{id}/` and `POST /admin/wallets/{id}/adjust/`), `name`, `roles` (group keys), `mobile_last4`, `email_hint`, `email_verified`, `referral_code` (null until confirmed), `confirmed_points`, `held_points`, `status`, `allowed_actions` (`adjust` for holders of `wallet.adjust_points`) |
+| `GET /admin/wallets/{id}/`, `POST /admin/wallets/{id}/adjust/` | as above | as above | Also take an official's user id, with the same answers |
+| `GET /admin/referrals/` | as above | adds `referrer_type` (`official`, `citizen`; both when left out) | ReferralRow's `referrer` adds `is_official`; the row adds `reward_multiplier` (1 or 2) |
+| `GET /admin/wallet/entries/` and the entries export | as above | — | The `citizen` object of each row adds `is_official` (the key keeps its name for the console in use); the CSV adds an "Official" column |
 
 ### Later stage (WhatsApp and SMS, before Bills & Recharges)
 
