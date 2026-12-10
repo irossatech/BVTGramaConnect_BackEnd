@@ -11,7 +11,7 @@ from django.db import transaction
 from apps.accounts import authz, peers
 from apps.accounts.models import RoleAssignment, User
 from apps.accounts.roles import Role
-from conftest import TEST_PASSWORD, make_official
+from conftest import TEST_PASSWORD, make_official, contact
 
 pytestmark = pytest.mark.django_db
 USERS = "/api/v1/users/"
@@ -23,7 +23,7 @@ def role():
 
 def test_two_grants_at_once_cannot_pass_the_limit(api, world, settings):
     settings.MAX_SUPER_ADMINS = 1  # "super" is the one
-    body = {"name": "Ravi", "username": "ravi.admin", "role": Role.SUPER_ADMIN, "area": world.area_json("ap"),
+    body = {"name": "Ravi", "username": "ravi.admin", **contact("ravi.admin"), "role": Role.SUPER_ADMIN, "area": world.area_json("ap"),
             "current_password": TEST_PASSWORD}
     with mock.patch.object(peers, "check_room_for_one_more"):  # the early check saw room
         response = api(world.users["super"]).post(USERS, body, format="json")

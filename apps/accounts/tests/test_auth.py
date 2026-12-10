@@ -13,7 +13,7 @@ from rest_framework.test import APIClient
 from apps.accounts.models import RoleAssignment, User
 from apps.accounts.tokens import issue_tokens
 from apps.audit.models import AuditLog
-from conftest import TEST_PASSWORD
+from conftest import TEST_PASSWORD, contact
 
 pytestmark = pytest.mark.django_db
 
@@ -374,7 +374,7 @@ def test_any_special_character_counts(world, new):
 def test_admins_typed_temporary_passwords_follow_the_rule_too(english, api, world):
     refused = reset(api, world, "va_kolakaluru", password="GramReset2026")  # no special character
     assert refused.status_code == 400 and "special character" in " ".join(refused.json()["error"]["fields"]["password"])
-    body = {"name": "New Member", "username": "new.member", "role": "PANCHAYAT_MEMBER",
+    body = {"name": "New Member", "username": "new.member", **contact("new.member"), "role": "PANCHAYAT_MEMBER",
             "area": world.area_json("kolakaluru"), "password": "gram-reset-2026"}  # no capital letter
     created = api(world.users["va_kolakaluru"]).post("/api/v1/users/", body, format="json")
     assert created.status_code == 400 and "capital letter" in " ".join(created.json()["error"]["fields"]["password"])

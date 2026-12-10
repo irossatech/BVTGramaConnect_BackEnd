@@ -50,7 +50,7 @@ def make_citizen(world, n: int, *, phone: str = "", email: str | None = None, mo
         email=email, email_key=canonical_email(email), email_verified_at=now, mobile_hash=hash_mobile(mobile),
         mobile_last4=mobile[-4:], referral_code=f"REF{n:05d}", signup_android_id_hash=hash_android_id(phone),
     )
-    Wallet.objects.create(account=account)
+    Wallet.objects.create(holder=account.user)
     return account
 
 
@@ -88,7 +88,7 @@ def test_a_friend_signing_up_with_a_code_starts_a_held_referral(api, world, wall
     assert done.json()["account"]["wallet"]["held_points"] == 20
 
     referral = Referral.objects.get()
-    assert referral.referrer == referrer and referral.status == Referral.Status.PENDING
+    assert referral.referrer.citizen_account == referrer and referral.status == Referral.Status.PENDING
     assert timedelta(days=6, hours=23) < referral.confirm_after - referral.pending_at <= timedelta(days=7)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]
     assert entries(referral.referee) == [(K.WELCOME_BONUS, 20, S.HELD, "")]
@@ -208,15 +208,15 @@ def test_an_active_friend_confirms_both_points(pair):
     assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 0}
     pair.refresh_from_db()
     assert pair.status == Referral.Status.CONFIRMED and pair.decided_at is not None
-    assert cache(pair.referrer) == (0, 50) and cache(pair.referee) == (0, 20)
-    assert all(status == S.CONFIRMED for _k, _p, status, _r in entries(pair.referrer) + entries(pair.referee))
+    assert cache(pair.referrer.citizen_account) == (0, 50) and cache(pair.referee) == (0, 20)
+    assert all(status == S.CONFIRMED for _k, _p, status, _r in entries(pair.referrer.citizen_account) + entries(pair.referee))
     entry = AuditLog.objects.get(action="referral.confirmed")
     assert entry.via == "system"
 
 
 @pytest.mark.parametrize("change, reason", [
     (lambda pair: None, "not_active"),  # no app-use days
-    (lambda pair: User.objects.filter(pk=pair.referrer.user_id).update(is_active=False), "blocked"),
+    (lambda pair: User.objects.filter(pk=pair.referrer_id).update(is_active=False), "blocked"),
     (lambda pair: CitizenAccount.objects.filter(pk=pair.referee_id).update(deleted_at=timezone.now()), "deleted"),
 ])
 def test_a_referral_is_not_confirmed_with_its_reason(pair, change, reason):
@@ -225,7 +225,7 @@ def test_a_referral_is_not_confirmed_with_its_reason(pair, change, reason):
     assert services.decide_due_referrals() == {"confirmed": 0, "rejected": 1}
     pair.refresh_from_db()
     assert (pair.status, pair.reason_key) == (Referral.Status.REJECTED, reason)
-    assert cache(pair.referrer) == (0, 0) and cache(pair.referee) == (0, 0)
+    assert cache(pair.referrer.citizen_account) == (0, 0) and cache(pair.referee) == (0, 0)
     assert entries(pair.referee) == [(K.WELCOME_BONUS, 20, S.CANCELLED, reason)]
 
 
@@ -261,7 +261,7 @@ def test_the_first_decision_wins_and_the_job_runs_twice_safely(pair):
     assert services.decide(pair, confirm=False, reason_key="rejected") is True
     assert services.decide(pair, confirm=True) is False
     assert services.decide_due_referrals() == {"confirmed": 0, "rejected": 0}
-    assert cache(pair.referrer) == (0, 0)
+    assert cache(pair.referrer.citizen_account) == (0, 0)
 
 
 # --- The daily check ----------------------------------------------------------------------------------------
@@ -287,11 +287,12 @@ def test_the_schedules_are_registered():
 WALLET = "/api/v1/wallet/"
 
 
-def test_the_wallet_is_hidden_while_off_and_needs_a_citizen(api, world, settings):
+def test_the_wallet_is_hidden_while_off_and_needs_a_login(api, world, settings):
     assert api().get(WALLET).status_code == 404
     settings.WALLET_ENABLED = True
     assert api().get(WALLET).status_code == 401
-    assert api(world.users["va_kolakaluru"]).get(WALLET).status_code == 403
+    # Officials have their own wallet since 2026-12-10 (officials' wallet): 200, not 403 any more.
+    assert api(world.users["va_kolakaluru"]).get(WALLET).status_code == 200
 
 
 def test_the_wallet_shows_the_balance_and_the_history_with_reasons(api, pair, english):

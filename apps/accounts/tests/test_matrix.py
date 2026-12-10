@@ -38,7 +38,7 @@ from apps.citizens.models import CitizenAccount, CitizenDevice
 from apps.posts.models import CITIZEN_ROLE, Category, Post, PostStatus
 from apps.service_requests.models import ServiceRequest
 from apps.wallet.models import Wallet
-from conftest import MAP, PARENT, TEST_PASSWORD, inside, make_bare_post
+from conftest import MAP, PARENT, TEST_PASSWORD, inside, make_bare_post, contact
 
 pytestmark = pytest.mark.django_db
 
@@ -236,7 +236,7 @@ def citizen_account(world, village_key: str, username: str, code: str) -> User:
         user=user, village_id=world.ref(village_key).id, age_confirmed_at=now, consent_version="v1",
         consent_at=now, referral_code=code,
     )
-    Wallet.objects.create(account=account)
+    Wallet.objects.create(holder=account.user)
     RoleAssignment.objects.assign(user, "CITIZEN", world.ref(village_key))
     return User.objects.get(pk=user.pk)
 
@@ -323,7 +323,7 @@ def probe(world, client, actor: User, perm: str, area_key: str | None) -> bool:
         return outcome(client.post("/api/v1/admin/contacts/", {**body, "area": world.area_json(area_key)}, format="json"))
     if perm in MANAGE_ROLE:
         # current_password: giving the Super Admin role needs the actor's own (ignored for other roles).
-        body = {"name": "Probe", "username": "probe.new", "role": MANAGE_ROLE[perm], "area": world.area_json(area_key),
+        body = {"name": "Probe", "username": "probe.new", **contact("probe.new"), "role": MANAGE_ROLE[perm], "area": world.area_json(area_key),
                 "current_password": TEST_PASSWORD}
         return outcome(client.post("/api/v1/users/", body, format="json"))
     target = member_at(world, area_key)

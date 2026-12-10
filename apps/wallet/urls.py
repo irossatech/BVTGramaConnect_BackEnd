@@ -17,6 +17,7 @@ urlpatterns = [
         "admin/referrals/<uuid:pk>/reject/", views_admin.ReferralDecisionView.as_view(confirm=False),
         name="admin-referral-reject",
     ),
+    path("admin/official-wallets/", views_admin.OfficialWalletsView.as_view(), name="admin-official-wallets"),
     path("admin/wallets/<uuid:account_id>/", views_admin.AdminWalletView.as_view(), name="admin-wallet"),
     path("admin/wallets/<uuid:account_id>/adjust/", views_admin.AdjustWalletView.as_view(), name="admin-wallet-adjust"),
     path("admin/wallet/entries/", views_admin.WalletEntriesView.as_view(), name="admin-wallet-entries"),

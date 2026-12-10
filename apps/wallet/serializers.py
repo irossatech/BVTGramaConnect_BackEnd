@@ -7,7 +7,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from .models import WalletEntry
-from .services import MAX_ADJUSTMENT
+from .services import MAX_ADJUSTMENT, as_user, holder_card
 
 #: Words for each reason, in the request's language. An adjustment or a Super Admin's rejection shows the
 #: text they typed instead.
@@ -53,12 +53,11 @@ def person(user) -> dict | None:
     return {"id": user.pk, "name": user.name} if user is not None else None
 
 
-def party(account) -> dict:
-    """One side of a referral: never the full number or email."""
-    return {
-        "id": account.pk, "name": account.user.name, "mobile_last4": account.mobile_last4,
-        "referral_code": account.referral_code,
-    }
+def party(holder) -> dict:
+    """One side of a referral (a user, or the referee's citizen account): never the full number or email.
+    `is_official` says whether it is an official's (official wallet, OFR-16)."""
+    card = holder_card(as_user(holder))
+    return {key: card[key] for key in ("id", "name", "mobile_last4", "referral_code", "is_official")}
 
 
 class AdminWalletEntrySerializer(WalletEntrySerializer):
@@ -85,6 +84,7 @@ class ReferralRowSerializer(serializers.Serializer):
     confirm_after = serializers.DateTimeField()
     decided_at = serializers.DateTimeField(allow_null=True)
     decided_by = serializers.DictField(allow_null=True)
+    reward_multiplier = serializers.IntegerField(help_text="2 when the referrer is an official, else 1")
     allowed_actions = serializers.ListField(child=serializers.CharField())
 
     def to_representation(self, referral) -> dict:
@@ -100,6 +100,7 @@ class ReferralRowSerializer(serializers.Serializer):
             "confirm_after": referral.confirm_after,
             "decided_at": referral.decided_at,
             "decided_by": person(referral.decided_by),
+            "reward_multiplier": referral.reward_multiplier,
             "allowed_actions": ["confirm", "reject"] if pending else [],
         }
 
@@ -120,6 +121,47 @@ class AdjustSerializer(serializers.Serializer):
         return value
 
 
+class OfficialWalletRowSerializer(serializers.Serializer):
+    """A row of the Super Admin's officials' wallets (official wallet, OFR-15). Callers prefetch the active
+    role assignments as `active_roles` and select the wallet."""
+
+    id = serializers.UUIDField()
+    name = serializers.CharField()
+    roles = serializers.ListField(child=serializers.CharField())
+    mobile_last4 = serializers.CharField()
+    email_hint = serializers.CharField()
+    email_verified = serializers.BooleanField()
+    referral_code = serializers.CharField(allow_null=True)
+    confirmed_points = serializers.IntegerField()
+    held_points = serializers.IntegerField()
+    status = serializers.CharField()
+    allowed_actions = serializers.ListField(child=serializers.CharField())
+
+    def to_representation(self, user) -> dict:
+        from django.core.exceptions import ObjectDoesNotExist
+
+        from apps.audit.masking import mask_email
+
+        try:
+            wallet = user.wallet
+        except ObjectDoesNotExist:
+            wallet = None
+        roles = sorted({ra.group.role_group.key for ra in getattr(user, "active_roles", [])})
+        return {
+            "id": user.pk,
+            "name": user.name,
+            "roles": roles,
+            "mobile_last4": (user.mobile or "")[-4:],
+            "email_hint": mask_email(user.email or ""),
+            "email_verified": user.email_verified_at is not None,
+            "referral_code": user.referral_code,
+            "confirmed_points": wallet.confirmed_points if wallet else 0,
+            "held_points": wallet.held_points if wallet else 0,
+            "status": user.status,
+            "allowed_actions": ["adjust"] if wallet is not None and self.context.get("can_adjust") else [],
+        }
+
+
 class AdminEntryRowSerializer(AdminWalletEntrySerializer):
     """A row of the Super Admin's list of every entry (BVTGC-151): the entry and whose wallet it is."""
 
@@ -129,5 +171,6 @@ class AdminEntryRowSerializer(AdminWalletEntrySerializer):
         fields = [*AdminWalletEntrySerializer.Meta.fields, "citizen"]
 
     def get_citizen(self, entry) -> dict:
-        account = entry.wallet.account
-        return {"id": account.pk, "name": account.user.name, "mobile_last4": account.mobile_last4}
+        """Whose wallet: a citizen's or an official's (`is_official`); the key keeps its name for the console."""
+        card = holder_card(entry.wallet.holder)
+        return {key: card[key] for key in ("id", "name", "mobile_last4", "is_official")}

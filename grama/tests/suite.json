@@ -53,6 +53,7 @@
       "about": "App JWT and console session login, token version, lockout, password rules, usernames",
       "files": [
         "apps/accounts/tests/test_auth.py",
+        "apps/accounts/tests/test_official_contact.py",
         "apps/accounts/tests/test_lockout_backup_answer.py",
         "apps/accounts/tests/test_lockout_hash.py",
         "apps/accounts/tests/test_lockout_username_ceiling.py",
@@ -119,6 +120,7 @@
         "apps/service_requests/tests/test_service_requests.py",
         "apps/service_requests/tests/test_services.py",
         "apps/wallet/tests/test_admin_wallet.py",
+        "apps/wallet/tests/test_official_wallet.py",
         "apps/wallet/tests/test_referrals.py",
         "apps/wallet/tests/test_wallet_settings.py"
       ]
@@ -213,6 +215,7 @@
       "about": "Requests arriving together, SQLite versus MySQL and PostgreSQL behaviour, data steps",
       "files": [
         "apps/accounts/tests/test_super_admin_race.py",
+        "apps/wallet/tests/test_holder_migration.py",
         "apps/citizens/tests/test_account_models.py",
         "apps/citizens/tests/test_block_atomic.py",
         "apps/citizens/tests/test_block_migrations.py",

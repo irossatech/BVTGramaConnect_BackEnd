@@ -50,7 +50,7 @@ def make_citizen(world, n=1, *, name="లక్ష్మి", email=None, mobile
         mobile_hash=hash_mobile(mobile), mobile_last4=mobile[-4:], referral_code=f"ADM{n:05d}",
         signup_android_id_hash=hash_android_id(f"phone-{n}"),
     )
-    Wallet.objects.create(account=account)
+    Wallet.objects.create(holder=account.user)
     return account
 
 

@@ -208,7 +208,7 @@ Rank 0 is the highest.
 - nobody can give the group through `users/`, so citizen accounts never appear in an official's user list, and the dashboard counts officials only;
 - every other officials' and Super Admin endpoint answers a citizen's token `403 permission_denied`: `grama/tests/test_citizen_token_scope.py` walks every API route, so a new one fails the test until it refuses citizens or is listed as public or citizen-facing (BVTGC-130).
 
-The citizen's own endpoints (`citizen/auth/`, `citizen/account/`, `wallet/`) need `wallet.use_wallet` or no login, and answer 404 while the wallet is off. The Super Admin's wallet tools (`admin/citizen-accounts/`, `admin/referrals/`, `admin/wallets/`, `admin/wallet/export/`) need `accounts.manage_citizen_accounts`, `wallet.review_referrals`, `wallet.adjust_points` or `wallet.view_wallets` over the whole platform; no other group holds them (D11: local officials see no wallets). The matrix test calls each of these through the API for every group.
+The citizen's own endpoints (`citizen/auth/`, `citizen/account/`, `wallet/`) need `wallet.use_wallet` or no login, and answer 404 while the wallet is off; `citizen/account/` also needs a citizen account. Officials use `wallet/` for their own wallet since 2026-12-10 (`docs/features/official-wallet/requirements.md`). The Super Admin's wallet tools (`admin/citizen-accounts/`, `admin/referrals/`, `admin/wallets/`, `admin/official-wallets/`, `admin/wallet/export/`) need `accounts.manage_citizen_accounts`, `wallet.review_referrals`, `wallet.adjust_points` or `wallet.view_wallets` over the whole platform; no other group holds them (D11: local officials see no wallets). The matrix test calls each of these through the API for every group.
 
 Code asks `authz.is_citizen_account(user)`, which looks for the account's `CitizenAccount` row, never the group's key. The groups, their levels, ranks and permissions are written in one place: `ROLE_GROUPS` in `apps/accounts/role_matrix.py`.
 
@@ -225,6 +225,7 @@ Code asks `authz.is_citizen_account(user)`, which looks for the account's `Citiz
 | Permission | Super Admin | District Admin | Mandal Admin | Village Admin | Panchayat Member |
 |---|---|---|---|---|---|
 | `accounts.use_official_api` | yes | yes | yes | yes | yes |
+| `wallet.use_wallet` (own wallet, since 2026-12-10) | yes | yes | yes | yes | yes |
 | `posts.create_post` | yes, if SUPER_ADMIN_CAN_POST | yes | yes | yes | yes |
 | `posts.submit_post` | yes, if SUPER_ADMIN_CAN_POST | yes | yes | yes | yes |
 | `posts.review_post` | yes | yes | yes | yes |  |
@@ -269,7 +270,7 @@ Code asks `authz.is_citizen_account(user)`, which looks for the account's `Citiz
 | `wallet.adjust_points` | yes |  |  |  |  |
 | `wallet.review_referrals` | yes |  |  |  |  |
 
-The `CITIZEN` group holds only `wallet.use_wallet`, which no official group holds (section 6).
+The `CITIZEN` group holds only `wallet.use_wallet`. Since the officials' wallet (lead's decision of 2026-12-10) every official group holds it too, for their own wallet (`GET /wallet/`); the citizen-only endpoints (`citizen/account/` and the rest) also require a citizen account (`IsCitizenAccount`), so officials get `403 permission_denied` there.
 
 Rules on top of the table:
 

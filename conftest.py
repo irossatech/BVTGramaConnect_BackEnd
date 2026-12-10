@@ -149,10 +149,26 @@ def build_map() -> World:
 TEST_PASSWORD = "Grama-Test-2026"
 
 
+def contact(username: str) -> dict:
+    """An email and a mobile number for a new official in a POST /users/ body: required since the officials'
+    wallet (OFR-1), unique per username and never one of the map's officials' (they start with 9)."""
+    import hashlib
+
+    digits = int(hashlib.sha256(username.encode()).hexdigest(), 16) % 10**9
+    import re
+
+    local = re.sub(r"[^a-z0-9]+", ".", username.lower()).strip(".") or "official"
+    return {"email": f"{local}@new.example.org", "mobile": f"7{digits:09d}"}
+
+
 def make_official(world: World, name: str, role: str, area_key: str, mobile: str) -> User:
-    """Username is the official's name ("va_kolakaluru"), email <name>@example.org."""
+    """Username is the official's name ("va_kolakaluru"), email <name>@example.org, already confirmed (official
+    wallet, OW1): tests of the next-login check build their own official without it."""
+    from django.utils import timezone
+
     user = User.objects.create_user(
         username=name, email=f"{name}@example.org", mobile=mobile, name=name, password=TEST_PASSWORD,
+        email_verified_at=timezone.now(),
     )
     RoleAssignment.objects.assign(user, role, world.ref(area_key))
     return user

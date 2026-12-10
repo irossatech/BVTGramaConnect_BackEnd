@@ -36,11 +36,11 @@ from apps.geography.models import AreaLevel
 from grama.exceptions import ApiError, out_of_area, permission_denied
 from grama.params import is_number
 
-from . import authz, lockout, peers
+from . import authz, contact, lockout, peers
 from .authentication import client_via
 from .authz import ANYWHERE, RoleInfo
 from .credentials import check_new_password, confirm_own_password, set_temporary_password
-from .models import RoleAssignment, User, normalize_username
+from .models import RoleAssignment, User, canonical_email, normalize_login, normalize_username
 from .permissions import ManagesUsers
 from .signals import super_admin_added
 from .serializers import (
@@ -124,6 +124,9 @@ def duplicates_as_conflict(view):
             mobile = (data.get("mobile") or "").strip()
             if mobile and User.objects.filter(mobile=mobile).exists():
                 raise duplicate(_("This mobile number already belongs to an official."), "mobile") from None
+            email = normalize_login(data.get("email"))
+            if email and User.objects.filter(email_key=canonical_email(email)).exists():
+                raise duplicate(_("This email already belongs to an official."), "email") from None
             raise
 
     return wrapper
@@ -289,8 +292,8 @@ class UserViewSet(
         check_giving_peer_role(request, role, values["current_password"])
         if User.objects.filter(username=values["username"]).exists():
             raise duplicate(_("This username is taken."), "username")
-        if values["mobile"] and User.objects.filter(mobile=values["mobile"]).exists():
-            raise duplicate(_("This mobile number already belongs to an official."), "mobile")
+        # One email and one number per person, officials and citizen accounts alike (official wallet, OFR-2, OQ1).
+        contact.check_free(email=values["email"], mobile=values["mobile"])
         user = User(
             username=values["username"],
             email=values["email"],
@@ -321,10 +324,11 @@ class UserViewSet(
                 )
                 announce_peer(request, role, user)
         except IntegrityError:
-            # Another request took the username or mobile between the checks above and the save.
+            # Another request took the username, email or mobile between the checks above and the save.
             if User.objects.filter(username=values["username"]).exists():
                 raise duplicate(_("This username is taken."), "username") from None
-            raise duplicate(_("This mobile number already belongs to an official."), "mobile") from None
+            contact.check_free(email=values["email"], mobile=values["mobile"])
+            raise
         return self._respond(user, status_code=status.HTTP_201_CREATED, temporary_password=generated, wrap=True)
 
     @extend_schema(summary="Change a user's username, name, language or contact details", request=UserUpdateSerializer, responses=UserSerializer)
@@ -337,6 +341,12 @@ class UserViewSet(
         if new_username and new_username != user.username:
             if User.objects.filter(username=new_username).exclude(pk=user.pk).exists():
                 raise duplicate(_("This username is taken."), "username")
+        new_email, new_mobile = data.validated_data.get("email"), data.validated_data.get("mobile")
+        contact.check_free(
+            email=new_email if new_email and new_email != user.email else None,
+            mobile=new_mobile if new_mobile and new_mobile != user.mobile else None,
+            exclude=user,
+        )
         before = {name: getattr(user, name) for name in data.validated_data}
         with transaction.atomic():
             data.save()

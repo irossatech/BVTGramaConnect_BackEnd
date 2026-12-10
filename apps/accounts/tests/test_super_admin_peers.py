@@ -14,7 +14,7 @@ from apps.accounts import authz, peers
 from apps.accounts.models import RoleAssignment, User
 from apps.accounts.roles import Role
 from apps.audit.models import AuditLog
-from conftest import TEST_PASSWORD, make_official
+from conftest import TEST_PASSWORD, make_official, contact
 
 pytestmark = pytest.mark.django_db
 
@@ -22,7 +22,7 @@ USERS = "/api/v1/users/"
 
 
 def new_super_admin(api, world, actor="super", username="ravi.admin", **extra):
-    body = {"name": "Ravi Kumar", "name_te": "రవి కుమార్", "username": username, "role": Role.SUPER_ADMIN,
+    body = {"name": "Ravi Kumar", "name_te": "రవి కుమార్", "username": username, **contact(username), "role": Role.SUPER_ADMIN,
             "area": world.area_json("ap"), "current_password": TEST_PASSWORD, **extra}
     return api(world.users[actor]).post(USERS, body, format="json")
 
@@ -89,7 +89,7 @@ def test_a_wrong_password_is_refused_and_counted(english, api, world):
 def test_too_many_wrong_passwords_end_every_session(api, world, settings):
     settings.PASSWORD_CHANGE_MAX_FAILURES = 3
     client = api(world.users["super"])
-    body = {"name": "Ravi", "username": "ravi.admin", "role": Role.SUPER_ADMIN, "area": world.area_json("ap"),
+    body = {"name": "Ravi", "username": "ravi.admin", **contact("ravi.admin"), "role": Role.SUPER_ADMIN, "area": world.area_json("ap"),
             "current_password": "Not-My-Password-1"}
     answers = [client.post(USERS, body, format="json") for _ in range(3)]
     assert [r.status_code for r in answers] == [403, 403, 401]
@@ -98,7 +98,7 @@ def test_too_many_wrong_passwords_end_every_session(api, world, settings):
 
 
 def test_other_roles_need_no_password(api, world):
-    body = {"name": "Lakshmi", "username": "lakshmi", "role": Role.DISTRICT_ADMIN, "area": world.area_json("krishna")}
+    body = {"name": "Lakshmi", "username": "lakshmi", **contact("lakshmi"), "role": Role.DISTRICT_ADMIN, "area": world.area_json("krishna")}
     assert api(world.users["super"]).post(USERS, body, format="json").status_code == 201
 
 
@@ -120,7 +120,7 @@ def test_nobody_else_gives_the_super_admin_role(api, world, actor):
 
 
 def test_a_district_admin_still_cannot_make_a_district_admin(api, world):
-    body = {"name": "Peer", "username": "peer", "role": Role.DISTRICT_ADMIN, "area": world.area_json("guntur"),
+    body = {"name": "Peer", "username": "peer", **contact("peer"), "role": Role.DISTRICT_ADMIN, "area": world.area_json("guntur"),
             "current_password": TEST_PASSWORD}
     response = api(world.users["da_guntur"]).post(USERS, body, format="json")
     assert response.status_code == 403

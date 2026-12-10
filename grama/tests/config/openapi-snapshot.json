@@ -355,6 +355,25 @@
    }
   }
  },
+ "GET /api/v1/admin/official-wallets/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "[].allowed_actions": "array<string>",
+    "[].confirmed_points": "integer",
+    "[].email_hint": "string",
+    "[].email_verified": "boolean",
+    "[].held_points": "integer",
+    "[].id": "string",
+    "[].mobile_last4": "string",
+    "[].name": "string",
+    "[].referral_code": "string?",
+    "[].roles": "array<string>",
+    "[].status": "string"
+   }
+  }
+ },
  "GET /api/v1/admin/referrals/": {
   "request": {},
   "required": [],
@@ -370,6 +389,7 @@
     "[].reason_key": "string?",
     "[].referee": "object",
     "[].referrer": "object",
+    "[].reward_multiplier": "integer",
     "[].status": "string"
    }
   }
@@ -538,6 +558,7 @@
     "languages": "object",
     "latest_version": "string?",
     "min_version": "string?",
+    "official_referral_multiplier": "integer",
     "referral_reward_points": "integer",
     "referrals_per_month": "integer",
     "topic_prefix": "string",
@@ -1073,7 +1094,9 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_required": "boolean",
     "email": "string",
+    "email_verified": "boolean",
     "groups": "array<object>",
     "groups[].key": "string",
     "groups[].level": "string",
@@ -1100,7 +1123,8 @@
     "role_assignments[].role": "string",
     "rules": "object",
     "status": "string",
-    "username": "string"
+    "username": "string",
+    "wallet": "object"
    }
   }
  },
@@ -1903,7 +1927,9 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_required": "boolean",
     "email": "string",
+    "email_verified": "boolean",
     "groups": "array<object>",
     "groups[].key": "string",
     "groups[].level": "string",
@@ -1930,7 +1956,8 @@
     "role_assignments[].role": "string",
     "rules": "object",
     "status": "string",
-    "username": "string"
+    "username": "string",
+    "wallet": "object"
    }
   }
  },
@@ -2510,6 +2537,7 @@
     "reason_key": "string?",
     "referee": "object",
     "referrer": "object",
+    "reward_multiplier": "integer",
     "status": "string"
    }
   }
@@ -2533,6 +2561,7 @@
     "reason_key": "string?",
     "referee": "object",
     "referrer": "object",
+    "reward_multiplier": "integer",
     "status": "string"
    }
   }
@@ -2625,7 +2654,9 @@
     "user": "object",
     "user.assignments": "array<object>",
     "user.capabilities": "object",
+    "user.contact_required": "boolean",
     "user.email": "string",
+    "user.email_verified": "boolean",
     "user.groups": "array<object>",
     "user.id": "string",
     "user.is_active": "boolean",
@@ -2639,7 +2670,8 @@
     "user.role_assignments": "array<object>",
     "user.rules": "object",
     "user.status": "string",
-    "user.username": "string"
+    "user.username": "string",
+    "user.wallet": "object"
    }
   }
  },
@@ -2694,7 +2726,9 @@
     "user": "object",
     "user.assignments": "array<object>",
     "user.capabilities": "object",
+    "user.contact_required": "boolean",
     "user.email": "string",
+    "user.email_verified": "boolean",
     "user.groups": "array<object>",
     "user.id": "string",
     "user.is_active": "boolean",
@@ -2708,7 +2742,8 @@
     "user.role_assignments": "array<object>",
     "user.rules": "object",
     "user.status": "string",
-    "user.username": "string"
+    "user.username": "string",
+    "user.wallet": "object"
    }
   }
  },
@@ -3339,6 +3374,69 @@
    }
   }
  },
+ "POST /api/v1/me/contact/": {
+  "request": {
+   "android_id": "string",
+   "email": "string",
+   "mobile": "string"
+  },
+  "required": [
+   "email",
+   "mobile"
+  ],
+  "responses": {
+   "200": {
+    "email_hint": "string",
+    "expires_in": "integer",
+    "resend_after": "integer"
+   }
+  }
+ },
+ "POST /api/v1/me/contact/verify/": {
+  "request": {
+   "code": "string"
+  },
+  "required": [
+   "code"
+  ],
+  "responses": {
+   "200": {
+    "assignments": "array<object>",
+    "capabilities": "object",
+    "contact_required": "boolean",
+    "email": "string",
+    "email_verified": "boolean",
+    "groups": "array<object>",
+    "groups[].key": "string",
+    "groups[].level": "string",
+    "groups[].name": "string",
+    "groups[].rank": "integer",
+    "id": "string",
+    "is_active": "boolean",
+    "mobile": "string",
+    "must_change_password": "boolean",
+    "name": "string",
+    "name_te": "string",
+    "permissions": "array<string>",
+    "permissions_by_area": "array<object>",
+    "permissions_by_area[].area": "object",
+    "permissions_by_area[].permissions": "array<string>",
+    "preferred_language": "string",
+    "role_assignments": "array<object>",
+    "role_assignments[].area": "object",
+    "role_assignments[].assigned_at": "string",
+    "role_assignments[].created_at": "string",
+    "role_assignments[].group": "object",
+    "role_assignments[].id": "string",
+    "role_assignments[].is_active": "boolean",
+    "role_assignments[].role": "string",
+    "rules": "object",
+    "status": "string",
+    "username": "string",
+    "wallet": "object"
+   }
+  }
+ },
  "POST /api/v1/notifications/read-all/": {
   "request": {},
   "required": [],
@@ -3842,6 +3940,8 @@
   },
   "required": [
    "area",
+   "email",
+   "mobile",
    "name",
    "role",
    "username"

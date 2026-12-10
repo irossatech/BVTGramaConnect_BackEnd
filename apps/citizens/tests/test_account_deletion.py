@@ -61,7 +61,7 @@ def make_citizen(world, n=1, *, email=None, mobile=None, phone=None) -> CitizenA
         mobile_hash=hash_mobile(mobile), mobile_last4=mobile[-4:], referral_code=f"DEL{n:05d}",
         signup_android_id_hash=hash_android_id(phone or f"phone-{n}"),
     )
-    Wallet.objects.create(account=account)
+    Wallet.objects.create(holder=account.user)
     return account
 
 
@@ -79,12 +79,12 @@ def code_in(message) -> str:
 
 
 def cache(account) -> tuple[int, int]:
-    row = Wallet.objects.get(account=account)
+    row = Wallet.objects.get(holder=account.user)
     return row.held_points, row.confirmed_points
 
 
 def entries(account) -> list[tuple]:
-    return list(WalletEntry.objects.filter(wallet__account=account).values_list("kind", "points", "status", "reason_key"))
+    return list(WalletEntry.objects.filter(wallet__holder=account.user).values_list("kind", "points", "status", "reason_key"))
 
 
 def assert_deleted(account) -> None:

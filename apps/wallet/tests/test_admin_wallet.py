@@ -57,7 +57,7 @@ def make_citizen(world, n: int, *, name: str | None = None) -> CitizenAccount:
         email=email, email_key=canonical_email(email), email_verified_at=now, mobile_hash=hash_mobile(mobile),
         mobile_last4=mobile[-4:], referral_code=f"WAL{n:05d}", signup_android_id_hash=hash_android_id(f"phone-{n}"),
     )
-    Wallet.objects.create(account=account)
+    Wallet.objects.create(holder=account.user)
     return account
 
 
@@ -78,7 +78,7 @@ def err(response) -> str:
 
 
 def cache(account) -> tuple[int, int]:
-    wallet = Wallet.objects.get(account=account)
+    wallet = Wallet.objects.get(holder=account.user)
     return wallet.held_points, wallet.confirmed_points
 
 
@@ -114,15 +114,15 @@ def test_no_other_official_may_call(api, world, pair, name, index):
     response = call(api(world.users[name]), method, url, body)
     assert (response.status_code, err(response)) == (403, "permission_denied")
     pair.refresh_from_db()
-    assert pair.status == Referral.Status.PENDING and cache(pair.referrer) == (50, 0)
+    assert pair.status == Referral.Status.PENDING and cache(pair.referrer.citizen_account) == (50, 0)
 
 
 @pytest.mark.parametrize("index", range(7))
 def test_a_citizen_and_an_anonymous_caller_are_refused(api, pair, index):
     method, url, body = routes(pair)[index]
-    assert call(api(pair.referrer.user), method, url, body).status_code == 403
+    assert call(api(pair.referrer), method, url, body).status_code == 403
     assert call(api(), method, url, body).status_code == 401
-    assert cache(pair.referrer) == (50, 0)
+    assert cache(pair.referrer.citizen_account) == (50, 0)
 
 
 @pytest.mark.parametrize("index", range(7))
@@ -142,7 +142,9 @@ def test_the_list_counts_each_status_and_hides_full_details(admin, world, pair):
     assert len(pending) == 1
     row = pending[0]
     assert row["id"] == str(pair.id) and row["allowed_actions"] == ["confirm", "reject"]
-    assert row["referrer"] == {"id": str(pair.referrer_id), "name": "లక్ష్మి", "mobile_last4": "0001", "referral_code": "WAL00001"}
+    assert row["referrer"] == {"id": str(pair.referrer_id), "name": "లక్ష్మి", "mobile_last4": "0001", "referral_code": "WAL00001",
+        "is_official": False,
+    }
     assert row["referee"]["name"] == "Ravi" and row["decided_by"] is None and row["reason_key"] is None
     rejected = admin.get(REFERRALS + "?status=REJECTED").json()["results"][0]
     assert (rejected["reason_key"], rejected["allowed_actions"]) == ("not_active", [])
@@ -164,7 +166,7 @@ def test_confirming_early_pays_both_at_once(admin, world, pair):
     assert row["status"] == "CONFIRMED" and row["allowed_actions"] == []
     assert row["decided_by"] == {"id": str(world.users["super"].pk), "name": world.users["super"].name}
     assert row["comment"] == "Known family, checked by phone"
-    assert cache(pair.referrer) == (0, 50) and cache(pair.referee) == (0, 20)
+    assert cache(pair.referrer.citizen_account) == (0, 50) and cache(pair.referee) == (0, 20)
     entry = AuditLog.objects.get(action="referral.confirmed")
     assert (entry.via, entry.actor_id) == ("admin", world.users["super"].pk)
 
@@ -173,8 +175,8 @@ def test_rejecting_shows_the_comment_in_both_histories(admin, api, pair, english
     admin.post(f"{REFERRALS}{pair.id}/reject/", {"comment": "Same family, two phones"}, format="json")
     pair.refresh_from_db()
     assert (pair.status, pair.reason_key) == (Referral.Status.REJECTED, "rejected")
-    assert cache(pair.referrer) == (0, 0) and cache(pair.referee) == (0, 0)
-    for account in (pair.referrer, pair.referee):
+    assert cache(pair.referrer.citizen_account) == (0, 0) and cache(pair.referee) == (0, 0)
+    for account in (pair.referrer.citizen_account, pair.referee):
         entry = api(account.user).get("/api/v1/wallet/").json()["results"][0]
         assert (entry["status"], entry["reason_key"], entry["reason"]) == ("CANCELLED", "rejected", "Same family, two phones")
     assert AuditLog.objects.get(action="referral.rejected").data["reason"] == "rejected"
@@ -185,7 +187,7 @@ def test_a_second_decision_is_409_with_the_row(admin, pair):
     response = admin.post(f"{REFERRALS}{pair.id}/confirm/", {"comment": "late"}, format="json")
     assert (response.status_code, err(response)) == (409, "already_decided")
     assert response.json()["error"]["referral"]["status"] == "REJECTED"
-    assert cache(pair.referrer) == (0, 0)
+    assert cache(pair.referrer.citizen_account) == (0, 0)
 
 
 def test_a_decision_needs_a_comment_and_a_known_referral(admin, pair):
@@ -203,10 +205,10 @@ def adjust(admin, account, points, reason="Help-line fix"):
 
 
 def test_adding_points_is_confirmed_at_once_with_the_reason(admin, api, world, pair, english):
-    response = adjust(admin, pair.referrer, 30, "Missed reward, ticket 12")
+    response = adjust(admin, pair.referrer.citizen_account, 30, "Missed reward, ticket 12")
     assert response.status_code == 200
     assert response.json() == {"confirmed_points": 30, "held_points": 50, "next_release_at": response.json()["next_release_at"]}
-    entry = api(pair.referrer.user).get("/api/v1/wallet/").json()["results"][0]
+    entry = api(pair.referrer).get("/api/v1/wallet/").json()["results"][0]
     assert (entry["kind"], entry["points"], entry["status"], entry["reason"]) == ("ADJUSTMENT", 30, "CONFIRMED", "Missed reward, ticket 12")
     audit = AuditLog.objects.get(action="wallet.adjusted")
     assert (audit.actor_id, audit.data) == (world.users["super"].pk, {"points": 30, "reason": "Missed reward, ticket 12"})
@@ -219,12 +221,12 @@ def test_adding_points_is_confirmed_at_once_with_the_reason(admin, api, world, p
 
 
 def test_taking_points_away_never_goes_below_zero(admin, pair):
-    adjust(admin, pair.referrer, 40)
-    assert adjust(admin, pair.referrer, -15).json()["confirmed_points"] == 25
-    response = adjust(admin, pair.referrer, -26)
+    adjust(admin, pair.referrer.citizen_account, 40)
+    assert adjust(admin, pair.referrer.citizen_account, -15).json()["confirmed_points"] == 25
+    response = adjust(admin, pair.referrer.citizen_account, -26)
     assert (response.status_code, err(response)) == (409, "not_enough_points")
     assert response.json()["error"]["confirmed_points"] == 25
-    assert cache(pair.referrer) == (50, 25)
+    assert cache(pair.referrer.citizen_account) == (50, 25)
     assert WalletEntry.objects.filter(kind=K.ADJUSTMENT).count() == 2
     assert AuditLog.objects.filter(action="wallet.adjusted").count() == 2
     assert services.check_wallets() == 0
@@ -244,8 +246,8 @@ def test_an_adjustment_needs_whole_points_and_a_reason(admin, pair, body):
 
 
 def test_no_adjustment_for_a_deleted_or_unknown_account(admin, pair):
-    accounts.delete_account(pair.referrer, via="app")
-    response = adjust(admin, pair.referrer, 10)
+    accounts.delete_account(pair.referrer.citizen_account, via="app")
+    response = adjust(admin, pair.referrer.citizen_account, 10)
     assert (response.status_code, err(response)) == (409, "invalid_transition")
     unknown = admin.post(f"/api/v1/admin/wallets/{uuid.uuid4()}/adjust/", {"points": 1, "reason": "x"}, format="json")
     assert unknown.status_code == 404
@@ -280,7 +282,7 @@ def test_the_super_admins_rows_carry_the_release_date_too(admin, pair):
 
 
 def test_the_entries_export_filters(admin, pair, english):
-    adjust(admin, pair.referrer, 5, "Fix")
+    adjust(admin, pair.referrer.citizen_account, 5, "Fix")
     one = read_csv(admin.get(EXPORT + f"?type=entries&account_id={pair.referrer_id}&kind=ADJUSTMENT"))
     assert len(one) == 2
     data = dict(zip(one[0], one[1]))
@@ -314,11 +316,11 @@ def test_too_many_rows_is_refused_not_cut(admin, pair, monkeypatch):
 # --- Every entry, for the console's Wallet entries tab (BVTGC-151) ---------------------------------------------------
 
 def test_the_list_shows_every_entry_newest_first_without_full_details(admin, pair):
-    adjust(admin, pair.referrer, 5, "Fix")
+    adjust(admin, pair.referrer.citizen_account, 5, "Fix")
     body = admin.get(ENTRIES).json()
     assert body["count"] == 3 and [row["kind"] for row in body["results"]][0] == "ADJUSTMENT"
     newest = body["results"][0]
-    assert newest["citizen"] == {"id": str(pair.referrer_id), "name": "లక్ష్మి", "mobile_last4": "0001"}
+    assert newest["citizen"] == {"id": str(pair.referrer_id), "name": "లక్ష్మి", "mobile_last4": "0001", "is_official": False}
     assert newest["created_by"]["name"] and newest["reason"] == "Fix" and newest["points"] == 5
     held = {row["kind"]: row for row in body["results"][1:]}
     assert held["WELCOME_BONUS"]["citizen"]["name"] == "Ravi" and held["WELCOME_BONUS"]["referral_id"] == str(pair.id)
@@ -336,7 +338,7 @@ def test_the_list_shows_every_entry_newest_first_without_full_details(admin, pai
     ("?status=HELD&kind=REFERRAL_REWARD", ["REFERRAL_REWARD"]),
 ])
 def test_the_filters_match_the_export(admin, pair, query, kinds):
-    adjust(admin, pair.referrer, 5, "Fix")
+    adjust(admin, pair.referrer.citizen_account, 5, "Fix")
     assert [row["kind"] for row in admin.get(ENTRIES + query).json()["results"]] == kinds
 
 

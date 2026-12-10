@@ -31,7 +31,7 @@ from grama.exceptions import ApiError
 
 from . import authz
 from .permissions import IsOfficialAccount
-from .authentication import CONSOLE_PERMISSION, came_from_console, not_console_user
+from .authentication import CONSOLE_PERMISSION, came_from_console, client_via, not_console_user
 from .credentials import authenticate_official, check_new_password, refuse, wrong_current_password
 from .lockout import SESSION_TOKEN_VERSION
 from .serializers import (
@@ -224,3 +224,55 @@ class MeView(APIView):
         data.is_valid(raise_exception=True)
         data.save()
         return Response(MeSerializer(request.user, context={"request": request}).data)
+
+
+class ContactInputSerializer(serializers.Serializer):
+    email = serializers.CharField(max_length=254)
+    mobile = serializers.CharField(max_length=20)
+    android_id = serializers.CharField(max_length=64, required=False, allow_blank=True, default="")
+
+
+class ContactCodeSerializer(serializers.Serializer):
+    code = serializers.CharField(max_length=10)
+
+
+class MeContactView(APIView):
+    """POST /me/contact/: an official adds their email and mobile number; a code goes to the email (official
+    wallet, OW1). Open while contact_details_required; refused once the details are confirmed (OQ2)."""
+
+    permission_classes = [IsOfficialAccount]
+
+    @extend_schema(
+        summary="Add your email and mobile number; a 6-digit code goes to the email",
+        request=ContactInputSerializer,
+        responses=inline_serializer(
+            "ContactCodeSent",
+            {
+                "expires_in": serializers.IntegerField(),
+                "resend_after": serializers.IntegerField(),
+                "email_hint": serializers.CharField(),
+            },
+        ),
+    )
+    def post(self, request):
+        from . import contact
+
+        data = ContactInputSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        sent = contact.start(request.user, **data.validated_data, via=client_via(request))
+        return Response(sent.as_dict(with_hint=True))
+
+
+class MeContactVerifyView(APIView):
+    """POST /me/contact/verify/: the code confirms the email and opens the official's wallet (official wallet)."""
+
+    permission_classes = [IsOfficialAccount]
+
+    @extend_schema(summary="Confirm your email with the code", request=ContactCodeSerializer, responses=MeSerializer)
+    def post(self, request):
+        from . import contact
+
+        data = ContactCodeSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = contact.confirm(request.user, data.validated_data["code"], via=client_via(request))
+        return Response(MeSerializer(user, context={"request": request}).data)

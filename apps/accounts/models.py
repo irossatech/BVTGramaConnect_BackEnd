@@ -34,6 +34,19 @@ def normalize_login(value) -> str:
     return (value or "").strip().lower()
 
 
+GMAIL_DOMAINS = {"gmail.com", "googlemail.com"}
+
+
+def canonical_email(email: str) -> str:
+    """The comparable form of an email: lower case; for Gmail, without dots or a "+" part before the @, so one
+    person's Gmail variants count as one email (citizen-wallet FR-11; official wallet OFR-2)."""
+    local, _at, domain = (email or "").strip().lower().rpartition("@")
+    if domain in GMAIL_DOMAINS:
+        local = local.split("+", 1)[0].replace(".", "")
+        domain = "gmail.com"
+    return f"{local}@{domain}"
+
+
 def normalize_username(value) -> str:
     """Usernames are compared and stored trimmed, in lower case, with runs of whitespace as one space:
     "Ravi  Kumar " typed anywhere finds "ravi kumar"."""
@@ -107,6 +120,14 @@ class User(AbstractBaseUser, PermissionsMixin):
         validators=[mobile_validator],
         help_text=_("10 digits, without +91. Contact only, optional."),
     )
+    #: Officials' wallet (lead's decision of 2026-12-10, docs/features/official-wallet/requirements.md):
+    #: the email's canonical form (Gmail dots and "+" parts removed), unique among officials; when the code
+    #: confirmed the email; the referral code; and a keyed hash of the phone's Android ID for the
+    #: same-phone rule. Citizen accounts keep theirs on CitizenAccount and leave these empty.
+    email_key = models.CharField(max_length=254, unique=True, null=True, blank=True, editable=False)
+    email_verified_at = models.DateTimeField(_("email confirmed"), null=True, blank=True, editable=False)
+    referral_code = models.CharField(max_length=8, unique=True, null=True, blank=True, editable=False)
+    wallet_android_id_hash = models.CharField(max_length=64, blank=True, editable=False)
     name = models.CharField(_("name"), max_length=150)
     name_te = models.CharField(_("name in Telugu"), max_length=150, blank=True)
     is_active = models.BooleanField(
@@ -169,7 +190,21 @@ class User(AbstractBaseUser, PermissionsMixin):
         self.username = normalize_username(self.username)
         self.email = normalize_login(self.email) or None
         self.mobile = (self.mobile or "").strip() or None
+        key = canonical_email(self.email) if self.email else None
+        if key != self.email_key:
+            self.email_key = key
+            if not self._state.adding:
+                # A changed email is not confirmed yet (official wallet, OFR-5).
+                self.email_verified_at = None
+            update_fields = kwargs.get("update_fields")
+            if update_fields is not None:
+                kwargs["update_fields"] = {*update_fields, "email_key", "email_verified_at"}
         super().save(*args, **kwargs)
+
+    @property
+    def contact_required(self) -> bool:
+        """An official without an email, a mobile number or a confirmed email (official wallet, OW1)."""
+        return not (self.email and self.mobile and self.email_verified_at)
 
     @property
     def is_blocked(self) -> bool:

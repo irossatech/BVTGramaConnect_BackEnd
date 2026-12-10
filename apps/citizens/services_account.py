@@ -42,7 +42,7 @@ from django.utils.translation import gettext as _
 from rest_framework import status
 
 from apps.accounts import credentials, lockout
-from apps.accounts.models import RoleAssignment, RoleGroup, User, mobile_validator
+from apps.accounts.models import RoleAssignment, RoleGroup, User, canonical_email, mobile_validator  # noqa: F401
 from apps.accounts.tokens import issue_tokens, revoke_all_sessions
 from apps.audit.masking import mask_email
 from apps.audit.services import record
@@ -62,7 +62,6 @@ SIGNUP_SALT = "citizens.signup"
 #: Referral codes: capital letters and digits without look-alikes (no 0/O, 1/I/L), 8 long (FR-17).
 REFERRAL_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 REFERRAL_LENGTH = 8
-GMAIL_DOMAINS = {"gmail.com", "googlemail.com"}
 
 
 # --- The switch and the pilot (runtime settings; the console edits them from BVTGC-129) ------------
@@ -85,16 +84,6 @@ def pilot_mandals() -> list[int]:
 
 
 # --- Emails, numbers and codes ----------------------------------------------------------------------
-
-def canonical_email(email: str) -> str:
-    """The login form of an email: lower case; for Gmail, without dots or a "+" part before the @, so one
-    person's Gmail variants count as one email (FR-11)."""
-    local, _at, domain = (email or "").strip().lower().rpartition("@")
-    if domain in GMAIL_DOMAINS:
-        local = local.split("+", 1)[0].replace(".", "")
-        domain = "gmail.com"
-    return f"{local}@{domain}"
-
 
 def clean_mobile(mobile: str) -> str:
     """The 10 digits, with spaces, dashes and a leading +91 dropped, or a leading 0 when 11 digits are left
@@ -119,18 +108,34 @@ def hash_mobile(mobile: str) -> str:
 def new_referral_code() -> str:
     while True:
         code = "".join(secrets.choice(REFERRAL_ALPHABET) for _ in range(REFERRAL_LENGTH))
-        if not CitizenAccount.objects.filter(referral_code=code).exists():
+        # Unique across citizens and officials (official wallet, OFR-6).
+        if not (CitizenAccount.objects.filter(referral_code=code).exists() or User.objects.filter(referral_code=code).exists()):
             return code
 
 
-def _in_use(*, mobile_hash: str, email_key: str) -> None:
-    if CitizenAccount.objects.filter(mobile_hash=mobile_hash).exists():
+def official_has(*, mobile: str = "", email_key: str = "") -> str:
+    """"mobile" or "email" when an official already has this number or email, else "" (official wallet, OQ1:
+    one person, one wallet). Officials keep the number itself; citizen users have none, so this finds officials
+    only."""
+    if mobile and User.objects.filter(mobile=mobile).exists():
+        return "mobile"
+    if email_key and User.objects.filter(email_key=email_key).exists():
+        return "email"
+    return ""
+
+
+def _in_use(*, mobile_hash: str, email_key: str, mobile: str = "") -> None:
+    """409 when another citizen account, or an official (OQ1), has the number or the email. `mobile` (the number
+    itself) is needed for the officials' check; the sign-up's last step has only the hash and relies on the
+    check its first step made."""
+    taken_by_official = official_has(mobile=mobile, email_key=email_key)
+    if taken_by_official == "mobile" or CitizenAccount.objects.filter(mobile_hash=mobile_hash).exists():
         raise ApiError(
             "mobile_in_use",
             _("This mobile number already has an account. Log in or reset your password."),
             status=status.HTTP_409_CONFLICT,
         )
-    if CitizenAccount.objects.filter(email_key=email_key).exists():
+    if taken_by_official == "email" or CitizenAccount.objects.filter(email_key=email_key).exists():
         raise ApiError(
             "email_in_use",
             _("This email already has an account. Log in or reset your password."),
@@ -138,16 +143,17 @@ def _in_use(*, mobile_hash: str, email_key: str) -> None:
         )
 
 
-def _taken_elsewhere(*, mobile_hash: str = "", email_key: str = "") -> None:
+def _taken_elsewhere(*, mobile_hash: str = "", email_key: str = "", mobile: str = "") -> None:
     """For a logged-in citizen's change: the same 409 codes as at sign-up, with words that point to the help
-    line (D16), since logging in or resetting does not help here."""
-    if mobile_hash and CitizenAccount.objects.filter(mobile_hash=mobile_hash).exists():
+    line (D16), since logging in or resetting does not help here. An official's number or email counts (OQ1)."""
+    taken_by_official = official_has(mobile=mobile, email_key=email_key)
+    if taken_by_official == "mobile" or (mobile_hash and CitizenAccount.objects.filter(mobile_hash=mobile_hash).exists()):
         raise ApiError(
             "mobile_in_use",
             _("This mobile number belongs to another account. If it is yours, call the help line."),
             status=status.HTTP_409_CONFLICT,
         )
-    if email_key and CitizenAccount.objects.filter(email_key=email_key).exists():
+    if taken_by_official == "email" or (email_key and CitizenAccount.objects.filter(email_key=email_key).exists()):
         raise ApiError(
             "email_in_use",
             _("This email belongs to another account. If it is yours, call the help line."),
@@ -155,20 +161,28 @@ def _taken_elsewhere(*, mobile_hash: str = "", email_key: str = "") -> None:
         )
 
 
-def check_referral(code: str, *, mobile_hash: str, email_key: str) -> CitizenAccount | None:
-    """The referrer for a code typed at sign-up (FR-18, FR-19), or None when no code was typed.
-    BVTGC-126 creates the referral itself when the account is made."""
+def check_referral(code: str, *, mobile_hash: str, email_key: str) -> User | None:
+    """The referrer for a code typed at sign-up (FR-18, FR-19), or None when no code was typed: the user of a
+    citizen account, or an official (official wallet, OFR-7). BVTGC-126 creates the referral itself when the
+    account is made."""
     code = (code or "").strip().upper()
     if not code:
         return None
-    referrer = CitizenAccount.objects.select_related("user").filter(referral_code=code).first()
-    if referrer is None:
+    account = CitizenAccount.objects.select_related("user").filter(referral_code=code).first()
+    if account is not None:
+        if account.mobile_hash == mobile_hash or account.email_key == email_key:
+            raise ApiError("referral_code_own", _("You cannot use your own referral code."))
+        if account.deleted_at is not None or not account.user.is_active:
+            raise ApiError("referral_not_open", _("This referral code can no longer be used."))
+        return account.user
+    official = User.objects.filter(referral_code=code, citizen_account__isnull=True).first()
+    if official is None:
         raise ApiError("referral_code_invalid", _("No such referral code."))
-    if referrer.mobile_hash == mobile_hash or referrer.email_key == email_key:
+    if official.email_key == email_key or (official.mobile and hash_mobile(official.mobile) == mobile_hash):
         raise ApiError("referral_code_own", _("You cannot use your own referral code."))
-    if referrer.deleted_at is not None or not referrer.user.is_active:
+    if not official.is_active:
         raise ApiError("referral_not_open", _("This referral code can no longer be used."))
-    return referrer
+    return official
 
 
 # --- Sign-up tokens -----------------------------------------------------------------------------------
@@ -229,7 +243,7 @@ def start_signup(
     email_key = canonical_email(email)
     check_citizen_password(password, name=name, email=email, mobile=mobile)
     mobile_hash = hash_mobile(mobile)
-    _in_use(mobile_hash=mobile_hash, email_key=email_key)
+    _in_use(mobile_hash=mobile_hash, email_key=email_key, mobile=mobile)
     referral_code = (referral_code or "").strip().upper()
     check_referral(referral_code, mobile_hash=mobile_hash, email_key=email_key)
     now = timezone.now()
@@ -317,7 +331,7 @@ def finish_signup(token: str, code: str, *, via: str = "app") -> CitizenAccount:
             from apps.wallet.models import Wallet
             from apps.wallet.services import start_referral
 
-            Wallet.objects.create(account=account)
+            Wallet.objects.create(holder=user)
             if referrer is not None:
                 # The referral starts now, PENDING, with its held points (BVTGC-126).
                 start_referral(account, referrer, now=now)
@@ -584,7 +598,7 @@ def change_mobile(account: CitizenAccount, mobile: str, password: str, *, via: s
     if mobile_hash == account.mobile_hash:
         message = _("This is already your mobile number.")
         raise ApiError("validation_error", message, fields={"mobile": [message]})
-    _taken_elsewhere(mobile_hash=mobile_hash)
+    _taken_elsewhere(mobile_hash=mobile_hash, mobile=mobile)
     user = account.user
     old_last4 = account.mobile_last4
     try:
@@ -653,11 +667,11 @@ def delete_account(account: CitizenAccount, *, via: str, by=None, reason: str = 
         RoleAssignment.objects.filter(user=user, is_active=True).update(is_active=False)
         sync_user_groups(user)  # update() skips the signals that keep the Django groups in step
         waiting = Referral.objects.filter(status=Referral.Status.PENDING).filter(
-            Q(referrer=account) | Q(referee=account)
+            Q(referrer=user) | Q(referee=account)
         )
         for referral in waiting:
             wallet.decide(referral, confirm=False, reason_key="deleted", now=now)
-        own = Wallet.objects.filter(account=account).first()
+        own = Wallet.objects.filter(holder=user).first()
         if own is not None:
             held = WalletEntry.objects.filter(wallet=own, status=WalletEntry.Status.HELD)
             points = sum(held.values_list("points", flat=True))

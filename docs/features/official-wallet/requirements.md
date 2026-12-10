@@ -2,10 +2,10 @@
 
 | | |
 |---|---|
-| Status | **Draft for review.** Decisions from the lead, 2026-12-10. Nothing is built yet. |
+| Status | **Backend built** on `dev` (branch `feat/officials-wallet`); the app and the console follow. Decisions from the lead, 2026-12-10. |
 | Date | 2026-12-10 |
 | Builds on | The citizen wallet ([citizen-wallet/requirements.md](../citizen-wallet/requirements.md), live in production since the Phase 2 release of 2026-12-06) |
-| API | `docs/api-contract.md`, sections 1, 2, 3 and 21 (marked **Planned (official wallet)**) |
+| API | `docs/api-contract.md`, sections 1, 2, 3 and 21 (marked **live** (official wallet)) |
 | Applies to | Backend API, mobile app, Super Admin console |
 
 ## 1. Summary

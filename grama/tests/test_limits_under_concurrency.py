@@ -24,7 +24,7 @@ from apps.notifications.models import Device
 from apps.posts.models import Category, Post, PostStatus
 from apps.service_requests import services as requests
 from apps.service_requests.models import Service, ServiceRequest
-from conftest import TEST_PASSWORD, make_bare_post
+from conftest import TEST_PASSWORD, make_bare_post, contact
 
 pytestmark = pytest.mark.django_db
 
@@ -122,7 +122,7 @@ def test_a_username_taken_at_the_same_moment_is_409(api, world):
             return False
         return real_exists(self)
 
-    body = {"name": "Ravi", "username": "ravi.va", "role": Role.VILLAGE_ADMIN,
+    body = {"name": "Ravi", "username": "ravi.va", **contact("ravi.va"), "role": Role.VILLAGE_ADMIN,
             "area": world.area_json("kolakaluru"), "current_password": TEST_PASSWORD}
     with mock.patch.object(QuerySet, "exists", autospec=True, side_effect=early_check_misses_it):
         response = api(world.users["da_guntur"]).post("/api/v1/users/", body, format="json")

@@ -6,6 +6,8 @@ takes `username`: 409 duplicate when someone else has it, audited as user.userna
 """
 
 import pytest
+
+from conftest import contact
 from axes.models import AccessAttempt
 
 from apps.accounts.lockout import login_key
@@ -21,7 +23,7 @@ USERS = "/api/v1/users/"
 
 
 def create(api, world, username, actor="va_kolakaluru"):
-    body = {"name": "రవి కుమార్", "username": username, "role": Role.PANCHAYAT_MEMBER,
+    body = {"name": "రవి కుమార్", "username": username, **contact(username), "role": Role.PANCHAYAT_MEMBER,
             "area": world.area_json("kolakaluru"), "password": "Ravi-Kumar-2026!"}
     return api(world.users[actor]).post(USERS, body, format="json")
 

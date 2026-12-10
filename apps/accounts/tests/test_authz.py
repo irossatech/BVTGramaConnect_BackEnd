@@ -64,6 +64,8 @@ def expected_permissions(key: str, super_admin_can_post: bool = False) -> set[st
     perms = {MANAGE_PERMISSION[role] for role in MANAGES[key]} | {"posts.view_stats", "contacts.manage_contact"}
     # Every official, never a citizen account (BVTGC-121).
     perms |= {"accounts.use_official_api"}
+    # Every official has their own wallet since 2026-12-10 (officials' wallet, OW5).
+    perms |= {"wallet.use_wallet"}
     # Service requests (contract section 16): everyone sees them; a Panchayat member only those assigned to them.
     perms |= {"service_requests.view_service_requests"}
     if key != "PANCHAYAT_MEMBER":

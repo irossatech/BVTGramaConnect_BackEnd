@@ -6,7 +6,7 @@ import pytest
 from apps.accounts.models import User
 from apps.accounts.roles import Role
 from apps.notifications.models import Notification, NotificationKind, NotificationTemplate
-from conftest import TEST_PASSWORD, make_official
+from conftest import TEST_PASSWORD, make_official, contact
 
 pytestmark = pytest.mark.django_db
 
@@ -17,7 +17,7 @@ def test_the_other_super_admins_hear_about_a_new_one(api, world, devices, push_o
     witness.save()
     blocked = make_official(world, "super3", Role.SUPER_ADMIN, "ap", "9111100003")
     User.objects.filter(pk=blocked.pk).update(is_active=False)
-    body = {"name": "Ravi Kumar", "name_te": "రవి కుమార్", "username": "ravi.admin", "role": Role.SUPER_ADMIN,
+    body = {"name": "Ravi Kumar", "name_te": "రవి కుమార్", "username": "ravi.admin", **contact("ravi.admin"), "role": Role.SUPER_ADMIN,
             "area": world.area_json("ap"), "current_password": TEST_PASSWORD}
     with django_capture_on_commit_callbacks(execute=True):
         response = api(world.users["super"]).post("/api/v1/users/", body, format="json")
@@ -37,7 +37,7 @@ def test_the_push_goes_to_the_other_super_admins_phone(api, world, push_outbox, 
     witness = make_official(world, "super2", Role.SUPER_ADMIN, "ap", "9111100002")
     Device.objects.create(fcm_token="tok-super2", platform="android", user=witness)
     Device.objects.create(fcm_token="tok-super", platform="android", user=world.users["super"])
-    body = {"name": "Ravi", "username": "ravi.admin", "role": Role.SUPER_ADMIN,
+    body = {"name": "Ravi", "username": "ravi.admin", **contact("ravi.admin"), "role": Role.SUPER_ADMIN,
             "area": world.area_json("ap"), "current_password": TEST_PASSWORD}
     with django_capture_on_commit_callbacks(execute=True):
         assert api(world.users["super"]).post("/api/v1/users/", body, format="json").status_code == 201
@@ -52,7 +52,7 @@ def test_the_push_goes_to_the_other_super_admins_phone(api, world, push_outbox, 
 
 def test_no_notification_for_other_roles(api, world, django_capture_on_commit_callbacks):
     make_official(world, "super2", Role.SUPER_ADMIN, "ap", "9111100002")
-    body = {"name": "Lakshmi", "username": "lakshmi", "role": Role.DISTRICT_ADMIN, "area": world.area_json("krishna")}
+    body = {"name": "Lakshmi", "username": "lakshmi", **contact("lakshmi"), "role": Role.DISTRICT_ADMIN, "area": world.area_json("krishna")}
     with django_capture_on_commit_callbacks(execute=True):
         assert api(world.users["super"]).post("/api/v1/users/", body, format="json").status_code == 201
     assert not Notification.objects.filter(kind=NotificationKind.ACCOUNT).exists()

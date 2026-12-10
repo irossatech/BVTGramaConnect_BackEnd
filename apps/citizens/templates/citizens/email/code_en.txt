@@ -1,7 +1,7 @@
 {% autoescape off %}Subject: Grama Connect code: {{ code }}
 {% if name %}Hello {{ name }},{% else %}Hello,{% endif %}
 
-{% if purpose == "SIGNUP" %}Enter this code to create your account:{% elif purpose == "RESET_PASSWORD" %}Enter this code to choose a new password:{% elif purpose == "CHANGE_EMAIL" %}Enter this code to add this email to your account:{% else %}Enter this code to delete your account. Deleting it loses all your points.{% endif %}
+{% if purpose == "SIGNUP" %}Enter this code to create your account:{% elif purpose == "RESET_PASSWORD" %}Enter this code to choose a new password:{% elif purpose == "CHANGE_EMAIL" %}Enter this code to add this email to your account:{% elif purpose == "CONFIRM_EMAIL" %}Enter this code in the Grama Connect app to confirm your email. Your wallet opens once it is confirmed:{% else %}Enter this code to delete your account. Deleting it loses all your points.{% endif %}
 
 {{ code }}
 

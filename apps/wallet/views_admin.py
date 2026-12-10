@@ -35,7 +35,7 @@ from apps.accounts.permissions import PLATFORM, HasPerm
 from apps.audit.masking import mask_email
 from apps.audit.services import record
 from apps.audit.views import CSVRenderer
-from apps.citizens.models import CitizenAccount
+from apps.accounts.models import User
 from grama.csvsafe import safe_writer
 from grama.exceptions import ApiError
 from grama.pagination import PageNumberPagination
@@ -43,15 +43,22 @@ from grama.params import uuid_or_none
 from grama.renderers import JSONRenderer
 
 from . import services
-from .models import Referral, WalletEntry
+from .models import Referral, Wallet, WalletEntry
 from .serializers import (
     REASONS,
     AdjustSerializer,
     AdminEntryRowSerializer,
     AdminWalletEntrySerializer,
     CommentSerializer,
+    OfficialWalletRowSerializer,
     ReferralRowSerializer,
 )
+
+
+def authz_can(user, perm: str) -> bool:
+    from apps.accounts import authz
+
+    return authz.can(user, perm, PLATFORM)
 
 REVIEW, VIEW, ADJUST = "wallet.review_referrals", "wallet.view_wallets", "wallet.adjust_points"
 #: Never a silently cut file: more rows than this is a 400 (as for the audit export).
@@ -63,21 +70,32 @@ def only(perm: str, message) -> list:
 
 
 def referrals():
-    return Referral.objects.select_related("referrer__user", "referee__user", "decided_by")
+    return Referral.objects.select_related("referrer__citizen_account", "referee__user", "decided_by")
 
 
 def search_referrals(queryset, q: str):
-    """Either side's name, the last 4 digits of either number, or either referral code."""
+    """Either side's name, the last 4 digits of either number, or either referral code. The referrer is a user:
+    a citizen account's (its details on the account) or an official (its details on the user)."""
     q = " ".join((q or "").split())
     if not q:
         return queryset
-    found = Q()
-    for side in ("referrer", "referee"):
-        found |= Q(**{f"{side}__user__name__icontains": q}) | Q(**{f"{side}__user__name_te__icontains": q})
-        found |= Q(**{f"{side}__referral_code": q.upper()})
-        if len(q) == 4 and q.isdecimal():
-            found |= Q(**{f"{side}__mobile_last4": q})
+    found = Q(referrer__name__icontains=q) | Q(referrer__name_te__icontains=q)
+    found |= Q(referee__user__name__icontains=q) | Q(referee__user__name_te__icontains=q)
+    code = q.upper()
+    found |= Q(referrer__referral_code=code) | Q(referrer__citizen_account__referral_code=code)
+    found |= Q(referee__referral_code=code)
+    if len(q) == 4 and q.isdecimal():
+        found |= Q(referrer__citizen_account__mobile_last4=q) | Q(referrer__mobile__endswith=q)
+        found |= Q(referee__mobile_last4=q)
     return queryset.filter(found)
+
+
+def referrer_type(queryset, params):
+    """`referrer_type`: official or citizen (official wallet, OFR-16); both when left out."""
+    chosen = choice(params, "referrer_type", ("official", "citizen"))
+    if chosen:
+        queryset = queryset.filter(referrer_is_official=chosen == "official")
+    return queryset
 
 
 def choice(params, name: str, allowed) -> str:
@@ -88,11 +106,12 @@ def choice(params, name: str, allowed) -> str:
     return value
 
 
-def account_or_404(account_id) -> CitizenAccount:
-    account = CitizenAccount.objects.select_related("user").filter(pk=account_id).first()
-    if account is None:
-        raise ApiError("not_found", _("No such citizen account."), status=status.HTTP_404_NOT_FOUND)
-    return account
+def holder_or_404(holder_id):
+    """A citizen account's user or an official, by user id (official wallet: one address for both)."""
+    user = User.objects.select_related("citizen_account").filter(pk=holder_id).first()
+    if user is None:
+        raise ApiError("not_found", _("No such wallet."), status=status.HTTP_404_NOT_FOUND)
+    return user
 
 
 # --- Referrals ------------------------------------------------------------------------------------------------
@@ -105,6 +124,7 @@ class ReferralsView(APIView):
         parameters=[
             OpenApiParameter("status", OpenApiTypes.STR, enum=list(Referral.Status.values)),
             OpenApiParameter("q", OpenApiTypes.STR, description="A name, the last 4 digits or a referral code, of either side"),
+            OpenApiParameter("referrer_type", OpenApiTypes.STR, enum=["official", "citizen"]),
             OpenApiParameter("page", OpenApiTypes.INT),
             OpenApiParameter("page_size", OpenApiTypes.INT),
         ],
@@ -113,6 +133,7 @@ class ReferralsView(APIView):
     def get(self, request):
         chosen = choice(request.query_params, "status", Referral.Status.values)
         rows = search_referrals(referrals(), request.query_params.get("q", ""))
+        rows = referrer_type(rows, request.query_params)
         counts = {value: 0 for value in Referral.Status.values}
         counts.update({row["status"]: row["n"] for row in rows.order_by().values("status").annotate(n=Count("pk"))})
         if chosen:
@@ -171,12 +192,14 @@ class AdminWalletView(APIView):
         ),
     )
     def get(self, request, account_id):
-        account = account_or_404(account_id)
-        entries = WalletEntry.objects.filter(wallet__account=account).select_related("created_by", "referral")
+        holder = holder_or_404(account_id)
+        entries = WalletEntry.objects.filter(wallet__holder=holder).select_related("created_by", "referral")
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(entries.order_by("-created_at", "-pk"), request, view=self)
         response = paginator.get_paginated_response(AdminWalletEntrySerializer(page, many=True).data)
-        response.data = {**services.summary(account.wallet), **response.data}
+        wallet = Wallet.objects.filter(holder=holder).first()  # an official without a confirmed email has none yet
+        empty = {"confirmed_points": 0, "held_points": 0, "next_release_at": None}
+        response.data = {**(services.summary(wallet) if wallet else empty), **response.data}
         return response
 
 
@@ -196,13 +219,56 @@ class AdjustWalletView(APIView):
         ),
     )
     def post(self, request, account_id):
-        account = account_or_404(account_id)
+        holder = holder_or_404(account_id)
         data = AdjustSerializer(data=request.data)
         data.is_valid(raise_exception=True)
+        if not Wallet.objects.filter(holder=holder).exists():
+            raise ApiError(
+                "invalid_transition", _("This official has no wallet yet: their email is not confirmed."),
+                status=status.HTTP_409_CONFLICT,
+            )
         return Response(services.adjust(
-            account, data.validated_data["points"], reason=data.validated_data["reason"], by=request.user,
+            holder, data.validated_data["points"], reason=data.validated_data["reason"], by=request.user,
             via=client_via(request),
         ))
+
+
+class OfficialWalletsView(APIView):
+    """The console's list of officials' wallets (official wallet, OFR-15): every official, by name, with their
+    points; an official whose email is not confirmed yet shows no code and 0 points."""
+
+    permission_classes = only(VIEW, gettext_lazy("Only the Super Admin can see officials' wallets."))
+
+    @extend_schema(
+        summary="Super Admin: officials' wallets, by name",
+        parameters=[
+            OpenApiParameter("q", OpenApiTypes.STR, description="Name, Telugu name, username, last 4 digits or referral code"),
+            OpenApiParameter("page", OpenApiTypes.INT),
+            OpenApiParameter("page_size", OpenApiTypes.INT),
+        ],
+        responses=OfficialWalletRowSerializer(many=True),
+    )
+    def get(self, request):
+        from django.db.models import Prefetch
+
+        from apps.accounts.models import RoleAssignment
+
+        rows = User.objects.filter(citizen_account__isnull=True).select_related("wallet").prefetch_related(
+            Prefetch("role_assignments", RoleAssignment.objects.filter(is_active=True).with_group(), to_attr="active_roles")
+        )
+        q = " ".join(request.query_params.get("q", "").split())
+        if q:
+            found = Q(name__icontains=q) | Q(name_te__icontains=q) | Q(username__icontains=q.lower())
+            found |= Q(referral_code=q.upper())
+            if len(q) == 4 and q.isdecimal():
+                found |= Q(mobile__endswith=q)
+            rows = rows.filter(found)
+        paginator = PageNumberPagination()
+        page = paginator.paginate_queryset(rows.order_by("name", "pk"), request, view=self)
+        can_adjust = authz_can(request.user, ADJUST)
+        return paginator.get_paginated_response(
+            OfficialWalletRowSerializer(page, many=True, context={"can_adjust": can_adjust}).data
+        )
 
 
 class WalletEntriesView(APIView):
@@ -248,23 +314,26 @@ def _date_param(params, name: str):
 
 def referral_rows(params):
     chosen = choice(params, "status", Referral.Status.values)
-    rows = search_referrals(referrals(), params.get("q", ""))
+    rows = referrer_type(search_referrals(referrals(), params.get("q", "")), params)
     if chosen:
         rows = rows.filter(status=chosen)
     header = [
         "id", "started", "confirm_after", "status", "reason", "decided_at", "decided_by", "comment",
         "referrer_id", "referrer_name", "referrer_mobile_last4", "referrer_email", "referrer_code",
-        "referee_id", "referee_name", "referee_mobile_last4", "referee_email",
+        "referee_id", "referee_name", "referee_mobile_last4", "referee_email", "referrer_official",
+        "reward_multiplier",
     ]
 
     def lines(chunk):
         for r in chunk:
+            referrer = services.holder_card(r.referrer)
             yield [
                 r.id, _time(r.pending_at), _time(r.confirm_after), r.status, r.reason_key, _time(r.decided_at),
                 r.decided_by.name if r.decided_by else "", r.comment,
-                r.referrer_id, r.referrer.user.name, r.referrer.mobile_last4, mask_email(r.referrer.email),
-                r.referrer.referral_code,
+                r.referrer_id, referrer["name"], referrer["mobile_last4"], referrer["email_hint"],
+                referrer["referral_code"] or "",
                 r.referee_id, r.referee.user.name, r.referee.mobile_last4, mask_email(r.referee.email),
+                "yes" if r.referrer_is_official else "no", r.reward_multiplier,
             ]
 
     return rows.order_by("-pending_at", "-pk"), header, lines
@@ -272,13 +341,13 @@ def referral_rows(params):
 
 def filtered_entries(params):
     """Every wallet entry, newest first, narrowed by the entries' filters; the list and the export share them."""
-    rows = WalletEntry.objects.select_related("wallet__account__user", "created_by", "referral")
+    rows = WalletEntry.objects.select_related("wallet__holder__citizen_account", "created_by", "referral")
     account = params.get("account_id", "").strip()
     if account:
         if uuid_or_none(account) is None:
             message = _("Not an account id.")
             raise ApiError("validation_error", message, fields={"account_id": [message]})
-        rows = rows.filter(wallet__account_id=uuid_or_none(account))
+        rows = rows.filter(wallet__holder_id=uuid_or_none(account))
     kind = choice(params, "kind", WalletEntry.Kind.values)
     if kind:
         rows = rows.filter(kind=kind)
@@ -297,17 +366,17 @@ def entry_rows(params):
     rows = filtered_entries(params)
     header = [
         "id", "time", "account_id", "name", "mobile_last4", "email", "kind", "points", "status", "reason_key",
-        "reason", "referral_id", "decided_at", "created_by",
+        "reason", "referral_id", "decided_at", "created_by", "official",
     ]
 
     def lines(chunk):
         for e in chunk:
-            account = e.wallet.account
+            holder = services.holder_card(e.wallet.holder)
             words = e.reason or (str(REASONS[e.reason_key]) if e.reason_key in REASONS else "")
             yield [
-                e.id, _time(e.created_at), account.pk, account.user.name, account.mobile_last4, mask_email(account.email),
+                e.id, _time(e.created_at), holder["id"], holder["name"], holder["mobile_last4"], holder["email_hint"],
                 e.kind, e.points, e.status, e.reason_key, words, e.referral_id or "", _time(e.decided_at),
-                e.created_by.name if e.created_by else "",
+                e.created_by.name if e.created_by else "", "yes" if holder["is_official"] else "no",
             ]
 
     return rows, header, lines
@@ -315,7 +384,7 @@ def entry_rows(params):
 
 EXPORTS = {"referrals": referral_rows, "entries": entry_rows}
 #: Filters whose values hold nothing personal, kept in the export's audit entry (q only as "(given)").
-PLAIN_FILTERS = ("type", "status", "kind", "account_id", "from", "to")
+PLAIN_FILTERS = ("type", "status", "kind", "account_id", "from", "to", "referrer_type")
 
 
 class WalletExportView(APIView):

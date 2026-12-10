@@ -2,6 +2,8 @@
 
 import pytest
 
+from conftest import contact
+
 from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.geography.areas import AreaRef
@@ -36,7 +38,7 @@ def test_user_actions_are_audited(api, world):
     client.post(f"/api/v1/users/{target.id}/unblock/", {}, format="json")
     client.post(
         "/api/v1/users/",
-        {"name": "New", "username": "new.official", "role": "PANCHAYAT_MEMBER", "area": world.area_json("kolakaluru")},
+        {"name": "New", "username": "new.official", **contact("new.official"), "role": "PANCHAYAT_MEMBER", "area": world.area_json("kolakaluru")},
         format="json",
     )
     actions = set(AuditLog.objects.values_list("action", flat=True))
@@ -45,7 +47,7 @@ def test_user_actions_are_audited(api, world):
 
 
 def test_login_is_audited(api, world):
-    from conftest import TEST_PASSWORD
+    from conftest import TEST_PASSWORD, contact
 
     user = world.users["va_kolakaluru"]
     api().post("/api/v1/auth/login/", {"username": user.username, "password": TEST_PASSWORD}, format="json")

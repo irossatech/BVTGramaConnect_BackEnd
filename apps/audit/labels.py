@@ -47,6 +47,9 @@ ACTION_LABELS = {
     "user.super_admin_created": _("added a Super Admin"),
     "user.super_admin_role_added": _("gave the Super Admin role"),
     "user.super_admin_role_removed": _("removed the Super Admin role"),
+    # Officials' email and mobile number (official wallet, 2026-12-10)
+    "user.code_sent": _("sent an email confirmation code"),
+    "user.contact_confirmed": _("confirmed their email and mobile number"),
     "group.permissions_changed": _("changed a role’s permissions"),
     "setting.group_permissions_changed": _("changed a role’s permissions"),
     "setting.role_permissions_synced": _("updated the roles’ permissions from the role list"),
