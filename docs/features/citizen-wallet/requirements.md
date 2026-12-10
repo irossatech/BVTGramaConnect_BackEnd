@@ -40,7 +40,7 @@ Citizens create the account with a **sign-up form**: their name, mobile number, 
 | D16 | A lost email, or a number taken by someone else | The citizen calls the support number (C6). The Super Admin calls the mobile number back to make sure the caller owns it. Then the Super Admin sets a new email for the account, and the citizen resets the password with a code sent to it. Or, for a number another account registered, the Super Admin removes it from that account. Each action is audited. The Super Admin never sees or sets a password. (v5) |
 | D17 | WhatsApp and SMS | A later stage, which must go live **before Bills & Recharges**: every citizen confirms their mobile number once with a WhatsApp or SMS code, and a forgotten password can also be reset by WhatsApp or SMS. Login by password stays. Bills & Recharges need a confirmed number. (v5) |
 
-Officials keep their username and password login and their own password rule. Nothing changes for them. The officials' login does not accept citizen accounts. An official who also wants a wallet gets a separate citizen account, even with the same mobile number or email.
+Officials keep their username and password login and their own password rule. The officials' login does not accept citizen accounts. ~~An official who also wants a wallet gets a separate citizen account, even with the same mobile number or email.~~ Replaced on 2026-12-10 (lead's decision): officials get their own wallet in the official app, with 2 × the referral reward, and a citizen account may not use an official's email or mobile number. See [Wallets for officials](../official-wallet/requirements.md).
 
 ## 3. Scope
 
@@ -66,7 +66,7 @@ Officials keep their username and password login and their own password rule. No
 - Spending points. That comes with Bills & Recharges, which go live after the wallet.
 - Transferring points, cashing them or buying vouchers with them.
 - Points for posting, service requests or other activity.
-- Wallets for officials.
+- ~~Wallets for officials.~~ Added on 2026-12-10: [Wallets for officials](../official-wallet/requirements.md).
 - Login with a Google account, or with a one-time code instead of the password.
 - Accounts for anyone under 18.
 - Leaderboards or public rankings.
@@ -142,7 +142,7 @@ The wallet shows the confirmed balance, the points on hold, and a history list (
 - **FR-2** Login takes the email or the mobile number, plus the password. Capital and small letters in the email make no difference.
 - **FR-3** Sign-up requires the 18+ confirmation and agreement to the consent notice. The server records the date and the notice version.
 - **FR-4** Every account gets the **Citizen** role (a Django group) for the village chosen in the app. Changing the village in the app moves the role to the new village.
-- **FR-5** A citizen account cannot use the officials' login, the Super Admin console, or any official screen or action. An official's account and a citizen account stay separate, even when they share a mobile number or an email.
+- **FR-5** A citizen account cannot use the officials' login, the Super Admin console, or any official screen or action. An official's account and a citizen account stay separate. ~~even when they share a mobile number or an email.~~ Since 2026-12-10 a citizen account may not use an official's mobile number or email ([Wallets for officials](../official-wallet/requirements.md), OQ1).
 - **FR-6** Blocking an account ends all its sessions at once, as for officials.
 - **FR-7** Logins last at most 90 days, as for officials; after that the citizen logs in again with the password.
 - **FR-8** 5 wrong passwords for one account from one internet address lock logging in to that account from there for 15 minutes, as for officials. The email and the mobile number count as the same account. A password reset ends the lock.
@@ -275,7 +275,7 @@ Decided during development (lead's decision of 2026-11-25): until the client ans
 | Q4 | Do points expire? | No, in this version. Asked again for Bills & Recharges (its Q9), since points then have a value. | No expiry |
 | Q5 | Do we collect the citizen's email? | Answered 2026-11-25 (v5): yes, it is required at sign-up and confirmed with a code, and used only for codes and account notices (D1, D14). In v3 no email was collected. | Answered 2026-11-25 |
 | Q6 | What will points buy later? | Answered 2026-11-25: a discount on bills and recharges, paid for by the client, after Bills & Recharges go live (D4; Bills and recharges D9 to D13). A lawyer confirms the model first. | Answered 2026-11-25 |
-| Q7 | Should officials have wallets? | No, in this version | No; only the Super Admin sees and manages the wallet settings, in the console |
+| Q7 | Should officials have wallets? | No, in this version | No; only the Super Admin sees and manages the wallet settings, in the console. **Changed 2026-12-10** (lead): yes, every official gets a wallet, with 2 × the referral reward ([Wallets for officials](../official-wallet/requirements.md)) |
 | Q8 | Citizen accounts can be deleted, as an exception to "data is kept permanently". Agreed? | Answered 2026-11-25: yes. The person's details are removed; wallet history is kept without them. | Answered 2026-11-25 |
 | Q9 | Keep a protected fingerprint of a deleted citizen's mobile number and email for a time, to stop repeat welcome bonuses? | Yes, for 1 year, subject to legal review | 1 year; the number and the email are kept only as keyed hashes (BVTGC-144) |
 | Q10 | After how many months without use should signing in ask **Is this your account?** | Withdrawn in v5: login needs the password, so someone given an old number cannot open the account. | Withdrawn |
