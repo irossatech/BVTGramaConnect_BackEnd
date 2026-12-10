@@ -14,7 +14,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import HasPerm
+from apps.accounts.permissions import HasPerm, IsCitizenAccount
 from apps.accounts.tokens import issue_tokens
 from apps.audit.services import record
 
@@ -145,7 +145,7 @@ class CitizenAccountView(APIView):
     """A logged-in citizen's wallet account (citizen JWT, wallet.use_wallet). The wallet switch is checked
     first, so a switched-off wallet answers 404 even before the login."""
 
-    permission_classes = [HasPerm("wallet.use_wallet")]
+    permission_classes = [HasPerm("wallet.use_wallet"), IsCitizenAccount]
 
     def initial(self, request, *args, **kwargs):
         accounts.require_wallet()

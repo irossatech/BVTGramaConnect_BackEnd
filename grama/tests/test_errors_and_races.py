@@ -4,6 +4,8 @@
 from types import SimpleNamespace
 
 import pytest
+
+from conftest import contact
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.http import Http404
@@ -63,7 +65,7 @@ def test_user_taken_between_the_check_and_the_save_is_a_409(world, api, monkeypa
 
     monkeypatch.setattr(views_users, "check_new_password", someone_else_saves_first)
     response = api(world.users["va_kaza"]).post("/api/v1/users/", {
-        "username": "new_member", "name": "New Member", "password": "Grama-New-2026",
+        "username": "new_member", **contact("new_member"), "name": "New Member", "password": "Grama-New-2026",
         "role": Role.PANCHAYAT_MEMBER, "area": world.area_json("kaza"),
     }, format="json")
     assert response.status_code == 409, response.json()

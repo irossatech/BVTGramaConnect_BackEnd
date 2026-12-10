@@ -143,6 +143,11 @@ class CitizenAccount(models.Model):
     def __str__(self):
         return f"citizen account {str(self.user_id)[:8]}"
 
+    @property
+    def wallet(self):
+        """The account's wallet, held by its user since officials have wallets too (official wallet)."""
+        return self.user.wallet
+
 
 class PendingSignup(models.Model):
     """A sign-up waiting for its email code (FR-10). An unfinished form, not a record: housekeeping
@@ -171,14 +176,16 @@ class PendingSignup(models.Model):
 
 
 class VerificationCode(models.Model):
-    """One code sent to a citizen (FR-12). Never holds the code itself: `code_hash` is an HMAC of the
-    code with the row id. A sign-up code belongs to a PendingSignup; every other code to an account."""
+    """One code sent to a citizen (FR-12), or to an official confirming their email (official wallet, OFR-4).
+    Never holds the code itself: `code_hash` is an HMAC of the code with the row id. A sign-up code belongs
+    to a PendingSignup, an official's to their user, every other code to a citizen account."""
 
     class Purpose(models.TextChoices):
         SIGNUP = "SIGNUP"
         RESET_PASSWORD = "RESET_PASSWORD"
         CHANGE_EMAIL = "CHANGE_EMAIL"
         DELETE = "DELETE"
+        CONFIRM_EMAIL = "CONFIRM_EMAIL"
 
     class Channel(models.TextChoices):
         EMAIL = "EMAIL"
@@ -190,6 +197,9 @@ class VerificationCode(models.Model):
         PendingSignup, on_delete=models.CASCADE, null=True, blank=True, related_name="codes"
     )
     account = models.ForeignKey(CitizenAccount, on_delete=models.CASCADE, null=True, blank=True, related_name="codes")
+    official = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="email_codes"
+    )
     #: The canonical address the code went to, for the limit per address.
     email_key = models.CharField(max_length=254)
     #: CHANGE_EMAIL only: the address being proven. Cleared once the code is used or expired.
@@ -210,15 +220,17 @@ class VerificationCode(models.Model):
             models.Index(fields=["android_id_hash", "created_at"]),
             models.Index(fields=["account", "purpose", "created_at"]),
             models.Index(fields=["pending_signup", "created_at"]),
+            models.Index(fields=["official", "purpose", "created_at"]),
         ]
         constraints = [
-            # Exactly one owner: a pending sign-up, or an account.
+            # Exactly one owner: a pending sign-up, a citizen account, or an official.
             models.CheckConstraint(
                 condition=(
-                    Q(pending_signup__isnull=False, account__isnull=True)
-                    | Q(pending_signup__isnull=True, account__isnull=False)
+                    Q(pending_signup__isnull=False, account__isnull=True, official__isnull=True)
+                    | Q(pending_signup__isnull=True, account__isnull=False, official__isnull=True)
+                    | Q(pending_signup__isnull=True, account__isnull=True, official__isnull=False)
                 ),
-                name="citizens_code_one_owner",
+                name="citizens_code_one_owner_of_three",
             ),
         ]
 

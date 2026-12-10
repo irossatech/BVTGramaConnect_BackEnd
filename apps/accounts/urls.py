@@ -25,6 +25,8 @@ urlpatterns = [
     # Both.
     path("auth/password/change/", views_auth.PasswordChangeView.as_view(), name="password-change"),
     path("me/", views_auth.MeView.as_view(), name="me"),
+    path("me/contact/", views_auth.MeContactView.as_view(), name="me-contact"),
+    path("me/contact/verify/", views_auth.MeContactVerifyView.as_view(), name="me-contact-verify"),
     path("users/<uuid:user_pk>/role-assignments/", assignment_list, name="role-assignments"),
     path("users/<uuid:user_pk>/role-assignments/<uuid:pk>/", assignment_detail, name="role-assignment"),
     *router.urls,

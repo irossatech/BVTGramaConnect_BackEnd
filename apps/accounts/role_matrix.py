@@ -4,6 +4,8 @@ The five official groups, plus CITIZEN: the group of a citizen's optional wallet
 A citizen account is never an official: it holds only wallet.use_wallet, nobody can give its group
 through the API (manage_permission None), and the officials' login, screens and lists refuse it
 (authz.is_citizen_account). Every official group holds accounts.use_official_api; CITIZEN does not.
+Every official group also holds wallet.use_wallet since officials have wallets (2026-12-10); the
+citizen-only endpoints check for a citizen account as well (permissions.IsCitizenAccount).
 
 Each official's access comes from their role assignments: one group (a role)
 in one area. A group's permissions apply only inside the assignment's area and
@@ -64,8 +66,9 @@ CONTACTS = ["contacts.manage_contact"]
 # their area; a Panchayat member sees only those assigned to them and moves them on.
 SERVICE_REQUESTS_VIEW = ["service_requests.view_service_requests"]
 SERVICE_REQUESTS = [*SERVICE_REQUESTS_VIEW, "service_requests.manage_service_requests"]
-# Every official holds it, and no citizen account does: "any official role" (BVTGC-121).
-OFFICIAL = ["accounts.use_official_api"]
+# Every official holds it, and no citizen account does: "any official role" (BVTGC-121). Since the official
+# wallet (lead's decision of 2026-12-10, OW5) every official also uses their own wallet, as citizens do.
+OFFICIAL = ["accounts.use_official_api", "wallet.use_wallet"]
 # The Super Admin's citizen wallet tools (docs/api-contract.md, section 21; BVTGC-106).
 WALLET_ADMIN = [
     "accounts.manage_citizen_accounts",

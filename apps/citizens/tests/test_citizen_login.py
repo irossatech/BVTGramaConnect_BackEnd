@@ -51,7 +51,7 @@ def make_citizen(world, *, n: int = 1, email: str = "lakshmi.devi@gmail.com", mo
         email_verified_at=now, mobile_hash=hash_mobile(mobile), mobile_last4=mobile[-4:], referral_code=f"CODE{n:04d}",
         **extra,
     )
-    Wallet.objects.create(account=account)
+    Wallet.objects.create(holder=account.user)
     return account
 
 

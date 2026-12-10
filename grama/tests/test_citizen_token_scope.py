@@ -98,7 +98,7 @@ def citizen_client(api, world, settings):
         user=user, village_id=world.ref("kolakaluru").id, age_confirmed_at=now, consent_version="v1",
         consent_at=now, referral_code="SCOPE001",
     )
-    Wallet.objects.create(account=account)
+    Wallet.objects.create(holder=account.user)
     RoleAssignment.objects.assign(user, "CITIZEN", world.ref("kolakaluru"))
     return api(User.objects.get(pk=user.pk))
 

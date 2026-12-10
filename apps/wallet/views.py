@@ -1,4 +1,5 @@
-"""GET /wallet/: the citizen's balance and history (contract section 21; BVTGC-126)."""
+"""GET /wallet/: the citizen's or the official's balance and history (contract section 21; BVTGC-126; official
+wallet, lead's decision of 2026-12-10)."""
 
 from __future__ import annotations
 
@@ -12,7 +13,7 @@ from apps.accounts.permissions import HasPerm
 from apps.citizens.services_account import require_wallet
 
 from . import services
-from .models import Wallet, WalletEntry
+from .models import WalletEntry
 from .serializers import WalletEntrySerializer
 
 
@@ -31,7 +32,7 @@ class WalletView(APIView):
         super().initial(request, *args, **kwargs)
 
     @extend_schema(
-        summary="The citizen's wallet: balance, points on hold and the history, newest first",
+        summary="The citizen's or official's wallet: balance, points on hold and the history, newest first",
         responses=inline_serializer(
             "WalletPage",
             {
@@ -45,7 +46,9 @@ class WalletView(APIView):
         ),
     )
     def get(self, request):
-        wallet = Wallet.objects.get(account__user=request.user)
+        # A citizen's wallet exists from sign-up; an official's from the confirmed email (official wallet), which
+        # the next-login check (contact_details_required) asks for before any request reaches here.
+        wallet = services.ensure_wallet(request.user)
         paginator = HistoryPagination()
         entries = WalletEntry.objects.filter(wallet=wallet).select_related("referral")  # release_at, no query per row
         page = paginator.paginate_queryset(entries, request, view=self)

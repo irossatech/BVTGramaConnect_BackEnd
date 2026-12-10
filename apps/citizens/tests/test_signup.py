@@ -110,7 +110,7 @@ def test_a_citizen_signs_up_with_the_email_code(api, world, wallet_on, mailoutbo
     assert row.email_verified_at is not None and row.consent_version == "2026-11-25"
     assert row.user.check_password("Nela@4821") and row.user.name == "లక్ష్మి దేవి"
     assert authz.is_citizen_account(row.user) and authz.can(row.user, "wallet.use_wallet")
-    assert Wallet.objects.filter(account=row).exists()
+    assert Wallet.objects.filter(holder=row.user).exists()
     assert not PendingSignup.objects.exists() and not VerificationCode.objects.exists()
     entry = AuditLog.objects.get(action="citizen.account_created")
     assert entry.data == {"village_id": world.ref("kolakaluru").id, "referral_code_used": False}

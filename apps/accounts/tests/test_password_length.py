@@ -9,7 +9,7 @@ from apps.accounts.credentials import generate_password
 from apps.accounts.models import RoleGroup, User
 from apps.accounts.roles import Role
 from apps.audit.models import AuditLog
-from conftest import TEST_PASSWORD, assign
+from conftest import TEST_PASSWORD, assign, contact
 
 pytestmark = pytest.mark.django_db
 
@@ -35,7 +35,7 @@ def code(response):
 
 
 def create(api, world, actor, role, area, password, username="new.official"):
-    body = {"name": "New Official", "username": username, "role": role, "area": world.area_json(area),
+    body = {"name": "New Official", "username": username, **contact(username), "role": role, "area": world.area_json(area),
             "password": password}
     return api(world.users[actor]).post("/api/v1/users/", body, format="json")
 

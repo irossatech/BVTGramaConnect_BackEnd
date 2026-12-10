@@ -74,10 +74,14 @@ def _code_hash(row_id, code: str) -> str:
     return hmac.new(settings.SECRET_KEY.encode(), f"{row_id}:{code}".encode(), hashlib.sha256).hexdigest()
 
 
-def _owner(account=None, pending_signup=None) -> Q:
-    if (account is None) == (pending_signup is None):
-        raise ValueError("a code belongs to exactly one owner: an account or a pending sign-up")
-    return Q(account=account) if account is not None else Q(pending_signup=pending_signup)
+def _owner(account=None, pending_signup=None, official=None) -> Q:
+    """A code belongs to exactly one owner: a citizen account, a pending sign-up, or an official confirming their
+    email (official wallet)."""
+    given = [(name, value) for name, value in (("account", account), ("pending_signup", pending_signup), ("official", official)) if value is not None]
+    if len(given) != 1:
+        raise ValueError("a code belongs to exactly one owner: an account, a pending sign-up or an official")
+    name, value = given[0]
+    return Q(**{name: value})
 
 
 def _cooldown_error(wait: int) -> ApiError:
@@ -98,7 +102,7 @@ def _wrong_error(left: int) -> ApiError:
     return ApiError("code_wrong", _("Wrong code. Tries left: %(n)d.") % {"n": left}, attempts_left=left)
 
 
-def _check_limits(*, email_key: str, owner: Q, account, android_id_hash: str, now) -> None:
+def _check_limits(*, email_key: str, owner: Q, account, android_id_hash: str, now, official=None) -> None:
     recent = (
         VerificationCode.objects.filter(owner | Q(email_key=email_key), created_at__gt=now - RESEND_AFTER)
         .order_by("-created_at")
@@ -111,6 +115,8 @@ def _check_limits(*, email_key: str, owner: Q, account, android_id_hash: str, no
     too_many = VerificationCode.objects.filter(email_key=email_key, created_at__gt=day).count() >= PER_ADDRESS_PER_DAY
     if account is not None:
         too_many = too_many or VerificationCode.objects.filter(account=account, created_at__gt=day).count() >= PER_ADDRESS_PER_DAY
+    if official is not None:
+        too_many = too_many or VerificationCode.objects.filter(official=official, created_at__gt=day).count() >= PER_ADDRESS_PER_DAY
     if android_id_hash:
         too_many = too_many or (
             VerificationCode.objects.filter(android_id_hash=android_id_hash, created_at__gt=day).count() >= PER_PHONE_PER_DAY
@@ -128,6 +134,7 @@ def send_code(
     name: str = "",
     account=None,
     pending_signup=None,
+    official=None,
     android_id_hash: str = "",
     via: str = "app",
 ) -> CodeSent:
@@ -137,13 +144,16 @@ def send_code(
     code is kept, so the failed try costs the citizen nothing.
     """
     now = timezone.now()
-    owner = _owner(account, pending_signup)
-    _check_limits(email_key=email_key, owner=owner, account=account, android_id_hash=android_id_hash, now=now)
+    owner = _owner(account, pending_signup, official)
+    _check_limits(
+        email_key=email_key, owner=owner, account=account, android_id_hash=android_id_hash, now=now, official=official
+    )
     code = f"{secrets.randbelow(10**6):06d}"
     row = VerificationCode.objects.create(
         purpose=purpose,
         account=account,
         pending_signup=pending_signup,
+        official=official,
         email_key=email_key,
         new_email=to_email if purpose == VerificationCode.Purpose.CHANGE_EMAIL else "",
         new_email_key=email_key if purpose == VerificationCode.Purpose.CHANGE_EMAIL else "",
@@ -166,8 +176,8 @@ def send_code(
     VerificationCode.objects.filter(pk=row.pk).update(provider_message_id=message_id[:255])
     hint = mask_email(to_email)
     record(
-        "citizen.code_sent",
-        target=account.user if account is not None else None,
+        "user.code_sent" if official is not None else "citizen.code_sent",
+        target=account.user if account is not None else official,
         target_label=hint,
         via=via,
         data={"purpose": purpose, "channel": VerificationCode.Channel.EMAIL, "email": hint},
@@ -180,7 +190,7 @@ def expired_error() -> ApiError:
     return ApiError("code_expired", _("This code has expired or was already used. Ask for a new one."))
 
 
-def check_code(*, purpose: str, code: str, account=None, pending_signup=None) -> VerificationCode:
+def check_code(*, purpose: str, code: str, account=None, pending_signup=None, official=None) -> VerificationCode:
     """The newest live code of this owner and purpose, if `code` matches it; marks it verified.
 
     Raises code_wrong (400, with attempts_left) for a wrong code, and code_expired when there is no live
@@ -189,7 +199,7 @@ def check_code(*, purpose: str, code: str, account=None, pending_signup=None) ->
     now = timezone.now()
     row = (
         VerificationCode.objects.filter(
-            _owner(account, pending_signup), purpose=purpose, consumed_at__isnull=True, expires_at__gt=now
+            _owner(account, pending_signup, official), purpose=purpose, consumed_at__isnull=True, expires_at__gt=now
         )
         .order_by("-created_at")
         .first()

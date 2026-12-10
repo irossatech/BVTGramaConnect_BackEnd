@@ -16,7 +16,7 @@ import pytest
 
 from apps.accounts.models import RoleAssignment, User
 from apps.accounts.roles import Role
-from conftest import OFFICIALS, TEST_PASSWORD, assign, inside
+from conftest import OFFICIALS, TEST_PASSWORD, assign, inside, contact
 
 pytestmark = pytest.mark.django_db
 
@@ -81,7 +81,7 @@ def assert_outcome(response, status: int, code: str | None):
 def test_create_user_matrix(api, world, actor, role, area):
     response = api(world.users[actor]).post(
         "/api/v1/users/",
-        {"name": "New Official", "username": "new.official", "role": role, "area": world.area_json(area),
+        {"name": "New Official", "username": "new.official", **contact("new.official"), "role": role, "area": world.area_json(area),
          "current_password": TEST_PASSWORD},
         format="json",
     )
@@ -212,7 +212,7 @@ def test_actor_with_two_assignments_combines_them(api, world):
     def create(username, role, area):
         return client.post(
             "/api/v1/users/",
-            {"name": "X", "username": username, "role": role, "area": world.area_json(area)},
+            {"name": "X", "username": username, **contact(username), "role": role, "area": world.area_json(area)},
             format="json",
         )
 
@@ -317,7 +317,7 @@ def test_cannot_touch_an_assignment_of_another_user_through_this_one(api, world)
 
 
 def create_as(api, world, actor, **body):
-    payload = {"name": "Lakshmi", "username": "lakshmi", "role": Role.PANCHAYAT_MEMBER, "area": world.area_json("kolakaluru")}
+    payload = {"name": "Lakshmi", "username": "lakshmi", **contact("lakshmi"), "role": Role.PANCHAYAT_MEMBER, "area": world.area_json("kolakaluru")}
     payload.update(body)
     return api(world.users[actor]).post("/api/v1/users/", payload, format="json")
 
@@ -333,11 +333,12 @@ def test_username_is_unique_without_regard_to_case(api, world):
     assert_outcome(create_as(api, world, "va_kolakaluru", username="PM_Kaza"), 409, "duplicate")
 
 
-def test_email_is_only_a_contact_field(api, world):
-    """Two officials may share an office email; nobody logs in with it."""
+def test_email_is_one_officials_only(api, world):
+    """Since the officials' wallet (2026-12-10, OFR-2) two officials can no longer share an email; nobody logs
+    in with it still."""
     response = create_as(api, world, "va_kolakaluru", email=world.users["pm_kaza"].email)
-    assert response.status_code == 201
-    assert response.json()["user"]["email"] == world.users["pm_kaza"].email
+    assert_outcome(response, 409, "duplicate")
+    assert response.json()["error"]["fields"]["email"]
 
 
 def test_new_official_gets_a_generated_temporary_password_shown_once(api, world):
@@ -346,7 +347,8 @@ def test_new_official_gets_a_generated_temporary_password_shown_once(api, world)
     body = response.json()
     assert set(body) == {"user", "temporary_password"}
     user = body["user"]
-    assert user["username"] == "lakshmi.k" and user["must_change_password"] is True and user["email"] is None
+    assert user["username"] == "lakshmi.k" and user["must_change_password"] is True
+    assert user["email"] == "lakshmi@new.example.org"
     created = User.objects.get(username="lakshmi.k")
     assert created.check_password(body["temporary_password"])
     assert created.groups.get().role_group.key == "PANCHAYAT_MEMBER"

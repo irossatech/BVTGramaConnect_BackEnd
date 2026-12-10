@@ -24,6 +24,7 @@
     "super_admin": {"anonymous": "login", "citizen_phone": "login", "citizen_account": "deny", "panchayat": "deny", "village_admin": "deny", "mandal_admin": "deny", "district_admin": "deny", "super_admin": "allow"},
     "phone": {"anonymous": "login", "citizen_phone": "allow", "citizen_account": "login", "panchayat": "login", "village_admin": "login", "mandal_admin": "login", "district_admin": "login", "super_admin": "login"},
     "wallet": {"anonymous": "login", "citizen_phone": "login", "citizen_account": "allow", "panchayat": "deny", "village_admin": "deny", "mandal_admin": "deny", "district_admin": "deny", "super_admin": "deny"},
+    "wallet_holders": {"anonymous": "login", "citizen_phone": "login", "citizen_account": "allow", "panchayat": "allow", "village_admin": "allow", "mandal_admin": "allow", "district_admin": "allow", "super_admin": "allow"},
     "wallet_off": {"anonymous": "hidden", "citizen_phone": "hidden", "citizen_account": "hidden", "panchayat": "hidden", "village_admin": "hidden", "mandal_admin": "hidden", "district_admin": "hidden", "super_admin": "hidden"}
   },
   "placeholders": {
@@ -111,13 +112,14 @@
     {"method": "POST", "path": "admin/citizen-accounts/find/", "profile": "super_admin", "allow": 400, "body": "empty", "contract": "section 21"},
     {"method": "GET", "path": "admin/referrals/", "profile": "super_admin", "contract": "section 21"},
     {"method": "GET", "path": "admin/wallet/entries/", "profile": "super_admin", "contract": "section 21 (FR-33)"},
+    {"method": "GET", "path": "admin/official-wallets/", "profile": "super_admin", "contract": "section 21: officials' wallets"},
     {"method": "GET", "path": "admin/wallet/export/", "profile": "super_admin", "allow": 400, "contract": "section 21: needs from and to"},
 
     {"method": "GET", "path": "citizen/me/", "profile": "phone", "contract": "section 15: X-Citizen-Token"},
     {"method": "GET", "path": "citizen/posts/", "profile": "phone", "contract": "section 15"},
     {"method": "GET", "path": "citizen/service-requests/", "profile": "phone", "contract": "section 16"},
 
-    {"method": "GET", "path": "wallet/", "profile": "wallet", "wallet": true, "contract": "section 21"},
+    {"method": "GET", "path": "wallet/", "profile": "wallet_holders", "wallet": true, "contract": "section 21: citizens and, since 2026-12-10, officials (official wallet)"},
     {"method": "GET", "path": "citizen/account/", "profile": "wallet", "wallet": true, "contract": "section 21"},
     {"method": "GET", "path": "wallet/", "profile": "wallet_off", "wallet": false, "contract": "section 21: every endpoint answers 404 while wallet_enabled is off"},
     {"method": "GET", "path": "citizen/account/", "profile": "wallet_off", "wallet": false, "contract": "section 21"}

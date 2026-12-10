@@ -25,7 +25,7 @@ def make_wallet(n: int) -> Wallet:
     account = CitizenAccount.objects.create(
         user=user, village_id=1, age_confirmed_at=now, consent_version="v1", consent_at=now, referral_code=f"CODE{n:04d}"
     )
-    return Wallet.objects.create(account=account)
+    return Wallet.objects.create(holder=account.user)
 
 
 def entry(wallet: Wallet, points: int, kind=WalletEntry.Kind.WELCOME_BONUS, key="k1") -> WalletEntry:
@@ -58,13 +58,13 @@ def test_an_idempotency_key_pays_once_per_wallet():
 
 
 def test_no_self_referral_and_one_referral_per_new_citizen():
-    a, b, c = make_wallet(1).account, make_wallet(2).account, make_wallet(3).account
+    a, b, c = (make_wallet(n).holder.citizen_account for n in (1, 2, 3))
     later = timezone.now() + timedelta(days=7)
     with pytest.raises(IntegrityError), transaction.atomic():
-        Referral.objects.create(referrer=a, referee=a, confirm_after=later)
-    Referral.objects.create(referrer=a, referee=b, confirm_after=later)
+        Referral.objects.create(referrer=a.user, referee=a, confirm_after=later)
+    Referral.objects.create(referrer=a.user, referee=b, confirm_after=later)
     with pytest.raises(IntegrityError), transaction.atomic():
-        Referral.objects.create(referrer=c, referee=b, confirm_after=later)
+        Referral.objects.create(referrer=c.user, referee=b, confirm_after=later)
 
 
 def test_the_wallet_cache_cannot_go_below_zero():

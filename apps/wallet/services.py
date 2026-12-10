@@ -29,10 +29,55 @@ from .models import Referral, Wallet, WalletEntry
 
 #: WalletEntry reasons that mean "never paid": they do not count as a welcome bonus received.
 NOT_GRANTED = ("welcome_limit", "no_device", "same_phone")
+#: An official referrer earns this many times referral_reward_points (lead's decision of 2026-12-10, OW7).
+#: Fixed, not a setting; GET /app-config/ sends it as official_referral_multiplier.
+OFFICIAL_REFERRAL_MULTIPLIER = 2
 
 
 def setting(name: str) -> int:
     return int(runtime(name))
+
+
+# --- Holders: a citizen account's user, or an official (official wallet) --------------------------------------
+
+def citizen_of(user):
+    """The user's citizen account, or None for an official. Django caches the answer on the user object."""
+    from django.core.exceptions import ObjectDoesNotExist
+
+    try:
+        return user.citizen_account
+    except ObjectDoesNotExist:
+        return None
+
+
+def as_user(holder):
+    """A user, given a user or a citizen account."""
+    from apps.citizens.models import CitizenAccount
+
+    return holder.user if isinstance(holder, CitizenAccount) else holder
+
+
+def holder_phone(user) -> str:
+    """The hashed Android ID of the holder's phone, for the same-phone rule: a citizen's sign-up phone, or the
+    phone an official confirmed their email on (OFR-9). Empty when unknown (OQ3)."""
+    account = citizen_of(user)
+    return account.signup_android_id_hash if account is not None else user.wallet_android_id_hash
+
+
+def holder_card(user) -> dict:
+    """What the Super Admin's screens show of a holder: never the full number or email."""
+    from apps.audit.masking import mask_email
+
+    account = citizen_of(user)
+    if account is not None:
+        return {
+            "id": user.pk, "name": user.name, "mobile_last4": account.mobile_last4,
+            "email_hint": mask_email(account.email), "referral_code": account.referral_code, "is_official": False,
+        }
+    return {
+        "id": user.pk, "name": user.name, "mobile_last4": (user.mobile or "")[-4:],
+        "email_hint": mask_email(user.email or ""), "referral_code": user.referral_code, "is_official": True,
+    }
 
 
 # --- Entries and the cache -------------------------------------------------------------------------------
@@ -56,6 +101,12 @@ def _add_entry(wallet: Wallet, *, points: int, kind: str, status: str, key: str,
     return entry
 
 
+def ensure_wallet(user) -> Wallet:
+    """The user's wallet, made empty when there is none (an official's, once their email is confirmed)."""
+    wallet, _created = Wallet.objects.get_or_create(holder=user)
+    return wallet
+
+
 def summary(wallet: Wallet) -> dict:
     """The balance part of GET /wallet/ and of the Account: the cache, and the date the first held
     points are decided."""
@@ -73,27 +124,35 @@ def _welcome_bonuses_given(*, android_id_hash: str, mobile_hash: str, email_key:
     """(welcome bonuses already given on this phone, whether a deleted account with this number or email got one).
     A bonus counts once granted, even if it was later cancelled; deleted accounts included (FR-21)."""
     granted = WalletEntry.objects.filter(kind=WalletEntry.Kind.WELCOME_BONUS).exclude(reason_key__in=NOT_GRANTED)
-    on_phone = granted.filter(wallet__account__signup_android_id_hash=android_id_hash).count() if android_id_hash else 0
+    account = "wallet__holder__citizen_account__"
+    on_phone = granted.filter(**{f"{account}signup_android_id_hash": android_id_hash}).count() if android_id_hash else 0
     before = Q()
     if mobile_hash:
-        before |= Q(wallet__account__deleted_mobile_hash=mobile_hash)
+        before |= Q(**{f"{account}deleted_mobile_hash": mobile_hash})
     if email_key:
         from apps.citizens.services import hash_deleted_email
 
-        before |= Q(wallet__account__deleted_email_key=hash_deleted_email(email_key))
+        before |= Q(**{f"{account}deleted_email_key": hash_deleted_email(email_key)})
     deleted_had_one = bool(before) and granted.filter(before).exists()
     return on_phone, deleted_had_one
 
 
 def start_referral(referee, referrer, *, now=None) -> Referral:
-    """A friend signed up with `referrer`'s code. Call inside the sign-up transaction, after the wallet exists."""
+    """A friend signed up with `referrer`'s code. Call inside the sign-up transaction, after the wallet exists.
+
+    `referee` is the new citizen account; `referrer` a user (or a citizen account): a citizen's, or an
+    official's, whose reward is OFFICIAL_REFERRAL_MULTIPLIER × the setting (official wallet, OW7)."""
     now = now or timezone.now()
+    referrer = as_user(referrer)
+    official = citizen_of(referrer) is None
+    multiplier = OFFICIAL_REFERRAL_MULTIPLIER if official else 1
     referral = Referral.objects.create(
         referrer=referrer, referee=referee, pending_at=now, confirm_after=now + timedelta(days=setting("REFERRAL_HOLD_DAYS")),
-        created_at=now,
+        created_at=now, referrer_is_official=official, reward_multiplier=multiplier,
     )
-    reward, welcome = setting("REFERRAL_REWARD_POINTS"), setting("WELCOME_BONUS_POINTS")
-    same_phone = bool(referee.signup_android_id_hash) and referee.signup_android_id_hash == referrer.signup_android_id_hash
+    reward, welcome = setting("REFERRAL_REWARD_POINTS") * multiplier, setting("WELCOME_BONUS_POINTS")
+    referrer_phone = holder_phone(referrer)
+    same_phone = bool(referee.signup_android_id_hash) and referee.signup_android_id_hash == referrer_phone
 
     if reward > 0:
         # D10, FR-20: no referrer reward between accounts that signed up on one phone; kept as a note.
@@ -119,11 +178,11 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
             reason_key=reason_key, referral=referral, key=f"ref:{referral.id}:welcome",
         )
     record(
-        "referral.created", target_label=referral.referrer.referral_code, via="citizen",
-        data={"referral": str(referral.id), "same_phone": same_phone},
+        "referral.created", target_label=holder_card(referrer)["referral_code"] or "", via="citizen",
+        data={"referral": str(referral.id), "same_phone": same_phone, "official": official},
     )
     # FR-30: the referrer hears that a friend joined, once the sign-up has committed.
-    referrer_user, friend_name = referrer.user, referee.user.name
+    referrer_user, friend_name = referrer, referee.user.name
     transaction.on_commit(lambda: _tell("referral_joined", referral.id, [(referrer_user, {"name": friend_name})]))
     return referral
 
@@ -201,9 +260,10 @@ def reject_reason(referral: Referral, now=None) -> str:
     """Why a referral past its hold is not confirmed, or "" (FR-24, FR-25)."""
     now = now or timezone.now()
     referrer, referee = referral.referrer, referral.referee
-    if referrer.deleted_at is not None or referee.deleted_at is not None:
+    referrer_account = citizen_of(referrer)  # None for an official, who is never deleted, only blocked
+    if (referrer_account is not None and referrer_account.deleted_at is not None) or referee.deleted_at is not None:
         return "deleted"  # before "blocked": a deleted account is inactive too
-    if not referrer.user.is_active or not referee.user.is_active:
+    if not referrer.is_active or not referee.user.is_active:
         return "blocked"
     days = referee.active_days.filter(
         day__gte=timezone.localtime(referral.pending_at).date(), day__lte=timezone.localtime(referral.confirm_after).date()
@@ -225,7 +285,7 @@ def decide_due_referrals(now=None) -> dict:
     now = now or timezone.now()
     counts = {"confirmed": 0, "rejected": 0}
     due = Referral.objects.filter(status=Referral.Status.PENDING, confirm_after__lte=now).select_related(
-        "referrer__user", "referee__user"
+        "referrer__citizen_account", "referee__user"
     ).order_by("confirm_after")
     for referral in due.iterator():
         reason = reject_reason(referral, now)
@@ -262,16 +322,18 @@ def check_wallets() -> int:
 MAX_ADJUSTMENT = 100_000
 
 
-def adjust(account, points: int, *, reason: str, by, via: str) -> dict:
-    """An ADJUSTMENT entry, CONFIRMED at once, with the Super Admin's reason shown in the citizen's history.
-    Taking points away is one conditional UPDATE (confirmed_points >= n), so the balance never goes below
-    zero, even with two corrections at once: 409 not_enough_points. Returns the wallet summary."""
-    if account.deleted_at is not None:
+def adjust(holder, points: int, *, reason: str, by, via: str) -> dict:
+    """An ADJUSTMENT entry, CONFIRMED at once, with the Super Admin's reason shown in the holder's history.
+    `holder` is a citizen account or a user (an official). Taking points away is one conditional UPDATE
+    (confirmed_points >= n), so the balance never goes below zero, even with two corrections at once:
+    409 not_enough_points. Returns the wallet summary."""
+    user = as_user(holder)
+    account = citizen_of(user)
+    if account is not None and account.deleted_at is not None:
         raise ApiError(
             "invalid_transition", _("This account was deleted; it cannot be changed."), status=http.HTTP_409_CONFLICT
         )
-    wallet = Wallet.objects.get(account=account)
-    user = account.user
+    wallet = Wallet.objects.get(holder=user)
     with transaction.atomic():
         if points < 0:
             taken = Wallet.objects.filter(pk=wallet.pk, confirmed_points__gte=-points).update(

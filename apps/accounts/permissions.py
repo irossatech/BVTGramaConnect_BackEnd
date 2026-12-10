@@ -78,6 +78,19 @@ class IsOfficialAccount(BasePermission):
         return True
 
 
+class IsCitizenAccount(BasePermission):
+    """Logged in with a citizen's wallet account. For /citizen/account/ and the other citizen-only endpoints:
+    officials hold wallet.use_wallet too since they have wallets (official wallet), but not a citizen account."""
+
+    def has_permission(self, request, view):
+        user = request.user
+        if not user or not user.is_authenticated:
+            return False  # 401 not_authenticated
+        if not authz.is_citizen_account(user):
+            raise permission_denied()
+        return True
+
+
 class ManagesUsers(BasePermission):
     """The user may give at least one role somewhere (any manage_* permission over a lower group)."""
 

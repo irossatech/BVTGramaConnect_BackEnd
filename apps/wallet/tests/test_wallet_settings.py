@@ -67,7 +67,7 @@ def make_citizen(world, n: int, *, name: str | None = None, language: str = "te"
         email=email, email_key=canonical_email(email), email_verified_at=now, mobile_hash=hash_mobile(mobile),
         mobile_last4=mobile[-4:], referral_code=f"SET{n:05d}", signup_android_id_hash=hash_android_id(phone or f"phone-{n}"),
     )
-    Wallet.objects.create(account=account)
+    Wallet.objects.create(holder=account.user)
     Device.objects.create(user=user, fcm_token=f"tok-citizen-{n}", platform="android")
     return account
 

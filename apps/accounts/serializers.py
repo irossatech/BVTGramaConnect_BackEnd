@@ -3,7 +3,7 @@ import re
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext_lazy as _
-from drf_spectacular.utils import extend_schema_field
+from drf_spectacular.utils import extend_schema_field, inline_serializer
 from rest_framework import serializers
 
 from apps.audit.masking import mask_email
@@ -195,6 +195,10 @@ class MeSerializer(serializers.ModelSerializer):
     capabilities = serializers.SerializerMethodField()
     rules = serializers.SerializerMethodField()
     status = serializers.CharField(read_only=True)
+    # Official wallet (lead's decision of 2026-12-10; contract section 2, Me).
+    email_verified = serializers.SerializerMethodField()
+    contact_required = serializers.BooleanField(read_only=True)
+    wallet = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -205,6 +209,9 @@ class MeSerializer(serializers.ModelSerializer):
             "name_te",
             "mobile",
             "email",
+            "email_verified",
+            "contact_required",
+            "wallet",
             "preferred_language",
             "is_active",
             "status",
@@ -217,6 +224,23 @@ class MeSerializer(serializers.ModelSerializer):
             "capabilities",
             "rules",
         ]
+
+    def get_email_verified(self, obj) -> bool:
+        return obj.email_verified_at is not None
+
+    @extend_schema_field(
+        inline_serializer("MeWallet", {"referral_code": serializers.CharField(), "invite_url": serializers.CharField(allow_null=True)}, allow_null=True)
+    )
+    def get_wallet(self, obj):
+        """The official's referral code and invite link, once the email is confirmed and while the wallet is on."""
+        from apps.citizens.services_account import wallet_enabled
+
+        if obj.contact_required or not obj.referral_code or not wallet_enabled():
+            return None
+        from apps.posts.sharing import invite_url
+
+        base = invite_url()
+        return {"referral_code": obj.referral_code, "invite_url": f"{base}?ref={obj.referral_code}" if base else None}
 
     def _assignments(self, obj):
         rows = getattr(obj, "_me_assignments", None)
@@ -424,8 +448,9 @@ class UserCreateSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=150)
     name_te = serializers.CharField(max_length=150, required=False, allow_blank=True, default="")
     username = serializers.CharField(max_length=150, help_text=_("Login name; stored in lower case."))
-    email = serializers.EmailField(max_length=254, required=False, allow_null=True, allow_blank=True, default=None)
-    mobile = MobileField(required=False, allow_null=True, allow_blank=True, default=None)
+    # Required since the official wallet (lead's decision of 2026-12-10, OFR-1).
+    email = serializers.EmailField(max_length=254)
+    mobile = MobileField()
     preferred_language = serializers.ChoiceField(choices=Language.choices, default=Language.TELUGU)
     role = RoleField()
     area = AreaInputSerializer()
@@ -449,10 +474,15 @@ class UserCreateSerializer(serializers.Serializer):
         return clean_username(value)
 
     def validate_email(self, value):
-        return normalize_login(value) or None
+        value = normalize_login(value)
+        if not value:
+            raise serializers.ValidationError(_("Enter an email address."))
+        return value
 
     def validate_mobile(self, value):
-        return value or None
+        if not value:
+            raise serializers.ValidationError(_("Enter a mobile number."))
+        return value
 
 
 def clean_username(value) -> str:
@@ -479,10 +509,15 @@ class UserUpdateSerializer(serializers.ModelSerializer):
         return clean_username(value)
 
     def validate_email(self, value):
-        return normalize_login(value) or None
+        value = normalize_login(value)
+        if not value:
+            raise serializers.ValidationError(_("Enter an email address."))
+        return value
 
     def validate_mobile(self, value):
-        return value or None
+        if not value:
+            raise serializers.ValidationError(_("Enter a mobile number."))
+        return value
 
 
 class PasswordResetSerializer(serializers.Serializer):

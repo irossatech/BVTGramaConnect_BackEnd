@@ -34,6 +34,14 @@ OPEN_WHILE_PASSWORD_CHANGE_REQUIRED = {
     "accounts:session-logout": {"POST", "OPTIONS"},
 }
 
+#: Still open while an official must add or confirm their email and mobile (official wallet, OW1): the same,
+#: plus the two contact endpoints.
+OPEN_WHILE_CONTACT_REQUIRED = {
+    **OPEN_WHILE_PASSWORD_CHANGE_REQUIRED,
+    "accounts:me-contact": {"POST", "OPTIONS"},
+    "accounts:me-contact-verify": {"POST", "OPTIONS"},
+}
+
 #: The console permission. Sessions of users who lose it stop working.
 CONSOLE_PERMISSION = "web_admin.access_web_console"
 
@@ -54,12 +62,30 @@ def not_console_user() -> ApiError:
     )
 
 
+def contact_details_required() -> ApiError:
+    return ApiError(
+        "contact_details_required",
+        _("Add your email and mobile number, and confirm the email, before you continue."),
+        status=status.HTTP_403_FORBIDDEN,
+    )
+
+
+def _open_for(request, table: dict) -> bool:
+    match = getattr(request._request, "resolver_match", None)
+    return request.method in table.get(match.view_name if match else None, set())
+
+
 def check_password_change(request, user) -> None:
+    """403 password_change_required first; then, for officials, 403 contact_details_required (official wallet)."""
     if user.must_change_password:
-        match = getattr(request._request, "resolver_match", None)
-        allowed = OPEN_WHILE_PASSWORD_CHANGE_REQUIRED.get(match.view_name if match else None, set())
-        if request.method not in allowed:
+        if not _open_for(request, OPEN_WHILE_PASSWORD_CHANGE_REQUIRED):
             raise password_change_required()
+        return
+    if user.contact_required and not _open_for(request, OPEN_WHILE_CONTACT_REQUIRED):
+        from . import authz
+
+        if not authz.is_citizen_account(user):  # citizens keep their details on their own account
+            raise contact_details_required()
 
 
 class GramaJWTAuthentication(JWTAuthentication):

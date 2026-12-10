@@ -19,6 +19,7 @@ from django.utils.translation import gettext as _
 from rest_framework import status
 
 from apps.accounts.authz import forget
+from apps.accounts.models import User
 from apps.accounts.tokens import block_user, unblock_user
 from apps.audit.masking import mask_email
 from apps.audit.services import record
@@ -48,7 +49,7 @@ def status_q(value: str) -> Q:
 
 
 def accounts() -> QuerySet:
-    return CitizenAccount.objects.select_related("user", "wallet")
+    return CitizenAccount.objects.select_related("user__wallet")
 
 
 def account_or_404(pk) -> CitizenAccount:
@@ -130,6 +131,8 @@ def set_email(account: CitizenAccount, email: str, *, reason: str, by, via: str)
     )
     if CitizenAccount.objects.filter(email_key=email_key).exclude(pk=account.pk).exists():
         raise taken
+    if User.objects.filter(email_key=email_key).exists():  # an official's (official wallet, OQ1)
+        raise ApiError("email_in_use", _("This email belongs to an official."), status=status.HTTP_409_CONFLICT)
     user, old_email, now = account.user, account.email, timezone.now()
     try:
         with transaction.atomic():

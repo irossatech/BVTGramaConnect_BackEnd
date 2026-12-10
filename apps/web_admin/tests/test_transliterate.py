@@ -5,6 +5,7 @@ import os
 
 import pytest
 import requests
+from django.utils import timezone
 from django.core.cache import caches
 
 from apps.accounts.models import User
@@ -49,7 +50,10 @@ def test_every_official_role_may_ask(world, api, actor):
 
 
 def test_an_account_without_a_role_is_403_and_no_login_is_401(api):
-    nobody = User.objects.create_user(username="norole", name="No Role", password="x-Strong-Pass-123")
+    nobody = User.objects.create_user(
+        username="norole", name="No Role", password="x-Strong-Pass-123", email="norole@example.org", mobile="9111111111",
+        email_verified_at=timezone.now(),  # past the next-login check (officials' wallet), so only the role is missing
+    )
     refused = ask(api(nobody), "Ravi Kumar")
     assert refused.status_code == 403 and refused.json()["error"]["code"] == "permission_denied"
     anonymous = ask(api(), "Ravi Kumar")

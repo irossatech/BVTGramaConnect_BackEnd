@@ -16,11 +16,18 @@ from django.utils import timezone
 
 
 class Wallet(models.Model):
-    """One per citizen account. PositiveIntegerField keeps both numbers at zero or above on every
-    database, so a cache update below zero fails instead of saving."""
+    """One per citizen account, and one per official once their email is confirmed (official wallet,
+    lead's decision of 2026-12-10). PositiveIntegerField keeps both numbers at zero or above on every
+    database, so a cache update below zero fails instead of saving.
 
-    account = models.OneToOneField(
-        "citizens.CitizenAccount", on_delete=models.PROTECT, primary_key=True, related_name="wallet"
+    The holder is the user. A citizen account's primary key is its user's id, so wallets made before
+    officials had them kept their ids when the owner moved from the account to the user; the column is
+    still `account_id`.
+    """
+
+    holder = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, primary_key=True, related_name="wallet",
+        db_column="account_id",
     )
     confirmed_points = models.PositiveIntegerField(default=0)
     held_points = models.PositiveIntegerField(default=0)
@@ -36,12 +43,14 @@ class Wallet(models.Model):
         ]
 
     def __str__(self):
-        return f"wallet {str(self.account_id)[:8]}"
+        return f"wallet {str(self.holder_id)[:8]}"
 
 
 class Referral(models.Model):
-    """A friend who signed up with a citizen's code (FR-17 to FR-25). PENDING while its points are
-    held; the hourly job, or a Super Admin, confirms or rejects it with a conditional UPDATE on status."""
+    """A friend who signed up with a citizen's or an official's code (FR-17 to FR-25; official wallet OFR-7).
+    PENDING while its points are held; the hourly job, or a Super Admin, confirms or rejects it with a
+    conditional UPDATE on status. The referrer is a user (a citizen account's user, or an official); the
+    referee is always a citizen account, since only citizens sign up."""
 
     class Status(models.TextChoices):
         PENDING = "PENDING"
@@ -49,7 +58,12 @@ class Referral(models.Model):
         REJECTED = "REJECTED"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
-    referrer = models.ForeignKey("citizens.CitizenAccount", on_delete=models.PROTECT, related_name="referrals_made")
+    referrer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="referrals_made", db_column="referrer_id"
+    )
+    #: Kept when the referral starts: an official's reward is 2 × the referral setting (OW7).
+    referrer_is_official = models.BooleanField(default=False)
+    reward_multiplier = models.PositiveSmallIntegerField(default=1)
     #: A citizen is referred at most once (FR-22).
     referee = models.OneToOneField("citizens.CitizenAccount", on_delete=models.PROTECT, related_name="referral")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)

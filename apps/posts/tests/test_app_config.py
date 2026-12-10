@@ -19,6 +19,7 @@ def test_without_a_login_both_languages_are_on_by_default(db):
         "languages": {"te": True, "en": True}, "min_version": None, "latest_version": None, "topic_prefix": "",
         "ads_banner_limit": 0, "wallet_enabled": False, "wallet_pilot_mandals": [], "wallet_consent_version": "2026-11-25",
         "referral_reward_points": 50, "welcome_bonus_points": 20, "referrals_per_month": 30,
+        "official_referral_multiplier": 2,  # officials earn 2 x the referral points (officials' wallet, OW7)
     }
     assert "public" in response["Cache-Control"] and "max-age=300" in response["Cache-Control"]
 
@@ -44,7 +45,7 @@ def test_it_carries_only_what_the_apps_need(world, api):
     assert set(data) == {
         "languages", "min_version", "latest_version", "topic_prefix", "ads_banner_limit",
         "wallet_enabled", "wallet_pilot_mandals", "wallet_consent_version",
-        "referral_reward_points", "welcome_bonus_points", "referrals_per_month",
+        "referral_reward_points", "welcome_bonus_points", "referrals_per_month", "official_referral_multiplier",
     }
 
 

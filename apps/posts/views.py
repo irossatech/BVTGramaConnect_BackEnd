@@ -27,6 +27,7 @@ from apps.audit.services import record
 from apps.citizens import services as citizen_services
 from apps.geography.areas import AreaRef, within_q
 from apps.geography.models import AreaLevel
+from apps.wallet.services import OFFICIAL_REFERRAL_MULTIPLIER
 from grama import logos
 from grama.pagination import use_known_count
 from grama.exceptions import ApiError, out_of_area, permission_denied, switch_off_first
@@ -117,6 +118,7 @@ class AppConfigView(APIView):
                 "referral_reward_points": serializers.IntegerField(),
                 "welcome_bonus_points": serializers.IntegerField(),
                 "referrals_per_month": serializers.IntegerField(),
+                "official_referral_multiplier": serializers.IntegerField(),
             },
         ),
     )
@@ -144,6 +146,9 @@ class AppConfigView(APIView):
                 "referral_reward_points": wallet_setting("REFERRAL_REWARD_POINTS"),
                 "welcome_bonus_points": wallet_setting("WELCOME_BONUS_POINTS"),
                 "referrals_per_month": wallet_setting("REFERRALS_PER_MONTH"),
+                # Officials earn this many times referral_reward_points (official wallet, OW7), for the app's
+                # invite text in an official's wallet.
+                "official_referral_multiplier": OFFICIAL_REFERRAL_MULTIPLIER,
             }
         )
 
