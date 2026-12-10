@@ -23,7 +23,10 @@ def migrate(targets):
     return executor.loader.project_state(targets).apps
 
 
-@pytest.mark.django_db(transaction=True)
+# serialized_rollback: the end of a transactional test empties the database; without it Django then sends
+# post_migrate, the role sync makes the groups again, and the next serialized test (test_concurrency_threads, on
+# MariaDB and PostgreSQL) fails restoring its snapshot on top of them ("Duplicate entry 'Super Admin'").
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_existing_wallets_entries_and_referrals_keep_every_value():
     old = migrate(BEFORE)
     User = old.get_model("accounts", "User")
