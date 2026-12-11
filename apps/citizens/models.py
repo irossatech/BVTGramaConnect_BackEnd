@@ -202,9 +202,12 @@ class VerificationCode(models.Model):
     )
     #: The canonical address the code went to, for the limit per address.
     email_key = models.CharField(max_length=254)
-    #: CHANGE_EMAIL only: the address being proven. Cleared once the code is used or expired.
+    #: CHANGE_EMAIL and an official's CONFIRM_EMAIL: the address being proven. Cleared once the code is used.
     new_email = models.EmailField(max_length=254, blank=True)
     new_email_key = models.CharField(max_length=254, blank=True)
+    #: An official's CONFIRM_EMAIL only: the mobile number typed with that email, saved on the official only
+    #: once the code is confirmed, so a mistyped number never holds a real person's number. Cleared once used.
+    new_mobile = models.CharField(max_length=20, blank=True)
     android_id_hash = models.CharField(max_length=64, blank=True)
     code_hash = models.CharField(max_length=64)
     expires_at = models.DateTimeField()

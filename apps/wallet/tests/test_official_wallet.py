@@ -152,9 +152,24 @@ def test_a_blocked_officials_code_is_closed(api, world, wallet_on, official, mai
     ("email", "VA_Kolakaluru@example.org", "email_in_use"),
     ("mobile", None, "mobile_in_use"),
 ])
-def test_a_citizen_cannot_use_an_officials_email_or_number(api, world, wallet_on, official, mailoutbox, field, value, code):
+def test_a_citizen_cannot_use_an_officials_email_or_number(api, world, wallet_on, official, mailoutbox, field, value, code, english):
     response = sign_up(api, world, mailoutbox, "", **{field: value or official.mobile})
     assert (response.status_code, response.json()["error"]["code"]) == (409, code)
+    # Not "Log in or reset your password": the citizens' login refuses an official (testing round, 2026-12-11).
+    message = response.json()["error"]["message"]
+    assert "help line" in message and "Log in" not in message
+    assert response.json()["error"]["belongs_to_official"] is True
+
+
+def test_a_citizen_accounts_email_still_says_log_in(api, world, wallet_on, mailoutbox, english):
+    make_citizen(world, 1, phone="a")
+    from apps.citizens.models import CitizenAccount
+
+    taken = CitizenAccount.objects.get().email
+    response = sign_up(api, world, mailoutbox, "", email=taken)
+    assert response.json()["error"]["code"] == "email_in_use"
+    assert "Log in" in response.json()["error"]["message"]
+    assert "belongs_to_official" not in response.json()["error"]
 
 
 # --- The official's own wallet ------------------------------------------------------------------------------
@@ -221,6 +236,32 @@ def test_referrals_show_and_filter_the_official_referrer(api, world, wallet_on, 
     assert admin.get("/api/v1/admin/referrals/?q=OFFCODE2").json()["count"] == 1
     entry_owners = {row["citizen"]["is_official"] for row in admin.get("/api/v1/admin/wallet/entries/").json()["results"]}
     assert entry_owners == {True, False}
+
+
+def test_the_super_admin_finds_officials_not_confirmed_and_without_a_phone(api, world, wallet_on, official):
+    """Testing round, 2026-12-11: who is stuck at the email step, and whose referrals the same-phone rule cannot
+    check (no phone recorded: confirmed in the console or on an iPhone)."""
+    stuck = world.users["pm_kolakaluru"]
+    User.objects.filter(pk=stuck.pk).update(email_verified_at=None)
+    User.objects.exclude(pk__in=[official.pk, stuck.pk]).update(wallet_android_id_hash=hash_android_id("phone-x"))
+    admin = api(world.users["super"])
+
+    def ids(query):
+        response = admin.get(f"/api/v1/admin/official-wallets/?page_size=100&{query}")
+        assert response.status_code == 200, response.json()
+        return {row["id"]: row for row in response.json()["results"]}
+
+    not_confirmed = ids("contact_details=not_confirmed")
+    assert set(not_confirmed) == {str(stuck.pk)}
+    assert not_confirmed[str(stuck.pk)]["contact_required"] is True
+    confirmed = ids("contact_details=confirmed")
+    assert str(stuck.pk) not in confirmed and len(confirmed) == len(world.users) - 1
+    no_phone = ids("phone=missing")
+    assert set(no_phone) == {str(official.pk)} and no_phone[str(official.pk)]["phone_recorded"] is False
+    assert ids("phone=missing&contact_details=not_confirmed") == {}
+    for bad in ("contact_details=maybe", "phone=yes"):
+        response = admin.get(f"/api/v1/admin/official-wallets/?{bad}")
+        assert (response.status_code, response.json()["error"]["code"]) == (400, "validation_error")
 
 
 @pytest.mark.parametrize("name", ["da_guntur", "ma_tenali", "va_kolakaluru", "pm_kolakaluru"])

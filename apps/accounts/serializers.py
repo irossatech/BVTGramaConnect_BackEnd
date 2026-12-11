@@ -392,6 +392,8 @@ class UserSerializer(serializers.ModelSerializer):
     #: For lists: enough to recognise the number and address without sending them (audit CROSS-PII-002).
     mobile_last4 = serializers.SerializerMethodField()
     email_masked = serializers.SerializerMethodField()
+    #: True while the official still has to add or confirm their email and mobile (and so can do nothing else).
+    contact_required = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = User
@@ -404,6 +406,7 @@ class UserSerializer(serializers.ModelSerializer):
             "mobile",
             "mobile_last4",
             "email_masked",
+            "contact_required",
             "is_active",
             "status",
             "preferred_language",
@@ -556,3 +559,5 @@ class UserCountsSerializer(serializers.Serializer):
     active = serializers.IntegerField()
     blocked = serializers.IntegerField()
     by_role = serializers.DictField(child=serializers.IntegerField())
+    #: Officials who still have to add or confirm their email and mobile (testing round, 2026-12-11).
+    contact_not_confirmed = serializers.IntegerField()
