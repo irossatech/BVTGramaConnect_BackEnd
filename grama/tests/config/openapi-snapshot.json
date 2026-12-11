@@ -362,12 +362,14 @@
    "200": {
     "[].allowed_actions": "array<string>",
     "[].confirmed_points": "integer",
+    "[].contact_required": "boolean",
     "[].email_hint": "string",
     "[].email_verified": "boolean",
     "[].held_points": "integer",
     "[].id": "string",
     "[].mobile_last4": "string",
     "[].name": "string",
+    "[].phone_recorded": "boolean",
     "[].referral_code": "string?",
     "[].roles": "array<string>",
     "[].status": "string"
@@ -1465,6 +1467,7 @@
   "responses": {
    "200": {
     "allowed_actions": "array<string>",
+    "contact_required": "boolean",
     "created_at": "string",
     "created_by": "object",
     "email": "string",
@@ -2077,6 +2080,7 @@
   "responses": {
    "200": {
     "allowed_actions": "array<string>",
+    "contact_required": "boolean",
     "created_at": "string",
     "created_by": "object",
     "email": "string",
@@ -3951,6 +3955,7 @@
     "temporary_password": "string",
     "user": "object",
     "user.allowed_actions": "array<string>",
+    "user.contact_required": "boolean",
     "user.created_at": "string",
     "user.created_by": "object",
     "user.email": "string",
@@ -3979,6 +3984,7 @@
   "responses": {
    "200": {
     "allowed_actions": "array<string>",
+    "contact_required": "boolean",
     "created_at": "string",
     "created_by": "object",
     "email": "string",
@@ -4016,6 +4022,7 @@
     "temporary_password": "string",
     "user": "object",
     "user.allowed_actions": "array<string>",
+    "user.contact_required": "boolean",
     "user.created_at": "string",
     "user.created_by": "object",
     "user.email": "string",
@@ -4042,6 +4049,7 @@
   "responses": {
    "200": {
     "allowed_actions": "array<string>",
+    "contact_required": "boolean",
     "created_at": "string",
     "created_by": "object",
     "email": "string",
@@ -4075,6 +4083,7 @@
   "responses": {
    "200": {
     "allowed_actions": "array<string>",
+    "contact_required": "boolean",
     "created_at": "string",
     "created_by": "object",
     "email": "string",

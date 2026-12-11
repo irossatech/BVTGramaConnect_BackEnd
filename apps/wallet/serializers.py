@@ -131,6 +131,10 @@ class OfficialWalletRowSerializer(serializers.Serializer):
     mobile_last4 = serializers.CharField()
     email_hint = serializers.CharField()
     email_verified = serializers.BooleanField()
+    contact_required = serializers.BooleanField()
+    #: False: no phone recorded (confirmed in the console, or on an iPhone), so the same-phone rule cannot
+    #: check this official's referrals; the Super Admin reviews them by hand.
+    phone_recorded = serializers.BooleanField()
     referral_code = serializers.CharField(allow_null=True)
     confirmed_points = serializers.IntegerField()
     held_points = serializers.IntegerField()
@@ -154,6 +158,8 @@ class OfficialWalletRowSerializer(serializers.Serializer):
             "mobile_last4": (user.mobile or "")[-4:],
             "email_hint": mask_email(user.email or ""),
             "email_verified": user.email_verified_at is not None,
+            "contact_required": user.contact_required,
+            "phone_recorded": bool(user.wallet_android_id_hash),
             "referral_code": user.referral_code,
             "confirmed_points": wallet.confirmed_points if wallet else 0,
             "held_points": wallet.held_points if wallet else 0,

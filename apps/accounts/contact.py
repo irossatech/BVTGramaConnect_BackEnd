@@ -16,6 +16,7 @@ from __future__ import annotations
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import status
@@ -25,6 +26,25 @@ from apps.audit.services import record
 from grama.exceptions import ApiError
 
 from .models import User, canonical_email, normalize_login
+
+
+def not_confirmed_q() -> Q:
+    """Users whose contact details are still required (User.contact_required, in SQL): no email, no mobile
+    number, or an email not confirmed yet."""
+    return Q(email__isnull=True) | Q(mobile__isnull=True) | Q(email_verified_at__isnull=True)
+
+
+def contact_details_filter(queryset, params):
+    """?contact_details=not_confirmed|confirmed on the officials' lists (Users, Officials' wallets)."""
+    value = (params.get("contact_details") or "").strip().lower()
+    if not value:
+        return queryset
+    if value == "not_confirmed":
+        return queryset.filter(not_confirmed_q())
+    if value == "confirmed":
+        return queryset.exclude(not_confirmed_q())
+    message = _("Choose not_confirmed or confirmed.")
+    raise ApiError("validation_error", message, fields={"contact_details": [message]})
 
 
 def duplicate(message, field: str) -> ApiError:
@@ -82,8 +102,12 @@ def _not_required() -> ApiError:
 
 
 def start(user: User, *, email: str, mobile: str, android_id: str = "", via: str = "app"):
-    """POST /me/contact/: save the number (and the email, unconfirmed) and email a CONFIRM_EMAIL code. Returns
-    the CodeSent. Works only while the details are required (OQ2)."""
+    """POST /me/contact/: email a CONFIRM_EMAIL code to `email`. Returns the CodeSent. Works only while the
+    details are required (OQ2).
+
+    Nothing is saved on the official yet: the email, the number and the phone wait on the code's row and are
+    saved by confirm(). So a mistyped number never holds a real person's number (testing round, 2026-12-11):
+    the official types it again, and an unfinished try holds nothing."""
     from apps.citizens import codes
     from apps.citizens.models import VerificationCode
     from apps.citizens.services import hash_android_id
@@ -92,30 +116,31 @@ def start(user: User, *, email: str, mobile: str, android_id: str = "", via: str
         raise _not_required()
     email, mobile = clean_email(email), clean_mobile(mobile)
     check_free(email=email, mobile=mobile, exclude=user)
-    try:
-        with transaction.atomic():
-            user.email, user.mobile = email, mobile
-            phone = hash_android_id(android_id)
-            if phone:
-                user.wallet_android_id_hash = phone
-            user.save(update_fields=["email", "mobile", "wallet_android_id_hash", "updated_at"])
-    except IntegrityError:
-        check_free(email=email, mobile=mobile, exclude=user)  # another request took it meanwhile: 409
-        raise
     return codes.send_code(
         purpose=VerificationCode.Purpose.CONFIRM_EMAIL,
-        to_email=user.email,
-        email_key=user.email_key,
+        to_email=email,
+        email_key=canonical_email(email),
         language=user.preferred_language,
         name=user.name,
         official=user,
-        android_id_hash=user.wallet_android_id_hash,
+        android_id_hash=hash_android_id(android_id) or user.wallet_android_id_hash,
         via=via,
+        new_mobile=mobile,
     )
 
 
+def expire_codes(user: User) -> None:
+    """An admin changed the official's email or number: a code sent before that confirms nothing."""
+    from apps.citizens.models import VerificationCode
+
+    VerificationCode.objects.filter(
+        official=user, purpose=VerificationCode.Purpose.CONFIRM_EMAIL, consumed_at__isnull=True
+    ).update(expires_at=timezone.now(), new_email="", new_email_key="", new_mobile="")
+
+
 def confirm(user: User, code: str, *, via: str = "app") -> User:
-    """POST /me/contact/verify/: the right code confirms the email; the wallet and the referral code open."""
+    """POST /me/contact/verify/: the right code saves the email and the number from start(), confirms the
+    email, and opens the wallet and the referral code."""
     from apps.citizens import codes
     from apps.citizens.models import VerificationCode
     from apps.citizens.services_account import new_referral_code
@@ -124,20 +149,30 @@ def confirm(user: User, code: str, *, via: str = "app") -> User:
     if not user.contact_required:
         raise _not_required()
     row = codes.check_code(purpose=VerificationCode.Purpose.CONFIRM_EMAIL, code=code, official=user)
-    if row.email_key != user.email_key or not user.mobile:
-        raise codes.expired_error()  # the email changed after the code went out: ask for a new one
-    with transaction.atomic():
-        if not codes.consume(row):
-            raise codes.expired_error()
-        now = timezone.now()
-        fields = {"email_verified_at": now}
-        if not user.referral_code:
-            fields["referral_code"] = new_referral_code()
-        User.objects.filter(pk=user.pk).update(**fields)
+    if not (row.new_email and row.new_mobile):
+        raise codes.expired_error()  # cleared by an admin's change, or sent before this release: ask for a new one
+    email, mobile = row.new_email, row.new_mobile
+    check_free(email=email, mobile=mobile, exclude=user)  # someone may have taken them since the code went out
+    try:
+        with transaction.atomic():
+            if not codes.consume(row):
+                raise codes.expired_error()
+            now = timezone.now()
+            fields = {"email": email, "email_key": canonical_email(email), "mobile": mobile, "email_verified_at": now}
+            if row.android_id_hash:
+                fields["wallet_android_id_hash"] = row.android_id_hash
+            if not user.referral_code:
+                fields["referral_code"] = new_referral_code()
+            VerificationCode.objects.filter(pk=row.pk).update(new_email="", new_email_key="", new_mobile="")
+            User.objects.filter(pk=user.pk).update(**fields)
+            user.refresh_from_db()
+            ensure_wallet(user)
+            record(
+                "user.contact_confirmed", actor=user, target=user, target_label=user.name, via=via,
+                data={"email": mask_email(user.email), "mobile": (user.mobile or "")[-4:]},
+            )
+    except IntegrityError:
         user.refresh_from_db()
-        ensure_wallet(user)
-        record(
-            "user.contact_confirmed", actor=user, target=user, target_label=user.name, via=via,
-            data={"email": mask_email(user.email), "mobile": (user.mobile or "")[-4:]},
-        )
+        check_free(email=email, mobile=mobile, exclude=user)  # taken at the same instant: 409
+        raise
     return user

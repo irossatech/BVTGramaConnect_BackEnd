@@ -144,6 +144,10 @@ LIST_PARAMETERS = [
     OpenApiParameter("district", OpenApiTypes.INT, description="Short for level=DISTRICT&area_id=…"),
     OpenApiParameter("q", OpenApiTypes.STR, description="Name, Telugu name, username, email or mobile."),
     OpenApiParameter(
+        "contact_details", OpenApiTypes.STR, enum=["not_confirmed", "confirmed"],
+        description="not_confirmed: officials who still have to add or confirm their email and mobile",
+    ),
+    OpenApiParameter(
         "contact", OpenApiTypes.STR, enum=["0"],
         description="0: rows without the full mobile and email (mobile_last4 and email_masked only)",
     ),
@@ -231,7 +235,7 @@ class UserViewSet(
             if user_status not in ("ACTIVE", "BLOCKED"):
                 raise ApiError("validation_error", _("Unknown status."), fields={"status": [_("Unknown status.")]})
             queryset = queryset.filter(is_active=user_status == "ACTIVE")
-        return queryset
+        return contact.contact_details_filter(queryset, params)
 
     @staticmethod
     def _counts(queryset) -> dict:
@@ -245,6 +249,7 @@ class UserViewSet(
             "active": queryset.filter(is_active=True).count(),
             "blocked": queryset.filter(is_active=False).count(),
             "by_role": {row["group__role_group__key"]: row["users"] for row in by_role if row["group__role_group__key"]},
+            "contact_not_confirmed": queryset.filter(contact.not_confirmed_q()).count(),
         }
 
     @extend_schema(
@@ -351,6 +356,8 @@ class UserViewSet(
         with transaction.atomic():
             data.save()
             changed = changes(before, user)
+            if "email" in changed or "mobile" in changed:
+                contact.expire_codes(user)  # a code the official asked for earlier would save the old details
             renamed = changed.pop("username", None)
             if renamed:
                 # Usernames are not contact details: old and new are kept, so a login under the old name can be

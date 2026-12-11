@@ -105,9 +105,10 @@ def test_the_code_confirms_the_email_and_opens_the_wallet(api, newcomer, mailout
     assert sent.json() == {"expires_in": 600, "resend_after": 60, "email_hint": sent.json()["email_hint"]}
     assert "ravi.kumar@gmail.com" not in sent.json()["email_hint"]
     assert mailoutbox[-1].to == ["ravi.kumar@gmail.com"]
+    before = (newcomer.email, newcomer.mobile)
     newcomer.refresh_from_db()
-    assert (newcomer.mobile, newcomer.email_verified_at) == ("9848012345", None)
-    assert newcomer.wallet_android_id_hash and "a1b2c3d4e5f6a7b8" not in newcomer.wallet_android_id_hash
+    # Nothing is saved before the code is confirmed (testing round, 2026-12-11).
+    assert ((newcomer.email, newcomer.mobile), newcomer.email_verified_at, newcomer.wallet_android_id_hash) == (before, None, "")
 
     wrong = client.post(VERIFY, {"code": "000000" if code_in(mailoutbox[-1]) != "000000" else "111111"}, format="json")
     assert (err(wrong), wrong.json()["error"]["attempts_left"]) == ("code_wrong", 4)
@@ -119,6 +120,9 @@ def test_the_code_confirms_the_email_and_opens_the_wallet(api, newcomer, mailout
     assert re.fullmatch(r"[A-Z2-9]{8}", me["wallet"]["referral_code"])
     assert me["wallet"]["invite_url"].endswith(f"/app/?ref={me['wallet']['referral_code']}")
     assert Wallet.objects.filter(holder=newcomer).exists()
+    newcomer.refresh_from_db()
+    assert (newcomer.email, newcomer.mobile) == ("ravi.kumar@gmail.com", "9848012345")
+    assert newcomer.wallet_android_id_hash and "a1b2c3d4e5f6a7b8" not in newcomer.wallet_android_id_hash
     assert client.get("/api/v1/posts/").status_code == 200
     audit = AuditLog.objects.get(action="user.contact_confirmed")
     assert "ravi.kumar@gmail.com" not in str(audit.data) and audit.data["mobile"] == "2345"
@@ -139,12 +143,46 @@ def test_the_details_are_checked(api, newcomer):
     assert err(send(client, email="")) == "validation_error"
 
 
-def test_a_code_sent_before_the_email_changed_does_not_confirm_the_new_one(api, newcomer, mailoutbox):
+def test_a_code_sent_before_an_admin_changed_the_details_confirms_nothing(api, world, newcomer, mailoutbox):
     client = api(newcomer)
     send(client, email="first@example.org")
     first = code_in(mailoutbox[-1])
-    User.objects.filter(pk=newcomer.pk).update(email="second@example.org", email_key="second@example.org")
+    changed = api(world.users["super"]).patch(
+        f"/api/v1/users/{newcomer.id}/", {"email": "second@example.org"}, format="json"
+    )
+    assert changed.status_code == 200, changed.json()
     assert err(client.post(VERIFY, {"code": first}, format="json")) == "code_expired"
+    newcomer.refresh_from_db()
+    assert (newcomer.email, newcomer.email_verified_at) == ("second@example.org", None)
+
+
+def test_the_newest_code_saves_what_was_typed_with_it(api, newcomer, mailoutbox):
+    """A mistyped number is typed again and the old try leaves nothing behind (testing round, 2026-12-11)."""
+    client = api(newcomer)
+    send(client, email="ravi.kumar@gmail.com", mobile="9111111119")  # mistyped
+    send(client, email="ravi.kumar@gmail.com", mobile="9848012345")  # within the 60 s wait: refused, nothing kept
+    newcomer.refresh_from_db()
+    assert newcomer.mobile != "9111111119"
+    from apps.citizens.models import VerificationCode
+
+    VerificationCode.objects.filter(official=newcomer).update(created_at=timezone.now() - timedelta(minutes=2))
+    assert send(client, email="ravi.kumar@gmail.com", mobile="9848012345").status_code == 200
+    me = client.post(VERIFY, {"code": code_in(mailoutbox[-1])}, format="json").json()
+    assert me["mobile"] == "9848012345"
+    assert not User.objects.filter(mobile="9111111119").exists()
+    assert not VerificationCode.objects.filter(official=newcomer).exclude(new_mobile="").filter(consumed_at__isnull=False).exists()
+
+
+def test_a_number_someone_else_took_meanwhile_is_refused_at_the_code(api, world, newcomer, mailoutbox):
+    client = api(newcomer)
+    send(client, mobile="9848012345")
+    other = world.users["pm_kaza"]
+    other.mobile = "9848012345"
+    other.save()
+    response = client.post(VERIFY, {"code": code_in(mailoutbox[-1])}, format="json")
+    assert (response.status_code, err(response)) == (409, "duplicate")
+    newcomer.refresh_from_db()
+    assert newcomer.email_verified_at is None
 
 
 def test_once_confirmed_only_an_admin_changes_them(api, world, newcomer, mailoutbox):
@@ -258,3 +296,29 @@ def test_the_key_migration_keeps_a_shared_email_for_the_earliest_official_only(w
     second.refresh_from_db()
     assert (first.email_key, second.email_key) == ("sharedname@gmail.com", None)
     assert User.objects.get(pk=world.users["va_kaza"].pk).email_key == "va_kaza@example.org"
+
+
+# --- Admins find who is stuck at the email step (testing round, 2026-12-11) -------------------------------------
+
+def test_admins_filter_and_count_officials_who_have_not_confirmed(api, world):
+    stuck_here, stuck_elsewhere = world.users["pm_kolakaluru"], world.users["pm_kaza"]
+    User.objects.filter(pk__in=[stuck_here.pk, stuck_elsewhere.pk]).update(email_verified_at=None)
+
+    body = api(world.users["super"]).get("/api/v1/users/?contact_details=not_confirmed&page_size=100").json()
+    assert {row["id"] for row in body["results"]} == {str(stuck_here.pk), str(stuck_elsewhere.pk)}
+    assert all(row["contact_required"] for row in body["results"])
+    assert body["counts"]["contact_not_confirmed"] == 2
+
+    confirmed = api(world.users["super"]).get("/api/v1/users/?contact_details=confirmed&page_size=100").json()
+    assert not {str(stuck_here.pk), str(stuck_elsewhere.pk)} & {row["id"] for row in confirmed["results"]}
+    assert not any(row["contact_required"] for row in confirmed["results"])
+
+    # A Village Admin sees only their own village's officials: the filter narrows, never widens.
+    village = api(world.users["va_kolakaluru"]).get("/api/v1/users/?contact_details=not_confirmed").json()
+    assert [row["id"] for row in village["results"]] == [str(stuck_here.pk)]
+    assert village["counts"]["contact_not_confirmed"] == 1
+
+
+def test_an_unknown_contact_details_value_is_refused(api, world):
+    response = api(world.users["super"]).get("/api/v1/users/?contact_details=maybe")
+    assert (response.status_code, err(response)) == (400, "validation_error")

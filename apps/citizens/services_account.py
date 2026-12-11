@@ -127,15 +127,22 @@ def official_has(*, mobile: str = "", email_key: str = "") -> str:
 def _in_use(*, mobile_hash: str, email_key: str, mobile: str = "") -> None:
     """409 when another citizen account, or an official (OQ1), has the number or the email. `mobile` (the number
     itself) is needed for the officials' check; the sign-up's last step has only the hash and relies on the
-    check its first step made."""
+    check its first step made.
+
+    An official's number or email gets the help-line words of _taken_elsewhere: "Log in or reset" sent them round
+    in circles, because the citizens' login refuses an official (testing round, 2026-12-11). Same codes."""
     taken_by_official = official_has(mobile=mobile, email_key=email_key)
-    if taken_by_official == "mobile" or CitizenAccount.objects.filter(mobile_hash=mobile_hash).exists():
+    if taken_by_official:
+        _taken_elsewhere(
+            mobile=mobile if taken_by_official == "mobile" else "", email_key=email_key, belongs_to_official=True
+        )
+    if CitizenAccount.objects.filter(mobile_hash=mobile_hash).exists():
         raise ApiError(
             "mobile_in_use",
             _("This mobile number already has an account. Log in or reset your password."),
             status=status.HTTP_409_CONFLICT,
         )
-    if taken_by_official == "email" or CitizenAccount.objects.filter(email_key=email_key).exists():
+    if CitizenAccount.objects.filter(email_key=email_key).exists():
         raise ApiError(
             "email_in_use",
             _("This email already has an account. Log in or reset your password."),
@@ -143,7 +150,7 @@ def _in_use(*, mobile_hash: str, email_key: str, mobile: str = "") -> None:
         )
 
 
-def _taken_elsewhere(*, mobile_hash: str = "", email_key: str = "", mobile: str = "") -> None:
+def _taken_elsewhere(*, mobile_hash: str = "", email_key: str = "", mobile: str = "", **extra) -> None:
     """For a logged-in citizen's change: the same 409 codes as at sign-up, with words that point to the help
     line (D16), since logging in or resetting does not help here. An official's number or email counts (OQ1)."""
     taken_by_official = official_has(mobile=mobile, email_key=email_key)
@@ -152,12 +159,14 @@ def _taken_elsewhere(*, mobile_hash: str = "", email_key: str = "", mobile: str 
             "mobile_in_use",
             _("This mobile number belongs to another account. If it is yours, call the help line."),
             status=status.HTTP_409_CONFLICT,
+            **extra,
         )
     if taken_by_official == "email" or (email_key and CitizenAccount.objects.filter(email_key=email_key).exists()):
         raise ApiError(
             "email_in_use",
             _("This email belongs to another account. If it is yours, call the help line."),
             status=status.HTTP_409_CONFLICT,
+            **extra,
         )
 
 

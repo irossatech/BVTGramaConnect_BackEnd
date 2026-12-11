@@ -429,6 +429,7 @@ def test_list_filters_and_counts(api, world):
         "active": 7,
         "blocked": 1,
         "by_role": {"MANDAL_ADMIN": 2, "VILLAGE_ADMIN": 3, "PANCHAYAT_MEMBER": 3},
+        "contact_not_confirmed": 0,
     }
 
     members = listed(api, world, "da_guntur", "&role=PANCHAYAT_MEMBER")

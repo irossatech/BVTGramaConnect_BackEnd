@@ -53,6 +53,8 @@ PER_PHONE_PER_DAY = 10
 _SIX_DIGITS = re.compile(r"^\d{6}$")
 DAY = timedelta(days=1)
 DECOY_PREFIX = "citizen-code-decoy:"
+#: Codes whose row keeps the email being proven (new_email), applied only once the code is confirmed.
+PROVES_NEW_EMAIL = (VerificationCode.Purpose.CHANGE_EMAIL, VerificationCode.Purpose.CONFIRM_EMAIL)
 
 
 @dataclass(frozen=True)
@@ -137,6 +139,7 @@ def send_code(
     official=None,
     android_id_hash: str = "",
     via: str = "app",
+    new_mobile: str = "",
 ) -> CodeSent:
     """Check the limits, make a code and email it to `to_email` (for CHANGE_EMAIL, the new address).
 
@@ -155,8 +158,9 @@ def send_code(
         pending_signup=pending_signup,
         official=official,
         email_key=email_key,
-        new_email=to_email if purpose == VerificationCode.Purpose.CHANGE_EMAIL else "",
-        new_email_key=email_key if purpose == VerificationCode.Purpose.CHANGE_EMAIL else "",
+        new_email=to_email if purpose in PROVES_NEW_EMAIL else "",
+        new_email_key=email_key if purpose in PROVES_NEW_EMAIL else "",
+        new_mobile=new_mobile if purpose == VerificationCode.Purpose.CONFIRM_EMAIL else "",
         android_id_hash=android_id_hash,
         code_hash="",
         expires_at=now + CODE_TTL,

@@ -31,6 +31,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.authentication import client_via
+from apps.accounts.contact import contact_details_filter, not_confirmed_q
 from apps.accounts.permissions import PLATFORM, HasPerm
 from apps.audit.masking import mask_email
 from apps.audit.services import record
@@ -243,6 +244,14 @@ class OfficialWalletsView(APIView):
         summary="Super Admin: officials' wallets, by name",
         parameters=[
             OpenApiParameter("q", OpenApiTypes.STR, description="Name, Telugu name, username, last 4 digits or referral code"),
+            OpenApiParameter(
+                "contact_details", OpenApiTypes.STR, enum=["not_confirmed", "confirmed"],
+                description="not_confirmed: officials who still have to add or confirm their email and mobile",
+            ),
+            OpenApiParameter(
+                "phone", OpenApiTypes.STR, enum=["missing"],
+                description="missing: officials with no phone recorded, whose referrals the same-phone rule cannot check",
+            ),
             OpenApiParameter("page", OpenApiTypes.INT),
             OpenApiParameter("page_size", OpenApiTypes.INT),
         ],
@@ -263,6 +272,13 @@ class OfficialWalletsView(APIView):
             if len(q) == 4 and q.isdecimal():
                 found |= Q(mobile__endswith=q)
             rows = rows.filter(found)
+        rows = contact_details_filter(rows, request.query_params)
+        phone = (request.query_params.get("phone") or "").strip().lower()
+        if phone == "missing":  # confirmed officials only: the others have no wallet or code yet
+            rows = rows.filter(wallet_android_id_hash="").exclude(not_confirmed_q())
+        elif phone:
+            message = _("Choose missing.")
+            raise ApiError("validation_error", message, fields={"phone": [message]})
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(rows.order_by("name", "pk"), request, view=self)
         can_adjust = authz_can(request.user, ADJUST)
