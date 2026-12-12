@@ -442,6 +442,8 @@ class SettingsSerializer(serializers.Serializer):
     referrals_per_month = serializers.IntegerField(min_value=0, max_value=1000, help_text="0 is no limit")
     #: Officials' own monthly limit (lead's decision of 2026-12-12).
     official_referrals_per_month = serializers.IntegerField(min_value=0, max_value=1000, help_text="0 is no limit")
+    #: An official's reward = this × referral_reward_points (2026-12-12; was fixed at 2, OW7).
+    official_referral_multiplier = serializers.IntegerField(min_value=1, max_value=10)
     welcome_bonuses_per_phone = serializers.IntegerField(min_value=0, max_value=10)
     admin_posts_auto_publish = serializers.BooleanField(read_only=True)
     review_first_decision_wins = serializers.BooleanField(read_only=True)

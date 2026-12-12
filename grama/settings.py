@@ -854,6 +854,11 @@ REFERRAL_ACTIVE_DAYS = env.int("REFERRAL_ACTIVE_DAYS", default=2)
 REFERRALS_PER_MONTH = env.int("REFERRALS_PER_MONTH", default=30)
 # Officials' own monthly limit of confirmed referrals (lead's decision of 2026-12-12; 0 = no limit).
 OFFICIAL_REFERRALS_PER_MONTH = env.int("OFFICIAL_REFERRALS_PER_MONTH", default=30)
+# An official's reward is this many times REFERRAL_REWARD_POINTS (OW7: 2; a console setting since 2026-12-12,
+# 1 to 10). Kept on each referral when it starts, so a change applies to new referrals only.
+OFFICIAL_REFERRAL_MULTIPLIER = env.int("OFFICIAL_REFERRAL_MULTIPLIER", default=2)
+if not 1 <= OFFICIAL_REFERRAL_MULTIPLIER <= 10:
+    raise ImproperlyConfigured("OFFICIAL_REFERRAL_MULTIPLIER must be 1 to 10.")
 WELCOME_BONUSES_PER_PHONE = env.int("WELCOME_BONUSES_PER_PHONE", default=3)
 # The consent notice a sign-up must name; change it with the privacy policy and terms (C5).
 CITIZEN_CONSENT_VERSION = env.str("CITIZEN_CONSENT_VERSION", default="2026-11-25")

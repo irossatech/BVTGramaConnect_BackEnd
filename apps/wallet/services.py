@@ -29,9 +29,6 @@ from .models import Referral, Wallet, WalletEntry
 
 #: WalletEntry reasons that mean "never paid": they do not count as a welcome bonus received.
 NOT_GRANTED = ("welcome_limit", "no_device", "same_phone")
-#: An official referrer earns this many times referral_reward_points (lead's decision of 2026-12-10, OW7).
-#: Fixed, not a setting; GET /app-config/ sends it as official_referral_multiplier.
-OFFICIAL_REFERRAL_MULTIPLIER = 2
 
 
 def setting(name: str) -> int:
@@ -141,11 +138,12 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
     """A friend signed up with `referrer`'s code. Call inside the sign-up transaction, after the wallet exists.
 
     `referee` is the new citizen account; `referrer` a user (or a citizen account): a citizen's, or an
-    official's, whose reward is OFFICIAL_REFERRAL_MULTIPLIER × the setting (official wallet, OW7)."""
+    official's, whose reward is OFFICIAL_REFERRAL_MULTIPLIER × the setting (official wallet, OW7; the Super Admin's
+    setting since 2026-12-12, kept on the referral so a later change does not touch it)."""
     now = now or timezone.now()
     referrer = as_user(referrer)
     official = citizen_of(referrer) is None
-    multiplier = OFFICIAL_REFERRAL_MULTIPLIER if official else 1
+    multiplier = setting("OFFICIAL_REFERRAL_MULTIPLIER") if official else 1
     referral = Referral.objects.create(
         referrer=referrer, referee=referee, pending_at=now, confirm_after=now + timedelta(days=setting("REFERRAL_HOLD_DAYS")),
         created_at=now, referrer_is_official=official, reward_multiplier=multiplier,

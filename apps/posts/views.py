@@ -27,7 +27,6 @@ from apps.audit.services import record
 from apps.citizens import services as citizen_services
 from apps.geography.areas import AreaRef, within_q
 from apps.geography.models import AreaLevel
-from apps.wallet.services import OFFICIAL_REFERRAL_MULTIPLIER
 from grama import logos
 from grama.pagination import use_known_count
 from grama.exceptions import ApiError, out_of_area, permission_denied, switch_off_first
@@ -149,9 +148,9 @@ class AppConfigView(APIView):
                 "referrals_per_month": wallet_setting("REFERRALS_PER_MONTH"),
                 # Officials' own limit (lead's decision of 2026-12-12), for the invite text in an official's wallet.
                 "official_referrals_per_month": wallet_setting("OFFICIAL_REFERRALS_PER_MONTH"),
-                # Officials earn this many times referral_reward_points (official wallet, OW7), for the app's
-                # invite text in an official's wallet.
-                "official_referral_multiplier": OFFICIAL_REFERRAL_MULTIPLIER,
+                # Officials earn this many times referral_reward_points (official wallet, OW7; the Super Admin's
+                # setting since 2026-12-12), for the app's invite text in an official's wallet.
+                "official_referral_multiplier": wallet_setting("OFFICIAL_REFERRAL_MULTIPLIER"),
             }
         )
 
@@ -657,6 +656,7 @@ WALLET_SETTINGS = {
     "referral_active_days": "REFERRAL_ACTIVE_DAYS",
     "referrals_per_month": "REFERRALS_PER_MONTH",
     "official_referrals_per_month": "OFFICIAL_REFERRALS_PER_MONTH",
+    "official_referral_multiplier": "OFFICIAL_REFERRAL_MULTIPLIER",
     "welcome_bonuses_per_phone": "WELCOME_BONUSES_PER_PHONE",
 }
 

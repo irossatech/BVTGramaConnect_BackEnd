@@ -375,3 +375,23 @@ def test_an_old_build_does_not_reach_an_unconfirmed_wallet(api, world, wallet_on
     response = api(user).get("/api/v1/wallet/", HTTP_X_APP_VERSION="1.0.0+37")
     assert (response.status_code, response.json()["error"]["code"]) == (403, "contact_details_required")
     assert not Wallet.objects.filter(holder=user).exists()
+
+
+# --- The multiplier as a console setting (2026-12-12; was fixed at 2, OW7) --------------------------------------
+
+def test_the_super_admin_changes_the_multiplier_for_new_referrals_only(api, world, wallet_on, official):
+    before = services.start_referral(make_citizen(world, 2, phone="b"), official)
+    admin = api(world.users["super"])
+    saved = admin.patch("/api/v1/admin/settings/", {"official_referral_multiplier": 3}, format="json")
+    assert saved.status_code == 200 and saved.json()["official_referral_multiplier"] == 3
+    after = services.start_referral(make_citizen(world, 3, phone="c"), official)
+    before.refresh_from_db()
+    assert (before.reward_multiplier, after.reward_multiplier) == (2, 3)
+    assert sorted(points for _k, points, _s, _r in official_entries(official)) == [100, 150]  # 2 x 50 kept; 3 x 50
+    assert api().get("/api/v1/app-config/").json()["official_referral_multiplier"] == 3
+
+
+def test_one_makes_officials_earn_as_citizens(api, world, wallet_on, official):
+    wallet_on.OFFICIAL_REFERRAL_MULTIPLIER = 1
+    services.start_referral(make_citizen(world, 2, phone="b"), official)
+    assert official_entries(official) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]
