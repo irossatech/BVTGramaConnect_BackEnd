@@ -43,6 +43,7 @@ OPEN_WHILE_CONTACT_REQUIRED = {
     **OPEN_WHILE_PASSWORD_CHANGE_REQUIRED,
     "accounts:me-contact": {"POST", "OPTIONS"},
     "accounts:me-contact-verify": {"POST", "OPTIONS"},
+    "accounts:me-device-id": {"POST", "OPTIONS"},
 }
 
 #: The console permission. Sessions of users who lose it stop working.

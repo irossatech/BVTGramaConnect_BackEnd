@@ -379,6 +379,10 @@ def test_matrix(api, world, settings, key, perm, position):
     area_key = None if position in ("platform", "held") else target_for(perm, position, home)
     if key == "CITIZEN":
         world.users[name] = citizen_account_at(world, home)
+    elif perm == "wallet.use_wallet":
+        # An official's wallet opens with the referral code and the phone ID from the app (#23, 2026-12-12).
+        User.objects.filter(pk=world.users[name].pk).update(referral_code=f"MX{key[:6]}", wallet_android_id_hash="phone")
+        world.users[name].refresh_from_db()
     actor = world.users[name]
     assert probe(world, api(actor), actor, perm, area_key) == expected(key, perm, area_key, home)
 

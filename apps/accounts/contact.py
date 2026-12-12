@@ -138,6 +138,48 @@ def expire_codes(user: User) -> None:
     ).update(expires_at=timezone.now(), new_email="", new_email_key="", new_mobile="")
 
 
+# --- The phone before the wallet (#23, 2026-12-12; known-gap-console-confirmation.md, section 4) -------------
+
+def wallet_needs_app(user: User) -> bool:
+    """Confirmed, but the server has no phone ID for the same-phone rule yet (confirmed in the console or on an
+    iPhone): the wallet and the referral code stay closed until the Android app sends it."""
+    return not user.contact_required and not user.wallet_android_id_hash
+
+
+def wallet_open(user: User) -> bool:
+    """An official's wallet and referral code work: details confirmed and the phone ID recorded."""
+    return not user.contact_required and bool(user.wallet_android_id_hash) and bool(user.referral_code)
+
+
+def wallet_closed() -> ApiError:
+    return ApiError(
+        "wallet_needs_app",
+        _("Open the Grama Connect app on your Android phone once to open your wallet."),
+        status=status.HTTP_403_FORBIDDEN,
+    )
+
+
+def record_phone(user: User, android_id: str, *, via: str = "app") -> User:
+    """POST /me/device-id/: keep the phone's ID as a keyed hash, replacing the one from another phone. Once the
+    details are confirmed too, the wallet opens."""
+    from apps.citizens.services import hash_android_id
+    from apps.wallet.services import ensure_wallet
+
+    digest = hash_android_id(android_id)
+    if not digest:
+        raise _validation("android_id", _("Send the phone's ID."))
+    if digest == user.wallet_android_id_hash:
+        return user
+    with transaction.atomic():
+        first = not user.wallet_android_id_hash
+        User.objects.filter(pk=user.pk).update(wallet_android_id_hash=digest)
+        user.refresh_from_db()
+        if wallet_open(user):
+            ensure_wallet(user)
+        record("user.phone_recorded", actor=user, target=user, target_label=user.name, via=via, data={"first": first})
+    return user
+
+
 def confirm(user: User, code: str, *, via: str = "app") -> User:
     """POST /me/contact/verify/: the right code saves the email and the number from start(), confirms the
     email, and opens the wallet and the referral code."""
@@ -166,7 +208,8 @@ def confirm(user: User, code: str, *, via: str = "app") -> User:
             VerificationCode.objects.filter(pk=row.pk).update(new_email="", new_email_key="", new_mobile="")
             User.objects.filter(pk=user.pk).update(**fields)
             user.refresh_from_db()
-            ensure_wallet(user)
+            if wallet_open(user):  # confirmed in the console: the wallet waits for the app's phone ID (#23)
+                ensure_wallet(user)
             record(
                 "user.contact_confirmed", actor=user, target=user, target_label=user.name, via=via,
                 data={"email": mask_email(user.email), "mobile": (user.mobile or "")[-4:]},

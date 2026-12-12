@@ -10,6 +10,7 @@ Both go through credentials.authenticate_official(), so django-axes lockout,
 blocked accounts and the audit log work the same for each.
 """
 
+from django.core.cache import caches
 from django.contrib.auth import login as django_login
 from django.contrib.auth import logout as django_logout
 from django.contrib.auth import update_session_auth_hash
@@ -24,6 +25,7 @@ from rest_framework import serializers, status
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.audit.services import record
@@ -261,6 +263,36 @@ class MeContactView(APIView):
         data.is_valid(raise_exception=True)
         sent = contact.start(request.user, **data.validated_data, via=client_via(request))
         return Response(sent.as_dict(with_hint=True))
+
+
+class DeviceIdSerializer(serializers.Serializer):
+    android_id = serializers.CharField(max_length=64)
+
+
+class DeviceIdThrottle(UserRateThrottle):
+    """10 a day per official: the app sends it after login and at start only while the wallet waits for it."""
+
+    cache = caches["throttle"]  # shared by every worker (a database table in production)
+    scope = "device_id"
+
+
+class MeDeviceIdView(APIView):
+    """POST /me/device-id/: the Android app sends the phone's ID; the official's wallet opens once the server has
+    it (#23, 2026-12-12). Open while the details are still to confirm; the app only (a browser has no phone ID)."""
+
+    permission_classes = [IsOfficialAccount]
+    throttle_classes = [DeviceIdThrottle]
+
+    @extend_schema(summary="The app records the phone for the official's wallet", request=DeviceIdSerializer, responses=MeSerializer)
+    def post(self, request):
+        from . import contact
+
+        if came_from_console(request):
+            raise ApiError("permission_denied", _("Only the app can send the phone's ID."), status=status.HTTP_403_FORBIDDEN)
+        data = DeviceIdSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = contact.record_phone(request.user, data.validated_data["android_id"], via="app")
+        return Response(MeSerializer(user, context={"request": request}).data)
 
 
 class MeContactVerifyView(APIView):

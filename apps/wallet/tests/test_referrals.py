@@ -301,8 +301,11 @@ def test_the_wallet_is_hidden_while_off_and_needs_a_login(api, world, settings):
     assert api().get(WALLET).status_code == 404
     settings.WALLET_ENABLED = True
     assert api().get(WALLET).status_code == 401
-    # Officials have their own wallet since 2026-12-10 (officials' wallet): 200, not 403 any more.
-    assert api(world.users["va_kolakaluru"]).get(WALLET).status_code == 200
+    # Officials have their own wallet since 2026-12-10 (officials' wallet): 200, not 403 any more, once the app
+    # recorded their phone (#23, 2026-12-12).
+    official = world.users["va_kolakaluru"]
+    User.objects.filter(pk=official.pk).update(referral_code="OFFCODE9", wallet_android_id_hash="phone")
+    assert api(official).get(WALLET).status_code == 200
 
 
 def test_the_wallet_shows_the_balance_and_the_history_with_reasons(api, pair, english):

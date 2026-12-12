@@ -1128,7 +1128,8 @@
     "rules": "object",
     "status": "string",
     "username": "string",
-    "wallet": "object"
+    "wallet": "object",
+    "wallet_needs_app": "boolean"
    }
   }
  },
@@ -1964,7 +1965,8 @@
     "rules": "object",
     "status": "string",
     "username": "string",
-    "wallet": "object"
+    "wallet": "object",
+    "wallet_needs_app": "boolean"
    }
   }
  },
@@ -2679,7 +2681,8 @@
     "user.rules": "object",
     "user.status": "string",
     "user.username": "string",
-    "user.wallet": "object"
+    "user.wallet": "object",
+    "user.wallet_needs_app": "boolean"
    }
   }
  },
@@ -2751,7 +2754,8 @@
     "user.rules": "object",
     "user.status": "string",
     "user.username": "string",
-    "user.wallet": "object"
+    "user.wallet": "object",
+    "user.wallet_needs_app": "boolean"
    }
   }
  },
@@ -3441,7 +3445,54 @@
     "rules": "object",
     "status": "string",
     "username": "string",
-    "wallet": "object"
+    "wallet": "object",
+    "wallet_needs_app": "boolean"
+   }
+  }
+ },
+ "POST /api/v1/me/device-id/": {
+  "request": {
+   "android_id": "string"
+  },
+  "required": [
+   "android_id"
+  ],
+  "responses": {
+   "200": {
+    "assignments": "array<object>",
+    "capabilities": "object",
+    "contact_required": "boolean",
+    "email": "string",
+    "email_verified": "boolean",
+    "groups": "array<object>",
+    "groups[].key": "string",
+    "groups[].level": "string",
+    "groups[].name": "string",
+    "groups[].rank": "integer",
+    "id": "string",
+    "is_active": "boolean",
+    "mobile": "string",
+    "must_change_password": "boolean",
+    "name": "string",
+    "name_te": "string",
+    "permissions": "array<string>",
+    "permissions_by_area": "array<object>",
+    "permissions_by_area[].area": "object",
+    "permissions_by_area[].permissions": "array<string>",
+    "preferred_language": "string",
+    "role_assignments": "array<object>",
+    "role_assignments[].area": "object",
+    "role_assignments[].assigned_at": "string",
+    "role_assignments[].created_at": "string",
+    "role_assignments[].group": "object",
+    "role_assignments[].id": "string",
+    "role_assignments[].is_active": "boolean",
+    "role_assignments[].role": "string",
+    "rules": "object",
+    "status": "string",
+    "username": "string",
+    "wallet": "object",
+    "wallet_needs_app": "boolean"
    }
   }
  },

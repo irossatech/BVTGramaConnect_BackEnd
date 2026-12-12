@@ -539,7 +539,11 @@ REST_FRAMEWORK = {
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "UNICODE_JSON": True,
     "TEST_REQUEST_DEFAULT_FORMAT": "json",
-    "DEFAULT_THROTTLE_RATES": {"transliterate": env.str("TRANSLITERATION_RATE", default="60/min")},
+    "DEFAULT_THROTTLE_RATES": {
+        "transliterate": env.str("TRANSLITERATION_RATE", default="60/min"),
+        # POST /me/device-id/ (officials' wallet, #23): the app sends it after login and at start.
+        "device_id": env.str("OFFICIAL_DEVICE_ID_RATE", default="10/day"),
+    },
 }
  
 if DEBUG and not _RUNNING_TESTS:

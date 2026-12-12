@@ -310,7 +310,7 @@ def test_an_admin_cannot_remove_an_email_or_a_mobile(api, world):
 
 def test_an_admins_new_email_is_confirmed_again_and_the_wallet_stays(api, world, mailoutbox, wallet_on):
     member = world.users["pm_kolakaluru"]
-    User.objects.filter(pk=member.pk).update(referral_code="KEEPCODE")
+    User.objects.filter(pk=member.pk).update(referral_code="KEEPCODE", wallet_android_id_hash="member-phone")
     Wallet.objects.create(holder=member, confirmed_points=100)
     changed = api(world.users["va_kolakaluru"]).patch(
         f"/api/v1/users/{member.id}/", {"email": "new.address@example.org"}, format="json"

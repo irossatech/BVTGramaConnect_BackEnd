@@ -46,8 +46,16 @@ class WalletView(APIView):
         ),
     )
     def get(self, request):
-        # A citizen's wallet exists from sign-up; an official's from the confirmed email (official wallet), which
-        # the next-login check (contact_details_required) asks for before any request reaches here.
+        # A citizen's wallet exists from sign-up; an official's opens with the confirmed email and the phone ID
+        # (#23). Checked here too: an old app build is not stopped by contact_details_required (2026-12-12).
+        if services.citizen_of(request.user) is None:
+            from apps.accounts.authentication import contact_details_required
+            from apps.accounts.contact import wallet_closed, wallet_open
+
+            if request.user.contact_required:
+                raise contact_details_required()
+            if not wallet_open(request.user):
+                raise wallet_closed()
         wallet = services.ensure_wallet(request.user)
         paginator = HistoryPagination()
         entries = WalletEntry.objects.filter(wallet=wallet).select_related("referral")  # release_at, no query per row

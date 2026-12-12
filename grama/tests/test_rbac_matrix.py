@@ -108,6 +108,12 @@ def url(world, path: str) -> str:
 @pytest.mark.parametrize("row", MATRIX["endpoints"], ids=endpoint_id)
 def test_each_role_gets_the_answer_the_config_gives(world, settings, row):
     settings.WALLET_ENABLED = row.get("wallet", False)
+    if row.get("wallet"):
+        # Officials' wallets open with a referral code and the phone ID from the app (#23, 2026-12-12).
+        from apps.accounts.models import User
+
+        for n, user in enumerate(world.users.values()):
+            User.objects.filter(pk=user.pk).update(referral_code=f"RBAC{n:04d}", wallet_android_id_hash=f"phone-{n}")
     address = url(world, row["path"])
     got = {}
     for role, client in clients(world).items():
