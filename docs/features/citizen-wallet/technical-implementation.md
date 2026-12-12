@@ -383,10 +383,11 @@ Citizens stay out of the officials' user lists without extra code: `authz.manage
 
 | Reason | When |
 |---|---|
-| `blocked` | Either account is blocked |
 | `deleted` | Either account is deleted |
+| `referrer_blocked` | The account that sent the invite is blocked (`blocked` for either side before 2026-12-12) |
+| `referee_blocked` | The new citizen's account is blocked |
 | `not_active` | The referee had fewer than `REFERRAL_ACTIVE_DAYS` active days between `pending_at` and `confirm_after` |
-| `monthly_limit` | The referrer already has `REFERRALS_PER_MONTH` confirmed referrals this calendar month (India time) |
+| `monthly_limit` | The referrer already has `REFERRALS_PER_MONTH` (an official: `OFFICIAL_REFERRALS_PER_MONTH`, 2026-12-12) confirmed referrals this calendar month (India time) |
 
   - Otherwise the referral is `CONFIRMED`.
   - Each move is a conditional UPDATE (`status='PENDING'`), so two workers cannot both decide.

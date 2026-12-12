@@ -674,6 +674,7 @@ What `POST /posts` does:
   "ads_banner_limit": 0,
   "wallet_enabled": false, "wallet_pilot_mandals": [], "referral_reward_points": 50, "welcome_bonus_points": 20,
   "referral_hold_days": 7, "referral_active_days": 2, "referrals_per_month": 30, "welcome_bonuses_per_phone": 3,
+  "official_referrals_per_month": 30,
   "admin_posts_auto_publish": true,
   "review_first_decision_wins": true,
   "super_admin_can_post": true
@@ -1635,7 +1636,7 @@ An optional account for citizens, used **only for the wallet of points and refer
 {"expires_in": 600, "resend_after": 60, "email_hint": "r***@gmail.com"}   // email_hint only where noted
 ```
 
-**Reasons** (`reason_key`): `same_phone` (no referrer reward: both accounts signed up on one phone), `welcome_limit` (no welcome bonus: the phone or a deleted account already had one), `no_device` (no welcome bonus: the sign-up sent no `android_id`), `not_active`, `monthly_limit`, `blocked`, `deleted`, `rejected` (by the Super Admin, with the comment as `reason`), `adjustment`.
+**Reasons** (`reason_key`): `same_phone` (no referrer reward: both accounts signed up on one phone), `welcome_limit` (no welcome bonus: the phone or a deleted account already had one), `no_device` (no welcome bonus: the sign-up sent no `android_id`), `not_active`, `monthly_limit`, `referrer_blocked` (the account that sent the invite was blocked), `referee_blocked` (the new citizen's account was blocked), `blocked` (either side; only on referrals decided before 2026-12-12), `deleted`, `rejected` (by the Super Admin, with the comment as `reason`), `adjustment`.
 
 ### Fields and their rules
 
@@ -1718,12 +1719,13 @@ The console's menu shows **Citizens & wallet** to holders of any of these permis
 | `welcome_bonus_points` | 20 | 0 to 10,000 |
 | `referral_hold_days` | 7 | 1 to 90 |
 | `referral_active_days` | 2 | 0 to `referral_hold_days` |
-| `referrals_per_month` | 30 | 0 to 1,000 (0 is no limit) |
+| `referrals_per_month` | 30 | 0 to 1,000 (0 is no limit). Citizens who invite |
+| `official_referrals_per_month` | 30 | 0 to 1,000 (0 is no limit). Officials who invite: their own limit (lead's decision of 2026-12-12), `OFFICIAL_REFERRALS_PER_MONTH` |
 | `welcome_bonuses_per_phone` | 3 | 0 to 10 |
 
 A mandal id that is not an active mandal, or `referral_active_days` above `referral_hold_days` (the saved one when the PATCH leaves it out), answers `400 validation_error` on that field; nothing is saved. `wallet_pilot_mandals` comes back sorted, without repeats. A change applies to the next sign-up or decision: referrals already started keep their hold date and the points they hold. The `.env` values are only the starting values until the Super Admin saves one.
 
-`GET /app-config/` **live** (BVTGC-129) adds `wallet_enabled`, `wallet_pilot_mandals` (mandal ids, sorted) and `wallet_consent_version` (the consent notice the sign-up must name). **Live since BVTGC-160:** also `referral_reward_points`, `welcome_bonus_points` and `referrals_per_month`, the Super Admin's saved values (the same as in `/admin/settings/`), so the app's texts ("50 Grama points for you and 20 for your friend", "Up to 30 a month") show the amounts the console has set. `referrals_per_month` 0 means no monthly limit: the app leaves the limit out of its text. The fields are additive; an app that does not read them keeps its own words. Phones follow a change within about 5 minutes, as for the other fields.
+`GET /app-config/` **live** (BVTGC-129) adds `wallet_enabled`, `wallet_pilot_mandals` (mandal ids, sorted) and `wallet_consent_version` (the consent notice the sign-up must name). **Live since BVTGC-160:** also `referral_reward_points`, `welcome_bonus_points` and `referrals_per_month`, the Super Admin's saved values (the same as in `/admin/settings/`), so the app's texts ("50 Grama points for you and 20 for your friend", "Up to 30 a month") show the amounts the console has set. `referrals_per_month` 0 means no monthly limit: the app leaves the limit out of its text. **Since 2026-12-12** also `official_referrals_per_month`, the officials' own limit, for the text in an official's wallet (additive). The fields are additive; an app that does not read them keeps its own words. Phones follow a change within about 5 minutes, as for the other fields.
 
 ### Rules
 
@@ -1771,7 +1773,7 @@ Lead's decision of 2026-12-10: every official gets a wallet and a referral code,
 - **Opening it:** the wallet exists once the official has confirmed their email (section 3, "Contact details"). `Me.wallet` then gives `referral_code` and `invite_url` (`https://<domain>/app/?ref=<code>`, as for citizens).
 - **`GET /wallet/`** also answers an official's JWT or console session: the same shape, the official's own entries. Every official group holds `wallet.use_wallet`. Before the email is confirmed: `403 contact_details_required`. While `wallet_enabled` is off: `404`, as for citizens.
 - **Sign-up with an official's code:** `POST /citizen/auth/signup/` and `/verify/` accept an official's `referral_code`. The same refusals: `referral_code_invalid`, `referral_code_own` (the citizen's mobile or email is the official's), `referral_not_open` (the official is blocked).
-- **Points:** the official's `REFERRAL_REWARD` entry is `2 × referral_reward_points`, fixed when the referral starts; the citizen's `WELCOME_BONUS` is `welcome_bonus_points`, unchanged. The hold, the active days, the monthly limit (`referrals_per_month`) and the same-phone rule (with the Android ID sent to `POST /me/contact/`) work as for citizens. A blocked official's referrals on hold end with `blocked`.
+- **Points:** the official's `REFERRAL_REWARD` entry is `2 × referral_reward_points`, fixed when the referral starts; the citizen's `WELCOME_BONUS` is `welcome_bonus_points`, unchanged. The hold, the active days and the same-phone rule (with the Android ID sent to `POST /me/contact/`) work as for citizens. The monthly limit is the officials' own, `official_referrals_per_month` (lead's decision of 2026-12-12; it was `referrals_per_month` before). A blocked official's referrals on hold end with `referrer_blocked`.
 - **Pushes:** `referral_joined`, `points_confirmed` and `points_not_confirmed` go to the official's phones too (the devices registered at the official's login), in their language.
 - **One person, one wallet:** a citizen sign-up, a citizen's email change and a citizen's mobile change answer `409 email_in_use` / `mobile_in_use` when the address or number belongs to an official (decision OQ1 of 2026-12-10).
 - **`GET /app-config/`** adds `official_referral_multiplier` (2), so the app's invite text for officials shows the right number of points.

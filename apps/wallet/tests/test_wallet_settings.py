@@ -35,6 +35,7 @@ APP_CONFIG = "/api/v1/app-config/"
 DEFAULTS = {
     "wallet_enabled": False, "wallet_pilot_mandals": [], "referral_reward_points": 50, "welcome_bonus_points": 20,
     "referral_hold_days": 7, "referral_active_days": 2, "referrals_per_month": 30, "welcome_bonuses_per_phone": 3,
+    "official_referrals_per_month": 30,
 }
 
 
@@ -107,7 +108,8 @@ def test_a_change_is_saved_audited_and_used_at_once(admin, world, settings):
     {"referral_reward_points": -1}, {"referral_reward_points": 10_001}, {"welcome_bonus_points": 10_001},
     {"referral_hold_days": 0}, {"referral_hold_days": 91}, {"referral_active_days": 8},
     {"referral_hold_days": 1}, {"referral_hold_days": 10, "referral_active_days": 11},
-    {"referrals_per_month": 1001}, {"welcome_bonuses_per_phone": 11}, {"wallet_pilot_mandals": [999_999]},
+    {"referrals_per_month": 1001}, {"official_referrals_per_month": 1001}, {"official_referrals_per_month": -1},
+    {"welcome_bonuses_per_phone": 11}, {"wallet_pilot_mandals": [999_999]},
     {"wallet_pilot_mandals": ["x"]}, {"wallet_enabled": "maybe"},
 ])
 def test_values_out_of_range_save_nothing(admin, change):
@@ -153,14 +155,17 @@ def test_app_config_tells_the_app_about_the_wallet(admin, settings):
 
 def test_app_config_names_the_consoles_amounts(admin):
     """BVTGC-160: the app's texts name the reward, the welcome bonus and the monthly limit the console saved."""
-    amounts = ("referral_reward_points", "welcome_bonus_points", "referrals_per_month")
+    amounts = ("referral_reward_points", "welcome_bonus_points", "referrals_per_month", "official_referrals_per_month")
     data = APIClient().get(APP_CONFIG).json()
-    assert tuple(data[key] for key in amounts) == (50, 20, 30)
-    saved = admin.patch(SETTINGS, {"referral_reward_points": 60, "welcome_bonus_points": 25, "referrals_per_month": 0}, format="json")
+    assert tuple(data[key] for key in amounts) == (50, 20, 30, 30)
+    saved = admin.patch(SETTINGS, {
+        "referral_reward_points": 60, "welcome_bonus_points": 25, "referrals_per_month": 0,
+        "official_referrals_per_month": 45,
+    }, format="json")
     assert saved.status_code == 200, saved.content
     data = APIClient().get(APP_CONFIG).json()
-    assert tuple(data[key] for key in amounts) == (60, 25, 0)  # 0: no monthly limit
-    assert tuple(admin.get(SETTINGS).json()[key] for key in amounts) == (60, 25, 0)  # the same as the console's
+    assert tuple(data[key] for key in amounts) == (60, 25, 0, 45)  # 0: no monthly limit
+    assert tuple(admin.get(SETTINGS).json()[key] for key in amounts) == (60, 25, 0, 45)  # the same as the console's
 
 
 # --- The switch hides every citizen wallet endpoint --------------------------------------------------------------

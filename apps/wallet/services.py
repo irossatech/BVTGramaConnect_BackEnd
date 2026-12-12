@@ -263,14 +263,18 @@ def reject_reason(referral: Referral, now=None) -> str:
     referrer_account = citizen_of(referrer)  # None for an official, who is never deleted, only blocked
     if (referrer_account is not None and referrer_account.deleted_at is not None) or referee.deleted_at is not None:
         return "deleted"  # before "blocked": a deleted account is inactive too
-    if not referrer.is_active or not referee.user.is_active:
-        return "blocked"
+    # Which side was blocked (lead's decision of 2026-12-12); "blocked" stays only on older rows.
+    if not referrer.is_active:
+        return "referrer_blocked"
+    if not referee.user.is_active:
+        return "referee_blocked"
     days = referee.active_days.filter(
         day__gte=timezone.localtime(referral.pending_at).date(), day__lte=timezone.localtime(referral.confirm_after).date()
     ).count()
     if days < setting("REFERRAL_ACTIVE_DAYS"):
         return "not_active"
-    limit = setting("REFERRALS_PER_MONTH")
+    # Officials have their own limit (lead's decision of 2026-12-12).
+    limit = setting("OFFICIAL_REFERRALS_PER_MONTH" if referral.referrer_is_official else "REFERRALS_PER_MONTH")
     if limit:
         confirmed = Referral.objects.filter(
             referrer=referrer, status=Referral.Status.CONFIRMED, decided_at__gte=_india_month_start(now)

@@ -18,6 +18,8 @@ REASONS = {
     "not_active": _("Not confirmed: the new citizen did not use the app on enough days."),
     "monthly_limit": _("Not confirmed: the monthly limit of referrals was reached."),
     "blocked": _("Not confirmed: an account was blocked."),
+    "referrer_blocked": _("Not confirmed: the account that sent the invite was blocked."),
+    "referee_blocked": _("Not confirmed: the new citizen's account was blocked."),
     "deleted": _("Not confirmed: an account was deleted."),
     "rejected": _("Not confirmed by the Super Admin."),
 }
