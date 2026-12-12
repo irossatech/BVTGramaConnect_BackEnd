@@ -358,6 +358,7 @@ class UserViewSet(
             changed = changes(before, user)
             if "email" in changed or "mobile" in changed:
                 contact.expire_codes(user)  # a code the official asked for earlier would save the old details
+                contact.restart_grace(user)  # #19: a new grace period to confirm the new details
             renamed = changed.pop("username", None)
             if renamed:
                 # Usernames are not contact details: old and new are kept, so a login under the old name can be

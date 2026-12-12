@@ -39,9 +39,10 @@ def wallet_on(settings):
 
 @pytest.fixture
 def official(world):
-    """va_kolakaluru with a confirmed email, a referral code and a wallet, as after POST /me/contact/verify/."""
+    """va_kolakaluru with a confirmed email, a referral code, the phone ID from the app (#23) and a wallet, as after
+    POST /me/contact/verify/ from the app."""
     user = world.users["va_kolakaluru"]
-    User.objects.filter(pk=user.pk).update(referral_code="OFFCODE2")
+    User.objects.filter(pk=user.pk).update(referral_code="OFFCODE2", wallet_android_id_hash=hash_android_id("official-own"))
     user.refresh_from_db()
     Wallet.objects.create(holder=user)
     return user
@@ -254,6 +255,7 @@ def test_the_super_admin_finds_officials_not_confirmed_and_without_a_phone(api, 
     stuck = world.users["pm_kolakaluru"]
     User.objects.filter(pk=stuck.pk).update(email_verified_at=None)
     User.objects.exclude(pk__in=[official.pk, stuck.pk]).update(wallet_android_id_hash=hash_android_id("phone-x"))
+    User.objects.filter(pk=official.pk).update(wallet_android_id_hash="")  # confirmed in the console: no phone
     admin = api(world.users["super"])
 
     def ids(query):
@@ -277,3 +279,99 @@ def test_the_super_admin_finds_officials_not_confirmed_and_without_a_phone(api, 
 @pytest.mark.parametrize("name", ["da_guntur", "ma_tenali", "va_kolakaluru", "pm_kolakaluru"])
 def test_no_other_official_sees_officials_wallets(api, world, name):
     assert api(world.users[name]).get("/api/v1/admin/official-wallets/").status_code == 403
+
+
+# --- #23 (2026-12-12): the wallet opens only once the app has sent the official's phone ID -----------------------
+
+ME, DEVICE_ID = "/api/v1/me/", "/api/v1/me/device-id/"
+
+
+@pytest.fixture
+def console_confirmed(world):
+    """va_kolakaluru confirmed in the console: a referral code and a wallet, but no phone ID."""
+    user = world.users["va_kolakaluru"]
+    User.objects.filter(pk=user.pk).update(referral_code="OFFCODE3", wallet_android_id_hash="")
+    user.refresh_from_db()
+    return user
+
+
+def test_without_the_phone_the_wallet_and_code_stay_closed(api, world, wallet_on, console_confirmed, mailoutbox):
+    client = api(console_confirmed)
+    me = client.get(ME).json()
+    assert (me["contact_required"], me["wallet"], me["wallet_needs_app"]) == (False, None, True)
+    response = client.get("/api/v1/wallet/")
+    assert (response.status_code, response.json()["error"]["code"]) == (403, "wallet_needs_app")
+    refused = sign_up(api, world, mailoutbox, "offcode3")
+    assert (refused.status_code, refused.json()["error"]["code"]) == (400, "referral_not_open")
+    assert not Wallet.objects.filter(holder=console_confirmed).exists()
+
+
+def test_the_app_sends_the_phone_and_the_wallet_opens(api, wallet_on, console_confirmed):
+    from apps.audit.models import AuditLog
+
+    response = api(console_confirmed).post(DEVICE_ID, {"android_id": "my-phone-1"}, format="json")
+    assert response.status_code == 200, response.json()
+    me = response.json()
+    assert (me["wallet"]["referral_code"], me["wallet_needs_app"]) == ("OFFCODE3", False)
+    console_confirmed.refresh_from_db()
+    assert console_confirmed.wallet_android_id_hash == hash_android_id("my-phone-1")
+    assert Wallet.objects.filter(holder=console_confirmed).exists()
+    assert api(console_confirmed).get("/api/v1/wallet/").status_code == 200
+    entry = AuditLog.objects.get(action="user.phone_recorded")
+    assert entry.data == {"first": True} and "my-phone-1" not in str(entry.data)
+
+
+def test_another_phone_replaces_the_id_and_the_same_one_changes_nothing(api, wallet_on, console_confirmed):
+    from apps.audit.models import AuditLog
+
+    client = api(console_confirmed)
+    client.post(DEVICE_ID, {"android_id": "phone-one"}, format="json")
+    client.post(DEVICE_ID, {"android_id": "phone-one"}, format="json")
+    client.post(DEVICE_ID, {"android_id": "phone-two"}, format="json")
+    console_confirmed.refresh_from_db()
+    assert console_confirmed.wallet_android_id_hash == hash_android_id("phone-two")
+    # Two records (the first phone, then another); the same ID again wrote none.
+    assert sorted(row.data["first"] for row in AuditLog.objects.filter(action="user.phone_recorded")) == [False, True]
+
+
+def test_a_self_invite_from_the_recorded_phone_earns_nothing(api, world, wallet_on, console_confirmed, mailoutbox):
+    api(console_confirmed).post(DEVICE_ID, {"android_id": "phone-b"}, format="json")
+    done = sign_up(api, world, mailoutbox, "offcode3", android_id="phone-b")
+    assert done.status_code == 201, done.json()
+    assert official_entries(console_confirmed) == [(K.REFERRAL_REWARD, 100, S.CANCELLED, "same_phone")]
+
+
+def test_it_is_open_before_the_email_is_confirmed(api, world, wallet_on):
+    user = world.users["va_kolakaluru"]
+    User.objects.filter(pk=user.pk).update(email_verified_at=None)
+    response = api(user).post(DEVICE_ID, {"android_id": "phone-early"}, format="json", HTTP_X_APP_VERSION="1.0.0+40")
+    assert response.status_code == 200, response.json()
+    assert (response.json()["contact_required"], response.json()["wallet"], response.json()["wallet_needs_app"]) == (True, None, False)
+    assert not Wallet.objects.filter(holder=user).exists()  # the wallet waits for the confirmed email
+
+
+def test_the_console_cannot_send_it_and_an_empty_id_is_refused(api, world, wallet_on, console_confirmed):
+    from conftest import console_client_for
+
+    response = console_client_for(world.users["super"]).post(DEVICE_ID, {"android_id": "browser"}, format="json")
+    assert (response.status_code, response.json()["error"]["code"]) == (403, "permission_denied")
+    response = api(console_confirmed).post(DEVICE_ID, {"android_id": "   "}, format="json")
+    assert (response.status_code, response.json()["error"]["code"]) == (400, "validation_error")
+
+
+def test_ten_a_day(api, wallet_on, console_confirmed):
+    client = api(console_confirmed)
+    for n in range(10):
+        assert client.post(DEVICE_ID, {"android_id": f"p{n}"}, format="json").status_code == 200
+    response = client.post(DEVICE_ID, {"android_id": "p10"}, format="json")
+    assert (response.status_code, response.json()["error"]["code"]) == (429, "throttled")
+
+
+def test_an_old_build_does_not_reach_an_unconfirmed_wallet(api, world, wallet_on, settings):
+    """Build 37 is let through the email step (2026-12-12); the wallet still is not."""
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 38
+    user = world.users["va_kolakaluru"]
+    User.objects.filter(pk=user.pk).update(email_verified_at=None, referral_code="OLDBUILD", wallet_android_id_hash="x")
+    response = api(user).get("/api/v1/wallet/", HTTP_X_APP_VERSION="1.0.0+37")
+    assert (response.status_code, response.json()["error"]["code"]) == (403, "contact_details_required")
+    assert not Wallet.objects.filter(holder=user).exists()

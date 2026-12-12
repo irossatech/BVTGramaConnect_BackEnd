@@ -490,10 +490,13 @@
   "required": [],
   "responses": {
    "200": {
+    "[].active_days": "integer?",
+    "[].active_days_needed": "integer?",
     "[].citizen": "object",
     "[].created_at": "string",
     "[].created_by": "object?",
     "[].decided_at": "string?",
+    "[].hold_key": "any|string",
     "[].id": "string",
     "[].kind": "string",
     "[].points": "integer",
@@ -524,9 +527,12 @@
     "next_release_at": "string?",
     "previous": "string?",
     "results": "array<object>",
+    "results[].active_days": "integer?",
+    "results[].active_days_needed": "integer?",
     "results[].created_at": "string",
     "results[].created_by": "object?",
     "results[].decided_at": "string?",
+    "results[].hold_key": "any|string",
     "results[].id": "string",
     "results[].kind": "string",
     "results[].points": "integer",
@@ -1098,6 +1104,7 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_due_at": "string?",
     "contact_required": "boolean",
     "email": "string",
     "email_verified": "boolean",
@@ -1128,7 +1135,8 @@
     "rules": "object",
     "status": "string",
     "username": "string",
-    "wallet": "object"
+    "wallet": "object",
+    "wallet_needs_app": "boolean"
    }
   }
  },
@@ -1508,14 +1516,39 @@
     "next_release_at": "string?",
     "previous": "string?",
     "results": "array<object>",
+    "results[].active_days": "integer?",
+    "results[].active_days_needed": "integer?",
     "results[].created_at": "string",
     "results[].decided_at": "string?",
+    "results[].hold_key": "any|string",
     "results[].id": "string",
     "results[].kind": "string",
     "results[].points": "integer",
     "results[].reason": "string?",
     "results[].reason_key": "string",
     "results[].release_at": "string?",
+    "results[].status": "string"
+   }
+  }
+ },
+ "GET /api/v1/wallet/referrals/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "next": "string?",
+    "previous": "string?",
+    "results": "array<object>",
+    "results[].active_days": "integer?",
+    "results[].active_days_needed": "integer?",
+    "results[].decided_at": "string?",
+    "results[].friend": "string?",
+    "results[].id": "string",
+    "results[].points": "integer",
+    "results[].reason": "string?",
+    "results[].reason_key": "string",
+    "results[].release_at": "string?",
+    "results[].started_at": "string",
     "results[].status": "string"
    }
   }
@@ -1934,6 +1967,7 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_due_at": "string?",
     "contact_required": "boolean",
     "email": "string",
     "email_verified": "boolean",
@@ -1964,7 +1998,8 @@
     "rules": "object",
     "status": "string",
     "username": "string",
-    "wallet": "object"
+    "wallet": "object",
+    "wallet_needs_app": "boolean"
    }
   }
  },
@@ -2662,6 +2697,7 @@
     "user": "object",
     "user.assignments": "array<object>",
     "user.capabilities": "object",
+    "user.contact_due_at": "string?",
     "user.contact_required": "boolean",
     "user.email": "string",
     "user.email_verified": "boolean",
@@ -2679,7 +2715,8 @@
     "user.rules": "object",
     "user.status": "string",
     "user.username": "string",
-    "user.wallet": "object"
+    "user.wallet": "object",
+    "user.wallet_needs_app": "boolean"
    }
   }
  },
@@ -2734,6 +2771,7 @@
     "user": "object",
     "user.assignments": "array<object>",
     "user.capabilities": "object",
+    "user.contact_due_at": "string?",
     "user.contact_required": "boolean",
     "user.email": "string",
     "user.email_verified": "boolean",
@@ -2751,7 +2789,8 @@
     "user.rules": "object",
     "user.status": "string",
     "user.username": "string",
-    "user.wallet": "object"
+    "user.wallet": "object",
+    "user.wallet_needs_app": "boolean"
    }
   }
  },
@@ -3411,6 +3450,7 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_due_at": "string?",
     "contact_required": "boolean",
     "email": "string",
     "email_verified": "boolean",
@@ -3441,7 +3481,55 @@
     "rules": "object",
     "status": "string",
     "username": "string",
-    "wallet": "object"
+    "wallet": "object",
+    "wallet_needs_app": "boolean"
+   }
+  }
+ },
+ "POST /api/v1/me/device-id/": {
+  "request": {
+   "android_id": "string"
+  },
+  "required": [
+   "android_id"
+  ],
+  "responses": {
+   "200": {
+    "assignments": "array<object>",
+    "capabilities": "object",
+    "contact_due_at": "string?",
+    "contact_required": "boolean",
+    "email": "string",
+    "email_verified": "boolean",
+    "groups": "array<object>",
+    "groups[].key": "string",
+    "groups[].level": "string",
+    "groups[].name": "string",
+    "groups[].rank": "integer",
+    "id": "string",
+    "is_active": "boolean",
+    "mobile": "string",
+    "must_change_password": "boolean",
+    "name": "string",
+    "name_te": "string",
+    "permissions": "array<string>",
+    "permissions_by_area": "array<object>",
+    "permissions_by_area[].area": "object",
+    "permissions_by_area[].permissions": "array<string>",
+    "preferred_language": "string",
+    "role_assignments": "array<object>",
+    "role_assignments[].area": "object",
+    "role_assignments[].assigned_at": "string",
+    "role_assignments[].created_at": "string",
+    "role_assignments[].group": "object",
+    "role_assignments[].id": "string",
+    "role_assignments[].is_active": "boolean",
+    "role_assignments[].role": "string",
+    "rules": "object",
+    "status": "string",
+    "username": "string",
+    "wallet": "object",
+    "wallet_needs_app": "boolean"
    }
   }
  },

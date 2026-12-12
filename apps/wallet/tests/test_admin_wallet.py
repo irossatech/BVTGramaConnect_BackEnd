@@ -326,7 +326,7 @@ def test_the_list_shows_every_entry_newest_first_without_full_details(admin, pai
     assert held["WELCOME_BONUS"]["citizen"]["name"] == "Ravi" and held["WELCOME_BONUS"]["referral_id"] == str(pair.id)
     assert set(newest) == {
         "id", "points", "kind", "status", "reason_key", "reason", "created_at", "decided_at", "release_at", "created_by",
-        "referral_id", "citizen",
+        "referral_id", "citizen", "active_days", "active_days_needed", "hold_key",  # hold progress (#21)
     }
     content = admin.get(ENTRIES).content.decode()
     assert "person1@gmail.com" not in content and "9000000001" not in content

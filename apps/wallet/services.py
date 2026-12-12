@@ -256,6 +256,70 @@ def _india_month_start(now):
     return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
+def masked_name(name: str) -> str:
+    """#20: the first two letters of a name and "***", never more (a friend's privacy). A letter is a base character
+    with its marks, so a Telugu name keeps whole letters: "Ravi" -> "Ra***", "లక్ష్మి" -> "లక్***"."""
+    import unicodedata
+
+    letters: list[str] = []
+    for char in (name or "").strip():
+        if letters and unicodedata.category(char).startswith("M"):
+            letters[-1] += char
+        elif len(letters) == 2:
+            break
+        else:
+            letters.append(char)
+    return "".join(letters) + "***" if letters else "***"
+
+
+def active_days_in_hold(referral: Referral) -> int:
+    """The new citizen's days of using the app from the sign-up date to the end of the hold (India dates, both
+    included): what the hourly job counts against REFERRAL_ACTIVE_DAYS, and the progress the wallet shows (#21)."""
+    from apps.citizens.models import CitizenActiveDay
+
+    return CitizenActiveDay.objects.filter(
+        account_id=referral.referee_id,
+        day__gte=timezone.localtime(referral.pending_at).date(),
+        day__lte=timezone.localtime(referral.confirm_after).date(),
+    ).count()
+
+
+def hold_progress_many(referrals, now=None) -> dict:
+    """hold_progress() for several referrals with one query: {referral id: progress}. A page of the history."""
+    from apps.citizens.models import CitizenActiveDay
+
+    referrals = list(referrals)
+    if not referrals:
+        return {}
+    now = now or timezone.now()
+    needed = setting("REFERRAL_ACTIVE_DAYS")
+    windows = {
+        r.pk: (timezone.localtime(r.pending_at).date(), timezone.localtime(r.confirm_after).date()) for r in referrals
+    }
+    days_by_account: dict = {}
+    rows = CitizenActiveDay.objects.filter(
+        account_id__in={r.referee_id for r in referrals},
+        day__gte=min(start for start, _end in windows.values()),
+        day__lte=max(end for _start, end in windows.values()),
+    ).values_list("account_id", "day")
+    for account_id, day in rows:
+        days_by_account.setdefault(account_id, []).append(day)
+    result = {}
+    for r in referrals:
+        start, end = windows[r.pk]
+        days = sum(1 for day in days_by_account.get(r.referee_id, ()) if start <= day <= end)
+        key = "waiting_days" if now < r.confirm_after else ("waiting_active" if days < needed else None)
+        result[r.pk] = {"active_days": days, "active_days_needed": needed, "hold_key": key}
+    return result
+
+
+def hold_progress(referral: Referral, now=None) -> dict:
+    """#21 (2026-12-12): for a referral still on hold, the active days so far, the days needed (today's setting,
+    the one the job will use) and why it still waits: waiting_days (the hold has not ended) or waiting_active
+    (it has, without enough days; the job rejects it at its next run). None once it is due and qualifies."""
+    return hold_progress_many([referral], now)[referral.pk]
+
+
 def reject_reason(referral: Referral, now=None) -> str:
     """Why a referral past its hold is not confirmed, or "" (FR-24, FR-25)."""
     now = now or timezone.now()
@@ -268,10 +332,7 @@ def reject_reason(referral: Referral, now=None) -> str:
         return "referrer_blocked"
     if not referee.user.is_active:
         return "referee_blocked"
-    days = referee.active_days.filter(
-        day__gte=timezone.localtime(referral.pending_at).date(), day__lte=timezone.localtime(referral.confirm_after).date()
-    ).count()
-    if days < setting("REFERRAL_ACTIVE_DAYS"):
+    if active_days_in_hold(referral) < setting("REFERRAL_ACTIVE_DAYS"):
         return "not_active"
     # Officials have their own limit (lead's decision of 2026-12-12).
     limit = setting("OFFICIAL_REFERRALS_PER_MONTH" if referral.referrer_is_official else "REFERRALS_PER_MONTH")

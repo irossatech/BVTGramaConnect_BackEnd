@@ -301,8 +301,11 @@ def test_the_wallet_is_hidden_while_off_and_needs_a_login(api, world, settings):
     assert api().get(WALLET).status_code == 404
     settings.WALLET_ENABLED = True
     assert api().get(WALLET).status_code == 401
-    # Officials have their own wallet since 2026-12-10 (officials' wallet): 200, not 403 any more.
-    assert api(world.users["va_kolakaluru"]).get(WALLET).status_code == 200
+    # Officials have their own wallet since 2026-12-10 (officials' wallet): 200, not 403 any more, once the app
+    # recorded their phone (#23, 2026-12-12).
+    official = world.users["va_kolakaluru"]
+    User.objects.filter(pk=official.pk).update(referral_code="OFFCODE9", wallet_android_id_hash="phone")
+    assert api(official).get(WALLET).status_code == 200
 
 
 def test_the_wallet_shows_the_balance_and_the_history_with_reasons(api, pair, english):
@@ -377,3 +380,130 @@ def test_the_history_pages_newest_first_with_the_balance_on_every_page(api, worl
     assert len(first["results"]) == 20 and first["results"][0]["reason"] == "#24" and first["confirmed_points"] == 25
     second = api(account.user).get(first["next"]).json()
     assert len(second["results"]) == 5 and second["confirmed_points"] == 25 and second["next"] is None
+
+
+# --- #21 (2026-12-12): why points are on hold ------------------------------------------------------------------
+
+def held_rows(api, account) -> list[dict]:
+    body = api(account.user).get(WALLET).json()
+    return [row for row in body["results"] if row["status"] == "HELD"]
+
+
+@pytest.mark.parametrize("days", [0, 1, 2])
+def test_a_held_entry_says_how_many_active_days_so_far(api, pair, days):
+    Referral.objects.filter(pk=pair.pk).update(pending_at=timezone.now() - timedelta(days=3))  # signed up 3 days ago
+    today = timezone.localdate()
+    for back in range(days):
+        CitizenActiveDay.objects.get_or_create(account=pair.referee, day=today - timedelta(days=back))
+    for account in (pair.referrer.citizen_account, pair.referee):  # the inviter's reward and the friend's bonus
+        (row,) = held_rows(api, account)
+        assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (days, 2, "waiting_days")
+
+
+def test_after_the_hold_without_enough_days_it_says_so(api, pair):
+    make_due(pair, active_days=1)
+    (row,) = held_rows(api, pair.referrer.citizen_account)
+    assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (1, 2, "waiting_active")
+
+
+def test_after_the_hold_with_enough_days_it_waits_for_nothing(api, pair):
+    make_due(pair, active_days=2)
+    (row,) = held_rows(api, pair.referrer.citizen_account)
+    assert (row["active_days"], row["hold_key"]) == (2, None)
+
+
+def test_days_outside_the_hold_do_not_count_and_decided_entries_have_none(api, pair):
+    CitizenActiveDay.objects.create(account=pair.referee, day=timezone.localdate() - timedelta(days=30))
+    (row,) = held_rows(api, pair.referrer.citizen_account)
+    assert row["active_days"] == 0
+    make_due(pair, active_days=2)
+    services.decide_due_referrals()
+    body = api(pair.referrer).get(WALLET).json()
+    assert all((r["active_days"], r["active_days_needed"], r["hold_key"]) == (None, None, None) for r in body["results"])
+
+
+def test_the_needed_days_follow_the_setting(api, pair, wallet_on):
+    wallet_on.REFERRAL_ACTIVE_DAYS = 3
+    (row,) = held_rows(api, pair.referrer.citizen_account)
+    assert row["active_days_needed"] == 3
+
+
+# --- #20 (2026-12-12): My referrals ----------------------------------------------------------------------------
+
+MINE = "/api/v1/wallet/referrals/"
+
+
+@pytest.mark.parametrize("name, shown", [
+    ("Ravi", "Ra***"), ("  Sita Devi", "Si***"), ("A", "A***"), ("", "***"),
+    ("లక్ష్మి", "లక్***"),      # whole Telugu letters: ల, then క with its mark
+    ("రవి కుమార్", "రవి***"),
+])
+def test_names_are_masked_to_two_letters(name, shown):
+    assert services.masked_name(name) == shown
+
+
+def test_an_inviter_sees_their_referrals_with_the_friend_masked(api, world, pair):
+    User.objects.filter(pk=pair.referee.user_id).update(name="Lakshmi Devi")
+    body = api(pair.referrer).get(MINE).json()
+    (row,) = body["results"]
+    assert row["id"] == str(pair.pk) and row["friend"] == "La***" and row["status"] == "PENDING"
+    assert (row["points"], row["active_days"], row["active_days_needed"], row["reason"]) == (50, 0, 2, None)
+    assert row["release_at"] and row["started_at"] and row["decided_at"] is None
+    content = api(pair.referrer).get(MINE).content.decode()
+    assert "Lakshmi" not in content and "citizen2@gmail.com" not in content and "000000002" not in content
+
+
+def test_decided_referrals_give_the_reason_and_no_progress(api, pair):
+    make_due(pair, active_days=0)
+    services.decide_due_referrals()
+    (row,) = api(pair.referrer).get(MINE).json()["results"]
+    assert (row["status"], row["reason_key"], row["release_at"], row["active_days"]) == ("REJECTED", "not_active", None, None)
+    assert row["reason"]
+
+
+def test_a_deleted_friend_shows_no_name(api, pair):
+    CitizenAccount.objects.filter(pk=pair.referee_id).update(deleted_at=timezone.now())
+    assert api(pair.referrer).get(MINE).json()["results"][0]["friend"] is None
+
+
+def test_only_ones_own_referrals_are_listed(api, world, pair):
+    other = make_citizen(world, 3, phone="c")
+    services.start_referral(make_citizen(world, 4, phone="d"), other.user)
+    assert [row["id"] for row in api(pair.referrer).get(MINE).json()["results"]] == [str(pair.pk)]
+    assert api(pair.referee.user).get(MINE).json()["results"] == []  # the friend invited nobody
+
+
+def test_an_official_sees_their_own_with_twice_the_points(api, world, wallet_on):
+    official = world.users["va_kolakaluru"]
+    User.objects.filter(pk=official.pk).update(referral_code="OFFMINE1", wallet_android_id_hash=hash_android_id("off"))
+    official.refresh_from_db()
+    Wallet.objects.create(holder=official)
+    referral = services.start_referral(make_citizen(world, 5, phone="e"), official)
+    (row,) = api(official).get(MINE).json()["results"]
+    assert (row["id"], row["points"]) == (str(referral.pk), 100)
+
+
+def test_an_official_without_an_open_wallet_is_refused(api, world, wallet_on):
+    official = world.users["va_kolakaluru"]
+    User.objects.filter(pk=official.pk).update(referral_code="OFFMINE2", wallet_android_id_hash="")
+    response = api(official).get(MINE)
+    assert (response.status_code, response.json()["error"]["code"]) == (403, "wallet_needs_app")
+
+
+def test_it_pages_by_twenty_newest_first_in_a_fixed_number_of_queries(api, world, wallet_on, django_assert_max_num_queries):
+    referrer = make_citizen(world, 1, phone="a")
+    for n in range(2, 25):
+        services.start_referral(make_citizen(world, n, phone=f"p{n}"), referrer.user)
+    client = api(referrer.user)
+    with django_assert_max_num_queries(12):
+        first = client.get(MINE).json()
+    assert len(first["results"]) == 20 and first["next"]
+    rest = client.get(first["next"]).json()
+    assert len(rest["results"]) == 3 and rest["next"] is None
+    started = [row["started_at"] for row in first["results"] + rest["results"]]
+    assert started == sorted(started, reverse=True)
+
+
+def test_hidden_while_the_wallet_is_off(api, pair, wallet_on):
+    wallet_on.WALLET_ENABLED = False
+    assert api(pair.referrer).get(MINE).status_code == 404

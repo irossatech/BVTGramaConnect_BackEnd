@@ -189,7 +189,11 @@ def check_referral(code: str, *, mobile_hash: str, email_key: str) -> User | Non
         raise ApiError("referral_code_invalid", _("No such referral code."))
     if official.email_key == email_key or (official.mobile and hash_mobile(official.mobile) == mobile_hash):
         raise ApiError("referral_code_own", _("You cannot use your own referral code."))
-    if not official.is_active:
+    from apps.accounts.contact import wallet_open
+
+    # A blocked official, or one whose wallet is not open (details to confirm, or no phone ID yet, #23): the
+    # same-phone rule needs the official's phone before their code can earn anything.
+    if not official.is_active or not wallet_open(official):
         raise ApiError("referral_not_open", _("This referral code can no longer be used."))
     return official
 

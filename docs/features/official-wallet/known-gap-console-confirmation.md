@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | For | The backend team and the Super Admins who review referrals |
-| Status | Open. Accepted as a small gap (OQ3, 2026-12-10); checked by hand until the code fix below is built |
+| Status | **Closed in code on 2026-12-12** (section 4, backend branch `feat/officials-wallet-decisions`), once the app that sends the phone ID is released. Until then, the manual check in section 3 stays |
 | Related | `requirements.md` (OQ3), `frontend-changes.md` |
 
 ## 1. The rule this is about
@@ -88,7 +88,7 @@ Another Super Admin edits that Super Admin's email in Users → Edit details. Th
 details again. The official confirms **in the app**, typing their real email back in, and the app records the
 phone. Their wallet, code and points stay. Use this only when the official can do the confirmation right away.
 
-## 4. The code fix (planned, not built yet)
+## 4. The code fix (built 2026-12-12, #23)
 
 The wallet and referral code open only once the server has the official's phone ID:
 
@@ -96,6 +96,11 @@ The wallet and referral code open only once the server has the official's phone 
 - That official's wallet and referral code stay closed until they open the app once. The app then sends the
   phone ID in the background, with no extra screen.
 - The app also updates the phone ID when the official logs in on a different phone.
+
+In the API: `Me.wallet` stays `null` and `Me.wallet_needs_app` is true; `GET /wallet/` answers `403 wallet_needs_app`;
+a citizen sign-up with that official's code answers `referral_not_open`; the app sends `POST /me/device-id/`
+(contract section 3). Officials who were confirmed in the console before this keep their points; their wallet
+shows again once they open the app.
 
 After that, sections 3.2 to 3.4 are no longer needed.
 

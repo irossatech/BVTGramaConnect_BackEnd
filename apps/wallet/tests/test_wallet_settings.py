@@ -188,7 +188,8 @@ def citizen_wallet_routes() -> list[tuple[str, str]]:
 
 def test_the_walk_finds_every_route():
     routes = {address for address, _method in citizen_wallet_routes()}
-    assert len(routes) == 15 and "/api/v1/wallet/" in routes and "/api/v1/citizen/auth/delete/" in routes
+    # 16 since My referrals (wallet/referrals/, #20, 2026-12-12).
+    assert len(routes) == 16 and "/api/v1/wallet/referrals/" in routes and "/api/v1/citizen/auth/delete/" in routes
 
 
 @pytest.mark.parametrize("address, method", citizen_wallet_routes())

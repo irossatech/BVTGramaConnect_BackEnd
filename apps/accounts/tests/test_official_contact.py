@@ -29,6 +29,14 @@ CONTACT = "/api/v1/me/contact/"
 VERIFY = "/api/v1/me/contact/verify/"
 
 
+@pytest.fixture(autouse=True)
+def every_app_build_asks(settings):
+    """These tests are about the step itself: every app build asks for it, at once. The build rule and the grace
+    period (#19) have their own tests below."""
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 0
+    settings.OFFICIAL_CONTACT_GRACE_DAYS = 0
+
+
 @pytest.fixture
 def wallet_on(settings):
     settings.WALLET_ENABLED = True
@@ -82,6 +90,45 @@ def test_a_temporary_password_comes_first(api, newcomer):
     newcomer.refresh_from_db()
     assert err(api(newcomer).get("/api/v1/posts/")) == "password_change_required"
     assert err(send(api(newcomer))) == "password_change_required"
+
+
+# --- Old app builds (Mohit's #1, 2026-12-12): the step only for builds that have it ---------------------------
+
+@pytest.mark.parametrize("version, status", [
+    ("1.0.0+37", 200),  # before the official wallet: knows nothing of the step, keeps working
+    ("1.0.0+38", 403),  # the official wallet release asks for it
+    ("1.0.0+39", 403),
+    ("", 200),           # no header: counted as an old build
+    ("1.0.0", 200),      # no build number: the same
+    ("garbage+40", 200),
+])
+def test_only_app_builds_with_the_step_are_asked(api, newcomer, settings, version, status):
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 38
+    client = api(newcomer)
+    response = client.get("/api/v1/posts/", HTTP_X_APP_VERSION=version) if version else client.get("/api/v1/posts/")
+    assert response.status_code == status, response.json()
+    if status == 403:
+        assert err(response) == "contact_details_required"
+
+
+def test_an_old_build_still_gets_no_wallet(api, newcomer, settings, wallet_on):
+    """Only the official's normal work comes back; the wallet stays closed until the email is confirmed."""
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 38
+    me = api(newcomer).get(ME, HTTP_X_APP_VERSION="1.0.0+37").json()
+    assert (me["contact_required"], me["wallet"]) == (True, None)
+
+
+def test_the_console_asks_whatever_the_build_rule(world, settings):
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 38
+    super_admin = world.users["super"]
+    User.objects.filter(pk=super_admin.pk).update(email_verified_at=None)
+    response = console_client_for(super_admin).get("/api/v1/admin/dashboard/")
+    assert (response.status_code, err(response)) == (403, "contact_details_required")
+
+
+def test_zero_asks_every_app_build(api, newcomer, settings):
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 0
+    assert err(api(newcomer).get("/api/v1/posts/")) == "contact_details_required"
 
 
 def test_the_console_asks_too(world):
@@ -265,7 +312,7 @@ def test_an_admin_cannot_remove_an_email_or_a_mobile(api, world):
 
 def test_an_admins_new_email_is_confirmed_again_and_the_wallet_stays(api, world, mailoutbox, wallet_on):
     member = world.users["pm_kolakaluru"]
-    User.objects.filter(pk=member.pk).update(referral_code="KEEPCODE")
+    User.objects.filter(pk=member.pk).update(referral_code="KEEPCODE", wallet_android_id_hash="member-phone")
     Wallet.objects.create(holder=member, confirmed_points=100)
     changed = api(world.users["va_kolakaluru"]).patch(
         f"/api/v1/users/{member.id}/", {"email": "new.address@example.org"}, format="json"
@@ -322,3 +369,61 @@ def test_admins_filter_and_count_officials_who_have_not_confirmed(api, world):
 def test_an_unknown_contact_details_value_is_refused(api, world):
     response = api(world.users["super"]).get("/api/v1/users/?contact_details=maybe")
     assert (response.status_code, err(response)) == (400, "validation_error")
+
+
+# --- #19 (2026-12-12): a grace period before the step is required ----------------------------------------------
+
+def test_inside_the_grace_the_official_works_and_has_no_wallet(api, newcomer, settings, wallet_on):
+    settings.OFFICIAL_CONTACT_GRACE_DAYS = 7
+    client = api(newcomer)
+    assert client.get("/api/v1/posts/").status_code == 200
+    me = client.get(ME).json()
+    assert (me["contact_required"], me["wallet"]) == (True, None)
+    newcomer.refresh_from_db()
+    due = newcomer.contact_due_at
+    assert timedelta(days=6, hours=23) < due - timezone.now() <= timedelta(days=7)
+    assert me["contact_due_at"] == timezone.localtime(due).isoformat()
+    assert client.get("/api/v1/wallet/").json()["error"]["code"] == "contact_details_required"
+    client.get("/api/v1/posts/")
+    newcomer.refresh_from_db()
+    assert newcomer.contact_due_at == due  # started once, never moved by later requests
+
+
+def test_after_the_grace_the_step_is_required(api, newcomer, settings):
+    settings.OFFICIAL_CONTACT_GRACE_DAYS = 7
+    User.objects.filter(pk=newcomer.pk).update(contact_due_at=timezone.now() - timedelta(minutes=1))
+    assert err(api(newcomer).get("/api/v1/posts/")) == "contact_details_required"
+
+
+def test_the_console_has_the_same_grace(world, settings):
+    settings.OFFICIAL_CONTACT_GRACE_DAYS = 7
+    super_admin = world.users["super"]
+    User.objects.filter(pk=super_admin.pk).update(email_verified_at=None)
+    assert console_client_for(super_admin).get("/api/v1/admin/dashboard/").status_code == 200
+
+
+def test_an_admins_change_starts_a_new_grace_and_confirming_clears_it(api, world, settings, mailoutbox):
+    settings.OFFICIAL_CONTACT_GRACE_DAYS = 7
+    member = world.users["pm_kolakaluru"]
+    User.objects.filter(pk=member.pk).update(contact_due_at=timezone.now() - timedelta(days=30))
+    changed = api(world.users["va_kolakaluru"]).patch(
+        f"/api/v1/users/{member.id}/", {"email": "fresh.address@example.org"}, format="json"
+    )
+    assert changed.status_code == 200, changed.json()
+    member.refresh_from_db()
+    assert member.contact_due_at > timezone.now() + timedelta(days=6)
+    client = api(member)
+    assert client.get("/api/v1/posts/").status_code == 200
+    send(client, email="fresh.address@example.org", mobile=member.mobile)
+    me = client.post(VERIFY, {"code": code_in(mailoutbox[-1])}, format="json").json()
+    assert (me["contact_required"], me["contact_due_at"]) == (False, None)
+    member.refresh_from_db()
+    assert member.contact_due_at is None
+
+
+def test_zero_days_is_no_grace(api, newcomer, settings):
+    settings.OFFICIAL_CONTACT_GRACE_DAYS = 0
+    assert err(api(newcomer).get("/api/v1/posts/")) == "contact_details_required"
+    assert api(newcomer).get(ME).json()["contact_due_at"] is None
+    newcomer.refresh_from_db()
+    assert newcomer.contact_due_at is None

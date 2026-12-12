@@ -121,6 +121,8 @@
 
     {"method": "GET", "path": "wallet/", "profile": "wallet_holders", "wallet": true, "contract": "section 21: citizens and, since 2026-12-10, officials (official wallet)"},
     {"method": "GET", "path": "citizen/account/", "profile": "wallet", "wallet": true, "contract": "section 21"},
+    {"method": "GET", "path": "wallet/referrals/", "profile": "wallet_holders", "wallet": true, "contract": "section 21: My referrals (#20, 2026-12-12), citizens and officials with an open wallet"},
+    {"method": "GET", "path": "wallet/referrals/", "profile": "wallet_off", "wallet": false, "contract": "section 21: 404 while wallet_enabled is off"},
     {"method": "GET", "path": "wallet/", "profile": "wallet_off", "wallet": false, "contract": "section 21: every endpoint answers 404 while wallet_enabled is off"},
     {"method": "GET", "path": "citizen/account/", "profile": "wallet_off", "wallet": false, "contract": "section 21"}
   ]

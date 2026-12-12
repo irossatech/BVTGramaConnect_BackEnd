@@ -199,6 +199,8 @@ class MeSerializer(serializers.ModelSerializer):
     email_verified = serializers.SerializerMethodField()
     contact_required = serializers.BooleanField(read_only=True)
     wallet = serializers.SerializerMethodField()
+    wallet_needs_app = serializers.SerializerMethodField()
+    contact_due_at = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -212,6 +214,8 @@ class MeSerializer(serializers.ModelSerializer):
             "email_verified",
             "contact_required",
             "wallet",
+            "wallet_needs_app",
+            "contact_due_at",
             "preferred_language",
             "is_active",
             "status",
@@ -232,15 +236,33 @@ class MeSerializer(serializers.ModelSerializer):
         inline_serializer("MeWallet", {"referral_code": serializers.CharField(), "invite_url": serializers.CharField(allow_null=True)}, allow_null=True)
     )
     def get_wallet(self, obj):
-        """The official's referral code and invite link, once the email is confirmed and while the wallet is on."""
+        """The official's referral code and invite link, once the email is confirmed and the phone ID recorded (#23),
+        while the wallet is on."""
         from apps.citizens.services_account import wallet_enabled
 
-        if obj.contact_required or not obj.referral_code or not wallet_enabled():
+        from .contact import wallet_open
+
+        if not wallet_open(obj) or not wallet_enabled():
             return None
         from apps.posts.sharing import invite_url
 
         base = invite_url()
         return {"referral_code": obj.referral_code, "invite_url": f"{base}?ref={obj.referral_code}" if base else None}
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_contact_due_at(self, obj):
+        """#19: until when the official may keep working without confirming; null when nothing is due."""
+        from .contact import contact_due_at
+
+        return contact_due_at(obj)
+
+    def get_wallet_needs_app(self, obj) -> bool:
+        """True while the details are confirmed but the wallet waits for the Android app's phone ID (#23)."""
+        from apps.citizens.services_account import wallet_enabled
+
+        from .contact import wallet_needs_app
+
+        return wallet_needs_app(obj) and wallet_enabled()
 
     def _assignments(self, obj):
         rows = getattr(obj, "_me_assignments", None)

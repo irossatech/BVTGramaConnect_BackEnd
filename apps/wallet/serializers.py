@@ -6,7 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import WalletEntry
+from .models import Referral, WalletEntry
 from .services import MAX_ADJUSTMENT, as_user, holder_card
 
 #: Words for each reason, in the request's language. An adjustment or a Super Admin's rejection shows the
@@ -25,13 +25,62 @@ REASONS = {
 }
 
 
+class _EntryList(serializers.ListSerializer):
+    """A page of entries: the hold progress of every held referral on it, with one query (#21)."""
+
+    def to_representation(self, data):
+        from .services import hold_progress_many
+
+        entries = list(data.all() if hasattr(data, "all") else data)
+        held = {
+            e.referral_id: e.referral for e in entries
+            if e.status == WalletEntry.Status.HELD and e.referral_id is not None
+        }
+        self.context.setdefault("_hold_progress", {}).update(hold_progress_many(held.values()))
+        return super().to_representation(entries)
+
+
 class WalletEntrySerializer(serializers.ModelSerializer):
     reason = serializers.SerializerMethodField()
     release_at = serializers.SerializerMethodField()
+    # #21 (2026-12-12): why a held referral entry still waits. Null on every other entry.
+    active_days = serializers.SerializerMethodField()
+    active_days_needed = serializers.SerializerMethodField()
+    hold_key = serializers.SerializerMethodField()
 
     class Meta:
         model = WalletEntry
-        fields = ["id", "points", "kind", "status", "reason_key", "reason", "created_at", "decided_at", "release_at"]
+        fields = [
+            "id", "points", "kind", "status", "reason_key", "reason", "created_at", "decided_at", "release_at",
+            "active_days", "active_days_needed", "hold_key",
+        ]
+        list_serializer_class = _EntryList
+
+    def _progress(self, entry) -> dict | None:
+        """The referral's hold progress, once per referral and request (both sides' entries share it)."""
+        if entry.status != WalletEntry.Status.HELD or entry.referral_id is None:
+            return None
+        from .services import hold_progress
+
+        cache = self.context.setdefault("_hold_progress", {})
+        if entry.referral_id not in cache:  # a single entry, not a page
+            cache[entry.referral_id] = hold_progress(entry.referral)
+        return cache[entry.referral_id]
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_active_days(self, entry):
+        progress = self._progress(entry)
+        return progress["active_days"] if progress else None
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_active_days_needed(self, entry):
+        progress = self._progress(entry)
+        return progress["active_days_needed"] if progress else None
+
+    @extend_schema_field(serializers.ChoiceField(choices=["waiting_days", "waiting_active"], allow_null=True))
+    def get_hold_key(self, entry):
+        progress = self._progress(entry)
+        return progress["hold_key"] if progress else None
 
     def get_reason(self, entry) -> str | None:
         if entry.reason:
@@ -47,6 +96,73 @@ class WalletEntrySerializer(serializers.ModelSerializer):
         if entry.status != WalletEntry.Status.HELD or entry.referral_id is None:
             return None
         return serializers.DateTimeField().to_representation(entry.referral.confirm_after)
+
+
+class MyReferralSerializer(serializers.ModelSerializer):
+    """#20 (2026-12-12): one of the inviter's own referrals. The friend only as a masked name: never their number,
+    email or full name; null once their account is deleted."""
+
+    friend = serializers.SerializerMethodField()
+    started_at = serializers.DateTimeField(source="pending_at")
+    release_at = serializers.SerializerMethodField()
+    reason = serializers.SerializerMethodField()
+    points = serializers.SerializerMethodField()
+    active_days = serializers.SerializerMethodField()
+    active_days_needed = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Referral
+        fields = [
+            "id", "friend", "status", "started_at", "decided_at", "release_at", "active_days", "active_days_needed",
+            "reason_key", "reason", "points",
+        ]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_friend(self, referral):
+        from .services import masked_name
+
+        if referral.referee.deleted_at is not None:
+            return None
+        return masked_name(referral.referee.user.name)
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_release_at(self, referral):
+        if referral.status != Referral.Status.PENDING:
+            return None
+        return serializers.DateTimeField().to_representation(referral.confirm_after)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_reason(self, referral):
+        if referral.status != Referral.Status.REJECTED:
+            return None
+        if referral.reason_key == "rejected" and referral.comment:
+            return referral.comment
+        words = REASONS.get(referral.reason_key)
+        return str(words) if words else None
+
+    def _progress(self, referral):
+        if referral.status != Referral.Status.PENDING:
+            return None
+        return self.context.get("_progress", {}).get(referral.pk)
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_active_days(self, referral):
+        progress = self._progress(referral)
+        return progress["active_days"] if progress else None
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_active_days_needed(self, referral):
+        progress = self._progress(referral)
+        return progress["active_days_needed"] if progress else None
+
+    def get_points(self, referral) -> int:
+        """What the inviter earns or earned: their reward entry (2 x for an official), else the rule's amount."""
+        points = self.context.get("_points", {}).get(referral.pk)
+        if points is not None:
+            return points
+        from .services import setting
+
+        return setting("REFERRAL_REWARD_POINTS") * referral.reward_multiplier
 
 
 # --- The Super Admin (BVTGC-128) ---------------------------------------------------------------------------
