@@ -25,13 +25,62 @@ REASONS = {
 }
 
 
+class _EntryList(serializers.ListSerializer):
+    """A page of entries: the hold progress of every held referral on it, with one query (#21)."""
+
+    def to_representation(self, data):
+        from .services import hold_progress_many
+
+        entries = list(data.all() if hasattr(data, "all") else data)
+        held = {
+            e.referral_id: e.referral for e in entries
+            if e.status == WalletEntry.Status.HELD and e.referral_id is not None
+        }
+        self.context.setdefault("_hold_progress", {}).update(hold_progress_many(held.values()))
+        return super().to_representation(entries)
+
+
 class WalletEntrySerializer(serializers.ModelSerializer):
     reason = serializers.SerializerMethodField()
     release_at = serializers.SerializerMethodField()
+    # #21 (2026-12-12): why a held referral entry still waits. Null on every other entry.
+    active_days = serializers.SerializerMethodField()
+    active_days_needed = serializers.SerializerMethodField()
+    hold_key = serializers.SerializerMethodField()
 
     class Meta:
         model = WalletEntry
-        fields = ["id", "points", "kind", "status", "reason_key", "reason", "created_at", "decided_at", "release_at"]
+        fields = [
+            "id", "points", "kind", "status", "reason_key", "reason", "created_at", "decided_at", "release_at",
+            "active_days", "active_days_needed", "hold_key",
+        ]
+        list_serializer_class = _EntryList
+
+    def _progress(self, entry) -> dict | None:
+        """The referral's hold progress, once per referral and request (both sides' entries share it)."""
+        if entry.status != WalletEntry.Status.HELD or entry.referral_id is None:
+            return None
+        from .services import hold_progress
+
+        cache = self.context.setdefault("_hold_progress", {})
+        if entry.referral_id not in cache:  # a single entry, not a page
+            cache[entry.referral_id] = hold_progress(entry.referral)
+        return cache[entry.referral_id]
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_active_days(self, entry):
+        progress = self._progress(entry)
+        return progress["active_days"] if progress else None
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_active_days_needed(self, entry):
+        progress = self._progress(entry)
+        return progress["active_days_needed"] if progress else None
+
+    @extend_schema_field(serializers.ChoiceField(choices=["waiting_days", "waiting_active"], allow_null=True))
+    def get_hold_key(self, entry):
+        progress = self._progress(entry)
+        return progress["hold_key"] if progress else None
 
     def get_reason(self, entry) -> str | None:
         if entry.reason:

@@ -380,3 +380,49 @@ def test_the_history_pages_newest_first_with_the_balance_on_every_page(api, worl
     assert len(first["results"]) == 20 and first["results"][0]["reason"] == "#24" and first["confirmed_points"] == 25
     second = api(account.user).get(first["next"]).json()
     assert len(second["results"]) == 5 and second["confirmed_points"] == 25 and second["next"] is None
+
+
+# --- #21 (2026-12-12): why points are on hold ------------------------------------------------------------------
+
+def held_rows(api, account) -> list[dict]:
+    body = api(account.user).get(WALLET).json()
+    return [row for row in body["results"] if row["status"] == "HELD"]
+
+
+@pytest.mark.parametrize("days", [0, 1, 2])
+def test_a_held_entry_says_how_many_active_days_so_far(api, pair, days):
+    Referral.objects.filter(pk=pair.pk).update(pending_at=timezone.now() - timedelta(days=3))  # signed up 3 days ago
+    today = timezone.localdate()
+    for back in range(days):
+        CitizenActiveDay.objects.get_or_create(account=pair.referee, day=today - timedelta(days=back))
+    for account in (pair.referrer.citizen_account, pair.referee):  # the inviter's reward and the friend's bonus
+        (row,) = held_rows(api, account)
+        assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (days, 2, "waiting_days")
+
+
+def test_after_the_hold_without_enough_days_it_says_so(api, pair):
+    make_due(pair, active_days=1)
+    (row,) = held_rows(api, pair.referrer.citizen_account)
+    assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (1, 2, "waiting_active")
+
+
+def test_after_the_hold_with_enough_days_it_waits_for_nothing(api, pair):
+    make_due(pair, active_days=2)
+    (row,) = held_rows(api, pair.referrer.citizen_account)
+    assert (row["active_days"], row["hold_key"]) == (2, None)
+
+
+def test_days_outside_the_hold_do_not_count_and_decided_entries_have_none(api, pair):
+    CitizenActiveDay.objects.create(account=pair.referee, day=timezone.localdate() - timedelta(days=30))
+    (row,) = held_rows(api, pair.referrer.citizen_account)
+    assert row["active_days"] == 0
+    make_due(pair, active_days=2)
+    services.decide_due_referrals()
+    body = api(pair.referrer).get(WALLET).json()
+    assert all((r["active_days"], r["active_days_needed"], r["hold_key"]) == (None, None, None) for r in body["results"])
+
+
+def test_the_needed_days_follow_the_setting(api, pair, wallet_on):
+    wallet_on.REFERRAL_ACTIVE_DAYS = 3
+    (row,) = held_rows(api, pair.referrer.citizen_account)
+    assert row["active_days_needed"] == 3
