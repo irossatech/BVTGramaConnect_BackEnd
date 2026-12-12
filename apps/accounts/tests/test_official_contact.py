@@ -29,6 +29,12 @@ CONTACT = "/api/v1/me/contact/"
 VERIFY = "/api/v1/me/contact/verify/"
 
 
+@pytest.fixture(autouse=True)
+def every_app_build_asks(settings):
+    """These tests are about the step itself: every app build asks for it. The build rule has its own tests below."""
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 0
+
+
 @pytest.fixture
 def wallet_on(settings):
     settings.WALLET_ENABLED = True
@@ -82,6 +88,45 @@ def test_a_temporary_password_comes_first(api, newcomer):
     newcomer.refresh_from_db()
     assert err(api(newcomer).get("/api/v1/posts/")) == "password_change_required"
     assert err(send(api(newcomer))) == "password_change_required"
+
+
+# --- Old app builds (Mohit's #1, 2026-12-12): the step only for builds that have it ---------------------------
+
+@pytest.mark.parametrize("version, status", [
+    ("1.0.0+37", 200),  # before the official wallet: knows nothing of the step, keeps working
+    ("1.0.0+38", 403),  # the official wallet release asks for it
+    ("1.0.0+39", 403),
+    ("", 200),           # no header: counted as an old build
+    ("1.0.0", 200),      # no build number: the same
+    ("garbage+40", 200),
+])
+def test_only_app_builds_with_the_step_are_asked(api, newcomer, settings, version, status):
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 38
+    client = api(newcomer)
+    response = client.get("/api/v1/posts/", HTTP_X_APP_VERSION=version) if version else client.get("/api/v1/posts/")
+    assert response.status_code == status, response.json()
+    if status == 403:
+        assert err(response) == "contact_details_required"
+
+
+def test_an_old_build_still_gets_no_wallet(api, newcomer, settings, wallet_on):
+    """Only the official's normal work comes back; the wallet stays closed until the email is confirmed."""
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 38
+    me = api(newcomer).get(ME, HTTP_X_APP_VERSION="1.0.0+37").json()
+    assert (me["contact_required"], me["wallet"]) == (True, None)
+
+
+def test_the_console_asks_whatever_the_build_rule(world, settings):
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 38
+    super_admin = world.users["super"]
+    User.objects.filter(pk=super_admin.pk).update(email_verified_at=None)
+    response = console_client_for(super_admin).get("/api/v1/admin/dashboard/")
+    assert (response.status_code, err(response)) == (403, "contact_details_required")
+
+
+def test_zero_asks_every_app_build(api, newcomer, settings):
+    settings.OFFICIAL_CONTACT_MIN_BUILD = 0
+    assert err(api(newcomer).get("/api/v1/posts/")) == "contact_details_required"
 
 
 def test_the_console_asks_too(world):

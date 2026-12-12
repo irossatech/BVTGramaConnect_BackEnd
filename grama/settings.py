@@ -577,6 +577,12 @@ for _name in ("APP_LATEST_VERSION", "APP_MIN_VERSION"):
     if globals()[_name] and not _APP_VERSION.fullmatch(globals()[_name]):
         # A slip would only hide the prompt in the app; refusing to start makes it visible at deploy.
         raise ImproperlyConfigured(f"{_name} must look like 1.0.0+24 (a version with its build number), or be empty.")
+# Officials' email step (official wallet): only app builds from this one ask for the email and mobile (build 38,
+# the official wallet release). An older build, or a request without X-App-Version, is not refused with
+# 403 contact_details_required, so officials on build 37 keep working; the console always asks. 0 = every app.
+OFFICIAL_CONTACT_MIN_BUILD = env.int("OFFICIAL_CONTACT_MIN_BUILD", default=38)
+if OFFICIAL_CONTACT_MIN_BUILD < 0:
+    raise ImproperlyConfigured("OFFICIAL_CONTACT_MIN_BUILD must be 0 (every app) or more.")
 if APP_LATEST_VERSION and APP_MIN_VERSION and (
     int(_APP_VERSION.fullmatch(APP_MIN_VERSION).group(2)) > int(_APP_VERSION.fullmatch(APP_LATEST_VERSION).group(2))
 ):

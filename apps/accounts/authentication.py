@@ -12,6 +12,9 @@ endpoint except the ones in OPEN_WHILE_PASSWORD_CHANGE_REQUIRED answers 403
 password_change_required.
 """
 
+import re
+
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY, logout
 from django.utils.translation import gettext as _
 from rest_framework import status
@@ -75,13 +78,34 @@ def _open_for(request, table: dict) -> bool:
     return request.method in table.get(match.view_name if match else None, set())
 
 
-def check_password_change(request, user) -> None:
-    """403 password_change_required first; then, for officials, 403 contact_details_required (official wallet)."""
+#: The build number at the end of X-App-Version ("1.0.0+38").
+_APP_BUILD = re.compile(r"\d+(?:\.\d+)*\+(\d+)")
+
+
+def app_build(request) -> int | None:
+    """The app's build number from X-App-Version, or None when the header is missing or unreadable."""
+    match = _APP_BUILD.fullmatch((request.META.get("HTTP_X_APP_VERSION") or "").strip())
+    return int(match.group(1)) if match else None
+
+
+def _asks_for_contact(request, console: bool) -> bool:
+    """The console always shows the email step; the app only from OFFICIAL_CONTACT_MIN_BUILD. Build 37 and older
+    do not know contact_details_required, so it would stop their officials on every call (Mohit's #1)."""
+    minimum = settings.OFFICIAL_CONTACT_MIN_BUILD
+    if console or not minimum:
+        return True
+    build = app_build(request)
+    return build is not None and build >= minimum
+
+
+def check_password_change(request, user, *, console: bool = False) -> None:
+    """403 password_change_required first; then, for officials, 403 contact_details_required (official wallet),
+    from the console and from app builds that have the email step."""
     if user.must_change_password:
         if not _open_for(request, OPEN_WHILE_PASSWORD_CHANGE_REQUIRED):
             raise password_change_required()
         return
-    if user.contact_required and not _open_for(request, OPEN_WHILE_CONTACT_REQUIRED):
+    if user.contact_required and not _open_for(request, OPEN_WHILE_CONTACT_REQUIRED) and _asks_for_contact(request, console):
         from . import authz
 
         if not authz.is_citizen_account(user):  # citizens keep their details on their own account
@@ -136,7 +160,7 @@ class GramaSessionAuthentication(SessionAuthentication):
             logout(django_request)
             raise session_revoked()
         self.enforce_csrf(request)
-        check_password_change(request, user)
+        check_password_change(request, user, console=True)
         if not user.must_change_password:
             from . import authz
 
