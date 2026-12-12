@@ -23,6 +23,14 @@ def migrate(targets):
     return executor.loader.project_state(targets).apps
 
 
+def migrate_to_latest() -> None:
+    """Back to every app's newest migration, not to AFTER: later migrations (accounts/0017, 2026-12-12) exist,
+    and the tests after this one on MariaDB and PostgreSQL share this database ("Unknown column contact_due_at")."""
+    executor = MigrationExecutor(connection)
+    executor.loader.build_graph()
+    executor.migrate(executor.loader.graph.leaf_nodes())
+
+
 # serialized_rollback: the end of a transactional test empties the database; without it Django then sends
 # post_migrate, the role sync makes the groups again, and the next serialized test (test_concurrency_threads, on
 # MariaDB and PostgreSQL) fails restoring its snapshot on top of them ("Duplicate entry 'Super Admin'").
@@ -66,4 +74,4 @@ def test_existing_wallets_entries_and_referrals_keep_every_value():
 
     back = migrate(BEFORE)  # the way back, while no official holds a wallet
     assert back.get_model("wallet", "Wallet").objects.get(account_id=referrer.pk).held_points == 50
-    migrate(AFTER)
+    migrate_to_latest()
