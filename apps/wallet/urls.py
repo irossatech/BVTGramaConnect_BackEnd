@@ -7,6 +7,7 @@ app_name = "wallet"
 urlpatterns = [
     # The citizen's wallet (contract section 21, BVTGC-126).
     path("wallet/", views.WalletView.as_view(), name="wallet"),
+    path("wallet/referrals/", views.MyReferralsView.as_view(), name="my-referrals"),  # #20, 2026-12-12
     # The Super Admin (BVTGC-128).
     path("admin/referrals/", views_admin.ReferralsView.as_view(), name="admin-referrals"),
     path(

@@ -20,55 +20,55 @@ msgstr "వెబ్ కన్సోల్ సూపర్ అడ్మిన్
 msgid "Add your email and mobile number, and confirm the email, before you continue."
 msgstr "కొనసాగే ముందు మీ ఈమెయిల్, మొబైల్ నంబర్ జోడించి, ఈమెయిల్‌ను నిర్ధారించండి."
 
-#: apps/accounts/authentication.py:133
+#: apps/accounts/authentication.py:139
 msgid "Access token expired. Refresh it and retry."
 msgstr "యాక్సెస్ టోకెన్ గడువు ముగిసింది. రిఫ్రెష్ చేసి మళ్ళీ ప్రయత్నించండి."
 
-#: apps/accounts/authentication.py:135
+#: apps/accounts/authentication.py:141
 msgid "Access token is not valid."
 msgstr "యాక్సెస్ టోకెన్ చెల్లదు."
 
-#: apps/accounts/contact.py:46
+#: apps/accounts/contact.py:49
 msgid "Choose not_confirmed or confirmed."
 msgstr "not_confirmed లేదా confirmed ఎంచుకోండి."
 
-#: apps/accounts/contact.py:99
+#: apps/accounts/contact.py:102
 msgid "Your email and mobile number are confirmed. To change them, ask your admin."
 msgstr "మీ ఈమెయిల్, మొబైల్ నంబర్ నిర్ధారించబడ్డాయి. వాటిని మార్చడానికి మీ అడ్మిన్‌ను అడగండి."
 
-#: apps/accounts/contact.py:157
+#: apps/accounts/contact.py:189
 msgid "Open the Grama Connect app on your Android phone once to open your wallet."
 msgstr "మీ వాలెట్ తెరవడానికి మీ ఆండ్రాయిడ్ ఫోన్‌లో గ్రామ కనెక్ట్ యాప్‌ను ఒకసారి తెరవండి."
 
-#: apps/accounts/contact.py:80 apps/accounts/serializers.py:495 apps/accounts/serializers.py:530
+#: apps/accounts/contact.py:83 apps/accounts/serializers.py:504 apps/accounts/serializers.py:539
 msgid "Enter an email address."
 msgstr "ఈమెయిల్ చిరునామా ఇవ్వండి."
 
-#: apps/accounts/contact.py:92 apps/accounts/serializers.py:500 apps/accounts/serializers.py:535
+#: apps/accounts/contact.py:95 apps/accounts/serializers.py:509 apps/accounts/serializers.py:544
 msgid "Enter a mobile number."
 msgstr "మొబైల్ నంబర్ ఇవ్వండి."
 
-#: apps/accounts/contact.py:170
+#: apps/accounts/contact.py:202
 msgid "Send the phone's ID."
 msgstr "ఫోన్ ఐడీని పంపండి."
 
-#: apps/accounts/contact.py:62 apps/accounts/views_users.py:126
+#: apps/accounts/contact.py:65 apps/accounts/views_users.py:126
 msgid "This mobile number already belongs to an official."
 msgstr "ఈ మొబైల్ నంబర్ ఇప్పటికే ఒక అధికారిది."
 
-#: apps/accounts/contact.py:64
+#: apps/accounts/contact.py:67
 msgid "This mobile number belongs to a citizen's wallet account."
 msgstr "ఈ మొబైల్ నంబర్ ఒక పౌరుడి వాలెట్ ఖాతాది."
 
-#: apps/accounts/contact.py:68 apps/accounts/views_users.py:129
+#: apps/accounts/contact.py:71 apps/accounts/views_users.py:129
 msgid "This email already belongs to an official."
 msgstr "ఈ ఈమెయిల్ ఇప్పటికే ఒక అధికారిది."
 
-#: apps/accounts/contact.py:70
+#: apps/accounts/contact.py:73
 msgid "This email belongs to a citizen's wallet account."
 msgstr "ఈ ఈమెయిల్ ఒక పౌరుడి వాలెట్ ఖాతాది."
 
-#: apps/accounts/contact.py:84 apps/contacts/services.py:109 grama/i18n.py (library message)
+#: apps/accounts/contact.py:87 apps/contacts/services.py:109 grama/i18n.py (library message)
 msgid "Enter a valid email address."
 msgstr "సరైన ఈమెయిల్ చిరునామా ఇవ్వండి."
 
@@ -126,99 +126,99 @@ msgstr "మొబైల్ నంబర్"
 msgid "email confirmed"
 msgstr "ఈమెయిల్ నిర్ధారించబడింది"
 
-#: apps/accounts/models.py:131 apps/contacts/models.py:78 apps/web_public/models.py:14
+#: apps/accounts/models.py:135 apps/contacts/models.py:78 apps/web_public/models.py:14
 msgid "name"
 msgstr "పేరు"
 
-#: apps/accounts/models.py:132 apps/accounts/models.py:227
+#: apps/accounts/models.py:136 apps/accounts/models.py:231
 msgid "name in Telugu"
 msgstr "తెలుగులో పేరు"
 
-#: apps/accounts/models.py:134 apps/accounts/models.py:299 apps/contacts/models.py:49 apps/geography/models.py:65
+#: apps/accounts/models.py:138 apps/accounts/models.py:303 apps/contacts/models.py:49 apps/geography/models.py:65
 msgid "active"
 msgstr "యాక్టివ్"
 
-#: apps/accounts/models.py:140
+#: apps/accounts/models.py:144
 msgid "preferred language"
 msgstr "ఇష్టమైన భాష"
 
-#: apps/accounts/models.py:143
+#: apps/accounts/models.py:147
 msgid "must change password"
 msgstr "పాస్‌వర్డ్ మార్చాలి"
 
-#: apps/accounts/models.py:147
+#: apps/accounts/models.py:151
 msgid "password changed"
 msgstr "పాస్‌వర్డ్ మార్చిన సమయం"
 
-#: apps/accounts/models.py:150
+#: apps/accounts/models.py:154
 msgid "staff status"
 msgstr "స్టాఫ్ స్థితి"
 
-#: apps/accounts/models.py:157
+#: apps/accounts/models.py:161
 msgid "created"
 msgstr "సృష్టించిన సమయం"
 
-#: apps/accounts/models.py:158
+#: apps/accounts/models.py:162
 msgid "updated"
 msgstr "మార్చిన సమయం"
 
-#: apps/accounts/models.py:167
+#: apps/accounts/models.py:171
 msgid "user"
 msgstr "యూజర్"
 
-#: apps/accounts/models.py:168
+#: apps/accounts/models.py:172
 msgid "users"
 msgstr "యూజర్లు"
 
-#: apps/accounts/models.py:226 apps/contacts/models.py:43
+#: apps/accounts/models.py:230 apps/contacts/models.py:43
 msgid "key"
 msgstr "కీ"
 
-#: apps/accounts/models.py:228 apps/accounts/models.py:297 apps/contacts/models.py:83
+#: apps/accounts/models.py:232 apps/accounts/models.py:301 apps/contacts/models.py:83
 msgid "area level"
 msgstr "ప్రాంత స్థాయి"
 
-#: apps/accounts/models.py:229
+#: apps/accounts/models.py:233
 msgid "rank"
 msgstr "ర్యాంక్"
 
-#: apps/accounts/models.py:230
+#: apps/accounts/models.py:234
 msgid "platform-wide"
 msgstr "మొత్తం ప్లాట్‌ఫామ్"
 
-#: apps/accounts/models.py:232
+#: apps/accounts/models.py:236
 msgid "permission needed to give this role"
 msgstr "ఈ పాత్ర ఇవ్వడానికి కావలసిన అనుమతి"
 
-#: apps/accounts/models.py:238
+#: apps/accounts/models.py:242
 msgid "permissions that need a setting"
 msgstr "సెట్టింగ్ అవసరమైన అనుమతులు"
 
-#: apps/accounts/models.py:244
+#: apps/accounts/models.py:248
 msgid "shortest password"
 msgstr "పాస్‌వర్డ్ కనీస పొడవు"
 
-#: apps/accounts/models.py:250
+#: apps/accounts/models.py:254
 msgid "role group"
 msgstr "పాత్ర గ్రూప్"
 
-#: apps/accounts/models.py:251
+#: apps/accounts/models.py:255
 msgid "role groups"
 msgstr "పాత్ర గ్రూప్‌లు"
 
-#: apps/accounts/models.py:298 apps/contacts/models.py:84
+#: apps/accounts/models.py:302 apps/contacts/models.py:84
 msgid "area id"
 msgstr "ప్రాంతం ఐడి"
 
-#: apps/accounts/models.py:303
+#: apps/accounts/models.py:307
 msgid "assigned"
 msgstr "ఇచ్చిన సమయం"
 
-#: apps/accounts/models.py:308
+#: apps/accounts/models.py:312
 msgid "role assignment"
 msgstr "పాత్ర కేటాయింపు"
 
-#: apps/accounts/models.py:309
+#: apps/accounts/models.py:313
 msgid "role assignments"
 msgstr "పాత్ర కేటాయింపులు"
 
@@ -234,51 +234,51 @@ msgstr "సంప్రదింపు కోసం మాత్రమే."
 msgid "10 digits, without +91. Contact only, optional."
 msgstr "+91 లేకుండా 10 అంకెలు. సంప్రదింపు కోసం మాత్రమే, ఐచ్ఛికం."
 
-#: apps/accounts/models.py:137
+#: apps/accounts/models.py:141
 msgid "Untick to block: every session and token stops working at once."
 msgstr "బ్లాక్ చేయడానికి టిక్ తీసేయండి: అన్ని సెషన్లు, టోకెన్లు వెంటనే పనిచేయడం ఆగిపోతాయి."
 
-#: apps/accounts/models.py:145
+#: apps/accounts/models.py:149
 msgid "Set for a new account or after a reset; cleared when the person picks their own password."
 msgstr "కొత్త ఖాతాకు లేదా రీసెట్ తర్వాత ఉంటుంది; వ్యక్తి తమ సొంత పాస్‌వర్డ్ ఎంచుకున్నప్పుడు తొలగుతుంది."
 
-#: apps/accounts/models.py:152
+#: apps/accounts/models.py:156
 msgid "Can log in to Django admin."
 msgstr "Django అడ్మిన్‌లోకి లాగిన్ అవ్వగలరు."
 
-#: apps/accounts/models.py:226
+#: apps/accounts/models.py:230
 msgid "Sent to clients as the role."
 msgstr "క్లయింట్లకు పాత్రగా పంపబడుతుంది."
 
-#: apps/accounts/models.py:229
+#: apps/accounts/models.py:233
 msgid "0 is the highest."
 msgstr "0 అత్యున్నతం."
 
-#: apps/accounts/models.py:235
+#: apps/accounts/models.py:239
 msgid "Empty: nobody can give it through the API."
 msgstr "ఖాళీగా ఉంటే: API ద్వారా ఎవరూ ఇవ్వలేరు."
 
-#: apps/accounts/models.py:241
+#: apps/accounts/models.py:245
 msgid "For example {\"posts.create_post\": \"SUPER_ADMIN_CAN_POST\"}."
 msgstr "ఉదాహరణకు {\"posts.create_post\": \"SUPER_ADMIN_CAN_POST\"}."
 
-#: apps/accounts/models.py:246
+#: apps/accounts/models.py:250
 msgid "Holders of this role need a password at least this long."
 msgstr "ఈ పాత్ర ఉన్నవారి పాస్‌వర్డ్ కనీసం ఇంత పొడవు ఉండాలి."
 
-#: apps/accounts/models.py:295
+#: apps/accounts/models.py:299
 msgid "role"
 msgstr "పాత్ర"
 
-#: apps/accounts/models.py:336
+#: apps/accounts/models.py:340
 msgid "This group is not a role."
 msgstr "ఈ గ్రూప్ ఒక పాత్ర కాదు."
 
-#: apps/accounts/models.py:342 apps/geography/services.py:119 apps/geography/services.py:96
+#: apps/accounts/models.py:346 apps/geography/services.py:119 apps/geography/services.py:96
 msgid "No such area."
 msgstr "ఈ ప్రాంతం లేదు."
 
-#: apps/accounts/models.py:339
+#: apps/accounts/models.py:343
 #, python-format
 msgid "This role is assigned at %(level)s level."
 msgstr "ఈ పాత్రను %(level)s స్థాయిలో ఇస్తారు."
@@ -307,31 +307,31 @@ msgstr "ఇక్కడ API డాక్యుమెంటేషన్‌ను 
 msgid "Unknown role."
 msgstr "తెలియని పాత్ర."
 
-#: apps/accounts/serializers.py:332
+#: apps/accounts/serializers.py:341
 msgid "Username; case does not matter."
 msgstr "యూజర్ పేరు; పెద్ద, చిన్న అక్షరాల తేడా లేదు."
 
-#: apps/accounts/serializers.py:466
+#: apps/accounts/serializers.py:475
 msgid "Login name; stored in lower case."
 msgstr "లాగిన్ పేరు; చిన్న అక్షరాల్లో భద్రపరుస్తాం."
 
-#: apps/accounts/serializers.py:475
+#: apps/accounts/serializers.py:484
 msgid "Temporary password. Leave out to have one generated and shown once."
 msgstr "తాత్కాలిక పాస్‌వర్డ్. ఇవ్వకపోతే ఒకటి తయారుచేసి ఒక్కసారి చూపిస్తాం."
 
-#: apps/accounts/serializers.py:480 apps/accounts/serializers.py:556
+#: apps/accounts/serializers.py:489 apps/accounts/serializers.py:565
 msgid "Your own password. Required only when the role is SUPER_ADMIN."
 msgstr "మీ సొంత పాస్‌వర్డ్. పాత్ర SUPER_ADMIN అయినప్పుడు మాత్రమే అవసరం."
 
-#: apps/accounts/serializers.py:542
+#: apps/accounts/serializers.py:551
 msgid "New temporary password. Leave out to have one generated and shown once."
 msgstr "కొత్త తాత్కాలిక పాస్‌వర్డ్. ఇవ్వకపోతే ఒకటి తయారుచేసి ఒక్కసారి చూపిస్తాం."
 
-#: apps/accounts/serializers.py:486 apps/contacts/services.py:84 apps/geography/serializers_admin.py:22
+#: apps/accounts/serializers.py:495 apps/contacts/services.py:84 apps/geography/serializers_admin.py:22
 msgid "Enter a name."
 msgstr "పేరు ఇవ్వండి."
 
-#: apps/accounts/serializers.py:566
+#: apps/accounts/serializers.py:575
 msgid "Give a new area or is_active."
 msgstr "కొత్త ప్రాంతం లేదా is_active ఇవ్వండి."
 
@@ -382,19 +382,19 @@ msgstr "ఇలాంటి యాక్టివ్ ప్రాంతం లే
 msgid "Your role cannot give this role."
 msgstr "మీ పాత్ర ఈ పాత్రను ఇవ్వలేదు."
 
-#: apps/accounts/views_users.py:384
+#: apps/accounts/views_users.py:385
 msgid "Your role cannot block this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను బ్లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:407
+#: apps/accounts/views_users.py:408
 msgid "Your role cannot unblock this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌బ్లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:429
+#: apps/accounts/views_users.py:430
 msgid "Your role cannot reset this password."
 msgstr "మీ పాత్ర ఈ పాస్‌వర్డ్‌ను రీసెట్ చేయలేదు."
 
-#: apps/accounts/views_users.py:448
+#: apps/accounts/views_users.py:449
 msgid "Your role cannot unlock this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌లాక్ చేయలేదు."
 
@@ -407,7 +407,7 @@ msgstr "ఈ పాత్రను %(level)s స్థాయిలో మాత�
 msgid "This username is taken."
 msgstr "ఈ యూజర్ పేరు ఇప్పటికే వాడుకలో ఉంది."
 
-#: apps/accounts/views_users.py:516
+#: apps/accounts/views_users.py:517
 msgid "Your role cannot move this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్రాంతానికి మార్చలేదు."
 
@@ -419,7 +419,7 @@ msgstr "level, area_id రెండూ ఇవ్వండి."
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
-#: apps/accounts/views_users.py:497 apps/accounts/views_users.py:545
+#: apps/accounts/views_users.py:498 apps/accounts/views_users.py:546
 msgid "The user already has this role in this area."
 msgstr "ఈ యూజర్‌కు ఈ ప్రాంతంలో ఇప్పటికే ఈ పాత్ర ఉంది."
 
@@ -1185,7 +1185,7 @@ msgstr "ఈ ఈమెయిల్ మరో పౌరుని ఖాతాక�
 msgid "No such citizen account."
 msgstr "అలాంటి పౌరుని ఖాతా లేదు."
 
-#: apps/citizens/services_admin.py:92 apps/wallet/services.py:338
+#: apps/citizens/services_admin.py:92 apps/wallet/services.py:399
 msgid "This account was deleted; it cannot be changed."
 msgstr "ఈ ఖాతా తొలగించబడింది; దీన్ని మార్చలేరు."
 
@@ -2383,11 +2383,11 @@ msgstr "నిర్ధారించబడలేదు: ఒక ఖాతా �
 msgid "Not confirmed by the Super Admin."
 msgstr "సూపర్ అడ్మిన్ నిర్ధారించలేదు."
 
-#: apps/wallet/serializers.py:122
+#: apps/wallet/serializers.py:238
 msgid "Give a number of points other than 0."
 msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ్య ఇవ్వండి."
 
-#: apps/wallet/services.py:350
+#: apps/wallet/services.py:411
 #, python-format
 msgid "Only %(n)d confirmed points: the balance cannot go below zero."
 msgstr "నిర్ధారించిన పాయింట్లు %(n)d మాత్రమే: బ్యాలెన్స్ సున్నా కంటే తగ్గకూడదు."

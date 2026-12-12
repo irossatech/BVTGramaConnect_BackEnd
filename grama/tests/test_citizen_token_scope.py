@@ -40,6 +40,7 @@ PUBLIC = {
 #: Where the app sends the citizen's JWT (contract section 21).
 CITIZEN_JWT = {
     "auth/refresh/", "auth/logout/", "devices/", "devices/<uuid:pk>/", "wallet/",
+    "wallet/referrals/",  # My referrals (#20, 2026-12-12)
 }
 CITIZEN_JWT_PREFIXES = ("citizen/auth/", "citizen/account/")
 

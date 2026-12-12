@@ -13,8 +13,22 @@ from apps.accounts.permissions import HasPerm
 from apps.citizens.services_account import require_wallet
 
 from . import services
-from .models import WalletEntry
-from .serializers import WalletEntrySerializer
+from .models import Referral, WalletEntry
+from .serializers import MyReferralSerializer, WalletEntrySerializer
+
+
+def check_official_wallet(user) -> None:
+    """A citizen's wallet exists from sign-up; an official's opens with the confirmed email and the phone ID (#23).
+    Checked here too: an old app build is not stopped by contact_details_required (2026-12-12)."""
+    if services.citizen_of(user) is not None:
+        return
+    from apps.accounts.authentication import contact_details_required
+    from apps.accounts.contact import wallet_closed, wallet_open
+
+    if user.contact_required:
+        raise contact_details_required()
+    if not wallet_open(user):
+        raise wallet_closed()
 
 
 class HistoryPagination(CursorPagination):
@@ -46,16 +60,7 @@ class WalletView(APIView):
         ),
     )
     def get(self, request):
-        # A citizen's wallet exists from sign-up; an official's opens with the confirmed email and the phone ID
-        # (#23). Checked here too: an old app build is not stopped by contact_details_required (2026-12-12).
-        if services.citizen_of(request.user) is None:
-            from apps.accounts.authentication import contact_details_required
-            from apps.accounts.contact import wallet_closed, wallet_open
-
-            if request.user.contact_required:
-                raise contact_details_required()
-            if not wallet_open(request.user):
-                raise wallet_closed()
+        check_official_wallet(request.user)
         wallet = services.ensure_wallet(request.user)
         paginator = HistoryPagination()
         entries = WalletEntry.objects.filter(wallet=wallet).select_related("referral")  # release_at, no query per row
@@ -66,5 +71,54 @@ class WalletView(APIView):
                 "next": paginator.get_next_link(),
                 "previous": paginator.get_previous_link(),
                 "results": WalletEntrySerializer(page, many=True).data,
+            }
+        )
+
+
+class ReferralsPagination(CursorPagination):
+    ordering = ("-pending_at", "-id")
+    page_size = 20
+
+
+class MyReferralsView(APIView):
+    """GET /wallet/referrals/ (#20, 2026-12-12): the inviter's own referrals, newest first, with the friend's name
+    masked. A citizen's wallet account or an official with an open wallet; only their own rows."""
+
+    permission_classes = [HasPerm("wallet.use_wallet")]
+
+    def initial(self, request, *args, **kwargs):
+        require_wallet()
+        super().initial(request, *args, **kwargs)
+
+    @extend_schema(
+        summary="My referrals: the citizens who signed up with my code, newest first",
+        responses=inline_serializer(
+            "MyReferralsPage",
+            {
+                "next": serializers.CharField(allow_null=True),
+                "previous": serializers.CharField(allow_null=True),
+                "results": MyReferralSerializer(many=True),
+            },
+        ),
+    )
+    def get(self, request):
+        check_official_wallet(request.user)
+        paginator = ReferralsPagination()
+        rows = Referral.objects.filter(referrer=request.user).select_related("referee__user")
+        page = paginator.paginate_queryset(rows, request, view=self)
+        context = {
+            "request": request,
+            "_progress": services.hold_progress_many(r for r in page if r.status == Referral.Status.PENDING),
+            "_points": dict(
+                WalletEntry.objects.filter(
+                    referral__in=page, kind=WalletEntry.Kind.REFERRAL_REWARD, wallet__holder=request.user,
+                ).values_list("referral_id", "points")
+            ),
+        }
+        return Response(
+            {
+                "next": paginator.get_next_link(),
+                "previous": paginator.get_previous_link(),
+                "results": MyReferralSerializer(page, many=True, context=context).data,
             }
         )

@@ -6,7 +6,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from .models import WalletEntry
+from .models import Referral, WalletEntry
 from .services import MAX_ADJUSTMENT, as_user, holder_card
 
 #: Words for each reason, in the request's language. An adjustment or a Super Admin's rejection shows the
@@ -96,6 +96,73 @@ class WalletEntrySerializer(serializers.ModelSerializer):
         if entry.status != WalletEntry.Status.HELD or entry.referral_id is None:
             return None
         return serializers.DateTimeField().to_representation(entry.referral.confirm_after)
+
+
+class MyReferralSerializer(serializers.ModelSerializer):
+    """#20 (2026-12-12): one of the inviter's own referrals. The friend only as a masked name: never their number,
+    email or full name; null once their account is deleted."""
+
+    friend = serializers.SerializerMethodField()
+    started_at = serializers.DateTimeField(source="pending_at")
+    release_at = serializers.SerializerMethodField()
+    reason = serializers.SerializerMethodField()
+    points = serializers.SerializerMethodField()
+    active_days = serializers.SerializerMethodField()
+    active_days_needed = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Referral
+        fields = [
+            "id", "friend", "status", "started_at", "decided_at", "release_at", "active_days", "active_days_needed",
+            "reason_key", "reason", "points",
+        ]
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_friend(self, referral):
+        from .services import masked_name
+
+        if referral.referee.deleted_at is not None:
+            return None
+        return masked_name(referral.referee.user.name)
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_release_at(self, referral):
+        if referral.status != Referral.Status.PENDING:
+            return None
+        return serializers.DateTimeField().to_representation(referral.confirm_after)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_reason(self, referral):
+        if referral.status != Referral.Status.REJECTED:
+            return None
+        if referral.reason_key == "rejected" and referral.comment:
+            return referral.comment
+        words = REASONS.get(referral.reason_key)
+        return str(words) if words else None
+
+    def _progress(self, referral):
+        if referral.status != Referral.Status.PENDING:
+            return None
+        return self.context.get("_progress", {}).get(referral.pk)
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_active_days(self, referral):
+        progress = self._progress(referral)
+        return progress["active_days"] if progress else None
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_active_days_needed(self, referral):
+        progress = self._progress(referral)
+        return progress["active_days_needed"] if progress else None
+
+    def get_points(self, referral) -> int:
+        """What the inviter earns or earned: their reward entry (2 x for an official), else the rule's amount."""
+        points = self.context.get("_points", {}).get(referral.pk)
+        if points is not None:
+            return points
+        from .services import setting
+
+        return setting("REFERRAL_REWARD_POINTS") * referral.reward_multiplier
 
 
 # --- The Super Admin (BVTGC-128) ---------------------------------------------------------------------------

@@ -256,6 +256,22 @@ def _india_month_start(now):
     return local.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
 
 
+def masked_name(name: str) -> str:
+    """#20: the first two letters of a name and "***", never more (a friend's privacy). A letter is a base character
+    with its marks, so a Telugu name keeps whole letters: "Ravi" -> "Ra***", "లక్ష్మి" -> "లక్***"."""
+    import unicodedata
+
+    letters: list[str] = []
+    for char in (name or "").strip():
+        if letters and unicodedata.category(char).startswith("M"):
+            letters[-1] += char
+        elif len(letters) == 2:
+            break
+        else:
+            letters.append(char)
+    return "".join(letters) + "***" if letters else "***"
+
+
 def active_days_in_hold(referral: Referral) -> int:
     """The new citizen's days of using the app from the sign-up date to the end of the hold (India dates, both
     included): what the hourly job counts against REFERRAL_ACTIVE_DAYS, and the progress the wallet shows (#21)."""

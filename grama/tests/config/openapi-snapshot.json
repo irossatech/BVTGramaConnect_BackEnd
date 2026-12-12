@@ -1531,6 +1531,28 @@
    }
   }
  },
+ "GET /api/v1/wallet/referrals/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "next": "string?",
+    "previous": "string?",
+    "results": "array<object>",
+    "results[].active_days": "integer?",
+    "results[].active_days_needed": "integer?",
+    "results[].decided_at": "string?",
+    "results[].friend": "string?",
+    "results[].id": "string",
+    "results[].points": "integer",
+    "results[].reason": "string?",
+    "results[].reason_key": "string",
+    "results[].release_at": "string?",
+    "results[].started_at": "string",
+    "results[].status": "string"
+   }
+  }
+ },
  "PATCH /api/v1/admin/ads/{id}/": {
   "request": {
    "area_id": "integer",
