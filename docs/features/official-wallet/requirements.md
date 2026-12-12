@@ -26,7 +26,7 @@ This replaces the citizen wallet's decision Q7 ("Should officials have wallets? 
 | OW4 | Officials who already have a citizen account | None exist; nothing to merge. |
 | OW5 | Which roles get a wallet | Every official role, the Super Admin included. |
 | OW6 | Referral code and invite link | Every official gets their own, exactly like citizens. |
-| OW7 | The official's reward | **2 × the console's referral points** (`referral_reward_points`). With today's 50, an official earns 100. If the Super Admin changes the setting, officials follow it: 60 gives 120. |
+| OW7 | The official's reward | **2 × the console's referral points** (`referral_reward_points`). With today's 50, an official earns 100. If the Super Admin changes the setting, officials follow it: 60 gives 120. **Since 2026-12-12 the 2 is itself a console setting** (`official_referral_multiplier`, 1 to 10, default 2). |
 | OW8 | Hold and checks | The same rules as citizens: points are held for the holding period, then confirmed only if the new citizen was active and neither side is blocked. |
 | OW9 | Other referral rules | The same as citizens and the same console settings: the monthly limit, and no reward when both sides signed up on the same phone. |
 | OW10 | The new citizen's points | The normal welcome bonus (`welcome_bonus_points`, today 20). Only the official's reward is doubled. |
@@ -67,7 +67,7 @@ The citizen's sign-up is unchanged. The referral starts on hold: the official's 
 ### Wallet and referrals
 - **OFR-6** Once the email is confirmed, the official gets a wallet and a referral code (8 letters and digits). Codes are unique across citizens and officials.
 - **OFR-7** A citizen may enter an official's code at sign-up, as a citizen's code. The same refusals apply: no such code, the citizen's own mobile number or email, or a blocked official.
-- **OFR-8** The official's reward is `2 × referral_reward_points`, fixed at the moment the referral starts (OW7). A later change of the setting does not change referrals already on hold.
+- **OFR-8** The official's reward is `official_referral_multiplier × referral_reward_points` (2 × by default), fixed at the moment the referral starts (OW7). A later change of the setting does not change referrals already on hold.
 - **OFR-9** Holding period, active days, monthly limit and the same-phone rule apply as for citizens (OW8, OW9). For the same-phone rule, the app sends the phone's Android ID when the official confirms the email.
 - **OFR-10** The new citizen's welcome bonus is unchanged (OW10).
 - **OFR-11** Officials are never referred: they do not sign up, so they get no welcome bonus.
@@ -94,7 +94,7 @@ The citizen's sign-up is unchanged. The referral starts on hold: the official's 
 
 ## 6. Not in this version
 - Officials spending points (comes with Bills & Recharges, as for citizens).
-- A different multiplier per role, or a console setting for the multiplier: it is fixed at 2 (OW7).
+- A different multiplier per role. (A console setting for the multiplier was added on 2026-12-12: one value for every official.)
 - Confirming officials' mobile numbers by WhatsApp or SMS (with the citizens' later stage).
 - Referrals between officials.
 

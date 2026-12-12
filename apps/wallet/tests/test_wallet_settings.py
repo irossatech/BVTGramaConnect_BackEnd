@@ -35,7 +35,7 @@ APP_CONFIG = "/api/v1/app-config/"
 DEFAULTS = {
     "wallet_enabled": False, "wallet_pilot_mandals": [], "referral_reward_points": 50, "welcome_bonus_points": 20,
     "referral_hold_days": 7, "referral_active_days": 2, "referrals_per_month": 30, "welcome_bonuses_per_phone": 3,
-    "official_referrals_per_month": 30,
+    "official_referrals_per_month": 30, "official_referral_multiplier": 2,
 }
 
 
@@ -109,6 +109,7 @@ def test_a_change_is_saved_audited_and_used_at_once(admin, world, settings):
     {"referral_hold_days": 0}, {"referral_hold_days": 91}, {"referral_active_days": 8},
     {"referral_hold_days": 1}, {"referral_hold_days": 10, "referral_active_days": 11},
     {"referrals_per_month": 1001}, {"official_referrals_per_month": 1001}, {"official_referrals_per_month": -1},
+    {"official_referral_multiplier": 0}, {"official_referral_multiplier": 11},
     {"welcome_bonuses_per_phone": 11}, {"wallet_pilot_mandals": [999_999]},
     {"wallet_pilot_mandals": ["x"]}, {"wallet_enabled": "maybe"},
 ])
