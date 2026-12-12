@@ -67,7 +67,8 @@ class Referral(models.Model):
     #: A citizen is referred at most once (FR-22).
     referee = models.OneToOneField("citizens.CitizenAccount", on_delete=models.PROTECT, related_name="referral")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)
-    #: Why it was rejected: blocked, deleted, not_active, monthly_limit or rejected (contract section 21).
+    #: Why it was rejected: referrer_blocked, referee_blocked (blocked on rows before 2026-12-12), deleted,
+    #: not_active, monthly_limit or rejected (contract section 21).
     reason_key = models.CharField(max_length=30, blank=True)
     #: The Super Admin's comment when they confirmed or rejected it.
     comment = models.CharField(max_length=500, blank=True)

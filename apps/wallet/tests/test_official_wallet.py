@@ -118,7 +118,29 @@ def test_a_blocked_officials_referrals_are_not_confirmed(world, wallet_on, offic
     make_due(referral)
     User.objects.filter(pk=official.pk).update(is_active=False)
     services.decide_due_referrals()
-    assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.CANCELLED, "blocked")]
+    assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.CANCELLED, "referrer_blocked")]
+
+
+def test_officials_have_their_own_monthly_limit(world, wallet_on, official):
+    """Lead's decision of 2026-12-12: OFFICIAL_REFERRALS_PER_MONTH, not the citizens' REFERRALS_PER_MONTH."""
+    wallet_on.REFERRALS_PER_MONTH = 0
+    wallet_on.OFFICIAL_REFERRALS_PER_MONTH = 1
+    first = services.start_referral(make_citizen(world, 2, phone="b"), official)
+    second = services.start_referral(make_citizen(world, 3, phone="c"), official)
+    make_due(first)
+    make_due(second)
+    Referral.objects.filter(pk=second.pk).update(confirm_after=timezone.now() - timedelta(minutes=30))
+    assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 1}
+    second.refresh_from_db()
+    assert second.reason_key == "monthly_limit"
+
+
+def test_the_officials_limit_does_not_follow_the_citizens_one(world, wallet_on, official):
+    wallet_on.REFERRALS_PER_MONTH = 1
+    wallet_on.OFFICIAL_REFERRALS_PER_MONTH = 0
+    for n, phone in ((2, "b"), (3, "c")):
+        make_due(services.start_referral(make_citizen(world, n, phone=phone), official))
+    assert services.decide_due_referrals() == {"confirmed": 2, "rejected": 0}
 
 
 def test_the_same_phone_rule_applies_to_officials(world, wallet_on, official):
@@ -126,18 +148,6 @@ def test_the_same_phone_rule_applies_to_officials(world, wallet_on, official):
     official.refresh_from_db()
     services.start_referral(make_citizen(world, 2, phone="family"), official)
     assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.CANCELLED, "same_phone")]
-
-
-def test_the_monthly_limit_applies_to_officials(world, wallet_on, official):
-    wallet_on.REFERRALS_PER_MONTH = 1
-    first = services.start_referral(make_citizen(world, 2, phone="b"), official)
-    second = services.start_referral(make_citizen(world, 3, phone="c"), official)
-    make_due(first)
-    make_due(second)
-    services.decide_due_referrals()
-    first.refresh_from_db()
-    second.refresh_from_db()
-    assert sorted([first.status, second.status]) == [Referral.Status.CONFIRMED, Referral.Status.REJECTED]
 
 
 # --- Sign-up refusals ---------------------------------------------------------------------------------------

@@ -86,7 +86,7 @@ msgstr "పాస్‌వర్డ్‌లో కనీసం %(n)d అక్�
 msgid "Too many failed logins. Try again in %(m)d minute(s)."
 msgstr "చాలాసార్లు లాగిన్ విఫలమైంది. %(m)d నిమిషాల తర్వాత మళ్ళీ ప్రయత్నించండి."
 
-#: apps/accounts/credentials.py:178 apps/citizens/services_account.py:404
+#: apps/accounts/credentials.py:178 apps/citizens/services_account.py:408
 msgid "This account is blocked."
 msgstr "ఈ ఖాతా బ్లాక్ చేయబడింది."
 
@@ -358,7 +358,7 @@ msgstr "పాస్‌వర్డ్‌లో కనీసం %(parts)s ఉం
 msgid "a special character such as %(examples)s"
 msgstr "%(examples)s వంటి ఒక ప్రత్యేక గుర్తు"
 
-#: apps/accounts/views_auth.py:195 apps/citizens/services_account.py:537
+#: apps/accounts/views_auth.py:195 apps/citizens/services_account.py:541
 msgid "Choose a password different from the current one."
 msgstr "ప్రస్తుత పాస్‌వర్డ్‌కు భిన్నమైన పాస్‌వర్డ్ ఎంచుకోండి."
 
@@ -399,11 +399,11 @@ msgstr "ఈ యూజర్ పేరు ఇప్పటికే వాడు�
 msgid "Your role cannot move this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్రాంతానికి మార్చలేదు."
 
-#: apps/accounts/views_users.py:210 apps/contacts/views_admin.py:85 apps/posts/views.py:314 apps/posts/views.py:624
+#: apps/accounts/views_users.py:210 apps/contacts/views_admin.py:85 apps/posts/views.py:317 apps/posts/views.py:627
 msgid "Give both level and area_id."
 msgstr "level, area_id రెండూ ఇవ్వండి."
 
-#: apps/accounts/views_users.py:236 apps/accounts/views_users.py:236 apps/posts/views.py:385 apps/service_requests/views.py:169
+#: apps/accounts/views_users.py:236 apps/accounts/views_users.py:236 apps/posts/views.py:388 apps/service_requests/views.py:169
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
@@ -454,7 +454,7 @@ msgstr "చిత్రం వెడల్పు కనీసం %(px)d పి�
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:60 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:187 apps/posts/views.py:707 apps/service_requests/views.py:228 apps/web_admin/api.py:217 apps/web_admin/api.py:221 apps/web_public/api.py:186
+#: apps/ads/views.py:60 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:190 apps/posts/views.py:711 apps/service_requests/views.py:228 apps/web_admin/api.py:217 apps/web_admin/api.py:221 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -944,7 +944,7 @@ msgstr "%(n)d కంటే ఎక్కువ ఎంట్రీలు సరి
 msgid "Use a date like 2026-10-14."
 msgstr "2026-10-14 లాంటి తేదీ ఇవ్వండి."
 
-#: apps/audit/views.py:130 apps/posts/views.py:360
+#: apps/audit/views.py:130 apps/posts/views.py:363
 msgid "Give a user id."
 msgstr "యూజర్ ఐడి ఇవ్వండి."
 
@@ -964,7 +964,7 @@ msgstr "CSV ఎగుమతి మాత్రమే అందుబాటుల
 msgid "Invalid date."
 msgstr "తేదీ సరైనది కాదు."
 
-#: apps/audit/views.py:130 apps/posts/views.py:360
+#: apps/audit/views.py:130 apps/posts/views.py:363
 msgid "Not a user id."
 msgstr "ఇది యూజర్ ఐడి కాదు."
 
@@ -1059,7 +1059,7 @@ msgstr "పోస్ట్‌లో ఒక వీడియో మాత్రమ
 msgid "Video posts are switched off."
 msgstr "వీడియో పోస్టులు ఆపివేయబడ్డాయి."
 
-#: apps/citizens/services.py:457 apps/posts/services.py:787
+#: apps/citizens/services.py:457 apps/posts/services.py:788
 msgid "This is not a citizen post."
 msgstr "ఇది పౌరుడి పోస్ట్ కాదు."
 
@@ -1081,7 +1081,7 @@ msgstr "మీరు రోజుకు గరిష్టం %(n)d పోస్
 msgid "At most %(n)d photos."
 msgstr "గరిష్టం %(n)d ఫోటోలు."
 
-#: apps/citizens/services.py:461 apps/posts/services.py:775 apps/posts/services.py:881
+#: apps/citizens/services.py:461 apps/posts/services.py:776 apps/posts/services.py:882
 msgid "This post is outside your area."
 msgstr "ఈ పోస్ట్ మీ ప్రాంతం బయట ఉంది."
 
@@ -1093,67 +1093,67 @@ msgstr "ఈ యాప్‌ను నిర్ధారించలేకపో�
 msgid "The phone check is not available right now. Try again in a few minutes."
 msgstr "ఫోన్ తనిఖీ ఇప్పుడు అందుబాటులో లేదు. కొన్ని నిమిషాల తర్వాత మళ్ళీ ప్రయత్నించండి."
 
-#: apps/citizens/services.py:457 apps/posts/services.py:787
+#: apps/citizens/services.py:457 apps/posts/services.py:788
 msgid "Not a citizen post."
 msgstr "ఇది పౌరుడి పోస్ట్ కాదు."
 
-#: apps/citizens/services_account.py:198
+#: apps/citizens/services_account.py:202
 msgid "This sign-up has expired or was already finished. Start again."
 msgstr "ఈ నమోదు గడువు ముగిసింది లేదా ఇప్పటికే పూర్తయింది. మళ్లీ మొదలుపెట్టండి."
 
-#: apps/citizens/services_account.py:366
+#: apps/citizens/services_account.py:370
 msgid "Wrong email, mobile number or password."
 msgstr "ఈమెయిల్, మొబైల్ నంబర్ లేదా పాస్‌వర్డ్ తప్పు."
 
-#: apps/citizens/services_account.py:556
+#: apps/citizens/services_account.py:560
 msgid "This is already your email."
 msgstr "ఇది ఇప్పటికే మీ ఈమెయిల్."
 
-#: apps/citizens/services_account.py:604
+#: apps/citizens/services_account.py:608
 msgid "This is already your mobile number."
 msgstr "ఇది ఇప్పటికే మీ మొబైల్ నంబర్."
 
-#: apps/citizens/services_account.py:140
+#: apps/citizens/services_account.py:142
 msgid "This mobile number already has an account. Log in or reset your password."
 msgstr "ఈ మొబైల్ నంబర్‌తో ఇప్పటికే ఖాతా ఉంది. లాగిన్ చేయండి లేదా పాస్‌వర్డ్ రీసెట్ చేయండి."
 
-#: apps/citizens/services_account.py:146
+#: apps/citizens/services_account.py:148
 msgid "This email already has an account. Log in or reset your password."
 msgstr "ఈ ఈమెయిల్‌తో ఇప్పటికే ఖాతా ఉంది. లాగిన్ చేయండి లేదా పాస్‌వర్డ్ రీసెట్ చేయండి."
 
-#: apps/citizens/services_account.py:158
+#: apps/citizens/services_account.py:160
 msgid "This mobile number belongs to another account. If it is yours, call the help line."
 msgstr "ఈ మొబైల్ నంబర్ వేరే ఖాతాకు చెందినది. ఇది మీదే అయితే, హెల్ప్ లైన్‌కు కాల్ చేయండి."
 
-#: apps/citizens/services_account.py:164
+#: apps/citizens/services_account.py:167
 msgid "This email belongs to another account. If it is yours, call the help line."
 msgstr "ఈ ఈమెయిల్ వేరే ఖాతాకు చెందినది. ఇది మీదే అయితే, హెల్ప్ లైన్‌కు కాల్ చేయండి."
 
-#: apps/citizens/services_account.py:185
+#: apps/citizens/services_account.py:189
 msgid "No such referral code."
 msgstr "ఈ రిఫరల్ కోడ్ లేదు."
 
-#: apps/citizens/services_account.py:187 apps/citizens/services_account.py:179
+#: apps/citizens/services_account.py:191 apps/citizens/services_account.py:183
 msgid "You cannot use your own referral code."
 msgstr "మీ స్వంత రిఫరల్ కోడ్‌ను వాడలేరు."
 
-#: apps/citizens/services_account.py:189 apps/citizens/services_account.py:181
+#: apps/citizens/services_account.py:193 apps/citizens/services_account.py:185
 msgid "This referral code can no longer be used."
 msgstr "ఈ రిఫరల్ కోడ్‌ను ఇక వాడలేరు."
 
-#: apps/citizens/services_account.py:240
+#: apps/citizens/services_account.py:244
 msgid "The wallet is not open in your area yet."
 msgstr "మీ ప్రాంతంలో వాలెట్ ఇంకా ప్రారంభం కాలేదు."
 
-#: apps/citizens/services_account.py:242
+#: apps/citizens/services_account.py:246
 msgid "Confirm that you are 18 or older."
 msgstr "మీ వయస్సు 18 సంవత్సరాలు లేదా అంతకంటే ఎక్కువ అని నిర్ధారించండి."
 
-#: apps/citizens/services_account.py:244
+#: apps/citizens/services_account.py:248
 msgid "Agree to the latest consent notice."
 msgstr "తాజా సమ్మతి ప్రకటనకు అంగీకరించండి."
 
-#: apps/citizens/services_account.py:503
+#: apps/citizens/services_account.py:507
 msgid "Wrong password."
 msgstr "పాస్‌వర్డ్ తప్పు."
 
@@ -1169,7 +1169,7 @@ msgstr "ఈ ఈమెయిల్ మరో పౌరుని ఖాతాక�
 msgid "No such citizen account."
 msgstr "అలాంటి పౌరుని ఖాతా లేదు."
 
-#: apps/citizens/services_admin.py:92 apps/wallet/services.py:334
+#: apps/citizens/services_admin.py:92 apps/wallet/services.py:338
 msgid "This account was deleted; it cannot be changed."
 msgstr "ఈ ఖాతా తొలగించబడింది; దీన్ని మార్చలేరు."
 
@@ -1483,7 +1483,7 @@ msgstr "ఫైల్‌ను UTF-8 CSVగా సేవ్ చేయండి."
 msgid "Required."
 msgstr "తప్పనిసరి."
 
-#: apps/contacts/views_admin.py:85 apps/posts/views.py:314
+#: apps/contacts/views_admin.py:85 apps/posts/views.py:317
 msgid "Required with level."
 msgstr "level ఇచ్చినప్పుడు తప్పనిసరి."
 
@@ -2027,7 +2027,7 @@ msgstr "వీడియో"
 msgid "Empty means the system acted."
 msgstr "ఖాళీగా ఉంటే సిస్టమ్ చేసిందని అర్థం."
 
-#: apps/posts/serializers.py:357 apps/posts/services.py:417
+#: apps/posts/serializers.py:357 apps/posts/services.py:418
 msgid "Choose who will see the post."
 msgstr "పోస్ట్‌ను ఎవరు చూడాలో ఎంచుకోండి."
 
@@ -2043,128 +2043,128 @@ msgstr "శీర్షిక ఇవ్వండి."
 msgid "Enter the post text."
 msgstr "పోస్ట్ వివరాలు రాయండి."
 
-#: apps/posts/services.py:157
+#: apps/posts/services.py:158
 #, python-format
 msgid "A %(status)s post cannot be changed."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని మార్చలేరు."
 
-#: apps/posts/services.py:158
+#: apps/posts/services.py:159
 #, python-format
 msgid "A %(status)s post cannot be edited."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని సవరించలేరు."
 
-#: apps/posts/services.py:159
+#: apps/posts/services.py:160
 #, python-format
 msgid "A %(status)s post cannot be submitted."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని సమీక్షకు పంపలేరు."
 
-#: apps/posts/services.py:160
+#: apps/posts/services.py:161
 #, python-format
 msgid "A %(status)s post cannot be deleted."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని తొలగించలేరు."
 
-#: apps/posts/services.py:161
+#: apps/posts/services.py:162
 #, python-format
 msgid "A %(status)s post cannot be reversed."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీనిపై నిర్ణయాన్ని మార్చలేరు."
 
-#: apps/posts/services.py:162
+#: apps/posts/services.py:163
 #, python-format
 msgid "A %(status)s post cannot be marked urgent."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని అత్యవసరంగా గుర్తించలేరు."
 
-#: apps/posts/services.py:163
+#: apps/posts/services.py:164
 #, python-format
 msgid "A %(status)s post cannot be published."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని ప్రచురించలేరు."
 
-#: apps/posts/services.py:164
+#: apps/posts/services.py:165
 #, python-format
 msgid "A %(status)s post cannot be sent for recheck."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని మళ్ళీ తనిఖీకి పంపలేరు."
 
-#: apps/posts/services.py:165
+#: apps/posts/services.py:166
 #, python-format
 msgid "A %(status)s post cannot be discarded."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని తిరస్కరించలేరు."
 
-#: apps/posts/services.py:166
+#: apps/posts/services.py:167
 #, python-format
 msgid "A %(status)s post cannot be taken down."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని పౌరులకు కనిపించకుండా తొలగించలేరు."
 
-#: apps/posts/services.py:167
+#: apps/posts/services.py:168
 #, python-format
 msgid "A %(status)s post cannot be blocked."
 msgstr "ఈ పోస్ట్ '%(status)s' స్థితిలో ఉంది; దీన్ని బ్లాక్ చేయలేరు."
 
-#: apps/posts/services.py:184
+#: apps/posts/services.py:185
 msgid "A citizen cannot edit a post, so it cannot be sent for recheck. Publish or discard it."
 msgstr "పౌరుడు పోస్ట్‌ను సవరించలేరు, కాబట్టి దాన్ని మళ్ళీ తనిఖీకి పంపలేరు. ప్రచురించండి లేదా తిరస్కరించండి."
 
-#: apps/posts/services.py:193
+#: apps/posts/services.py:194
 msgid "A comment is required for this action."
 msgstr "ఈ చర్యకు వ్యాఖ్య తప్పనిసరి."
 
-#: apps/posts/services.py:421
+#: apps/posts/services.py:422
 msgid "Choose districts, mandals or villages; posting to everyone is not allowed."
 msgstr "జిల్లాలు, మండలాలు లేదా గ్రామాలు ఎంచుకోండి; అందరికీ పోస్ట్ చేయడానికి అనుమతి లేదు."
 
-#: apps/posts/services.py:451
+#: apps/posts/services.py:452
 msgid "Your role cannot post."
 msgstr "మీ పాత్ర పోస్ట్ చేయలేదు."
 
-#: apps/posts/services.py:569 apps/posts/services.py:882
+#: apps/posts/services.py:570 apps/posts/services.py:883
 msgid "Only admins can mark a post as urgent."
 msgstr "పోస్ట్‌ను అత్యవసరంగా అడ్మిన్లు మాత్రమే గుర్తించగలరు."
 
-#: apps/posts/services.py:685
+#: apps/posts/services.py:686
 msgid "Only the author can change this post."
 msgstr "ఈ పోస్ట్‌ను రచయిత మాత్రమే మార్చగలరు."
 
-#: apps/posts/services.py:733
+#: apps/posts/services.py:734
 msgid "Only the author can delete this post."
 msgstr "ఈ పోస్ట్‌ను రచయిత మాత్రమే తొలగించగలరు."
 
-#: apps/posts/services.py:776 apps/posts/views.py:571
+#: apps/posts/services.py:777 apps/posts/views.py:574
 msgid "Your role cannot review posts."
 msgstr "మీ పాత్ర పోస్టులను సమీక్షించలేదు."
 
-#: apps/posts/services.py:781 apps/posts/services.py:781
+#: apps/posts/services.py:782 apps/posts/services.py:782
 msgid "Unknown action."
 msgstr "తెలియని చర్య."
 
-#: apps/posts/services.py:791
+#: apps/posts/services.py:792
 msgid "You cannot review your own post."
 msgstr "మీ సొంత పోస్ట్‌ను మీరు సమీక్షించలేరు."
 
-#: apps/posts/services.py:793
+#: apps/posts/services.py:794
 msgid "You cannot take down this post."
 msgstr "మీరు ఈ పోస్ట్‌ను తొలగించలేరు."
 
-#: apps/posts/services.py:831
+#: apps/posts/services.py:832
 msgid "Pick a different status to move the post to."
 msgstr "పోస్ట్‌ను మార్చడానికి వేరే స్థితి ఎంచుకోండి."
 
-#: apps/posts/services.py:839
+#: apps/posts/services.py:840
 msgid "Only a higher level can reverse this decision."
 msgstr "ఈ నిర్ణయాన్ని పై స్థాయి వారు మాత్రమే మార్చగలరు."
 
-#: apps/posts/services.py:419
+#: apps/posts/services.py:420
 #, python-format
 msgid "Choose at most %(n)d areas, or a wider area."
 msgstr "గరిష్టం %(n)d ప్రాంతాలు ఎంచుకోండి, లేదా పెద్ద ప్రాంతం ఎంచుకోండి."
 
-#: apps/posts/services.py:433
+#: apps/posts/services.py:434
 #, python-format
 msgid "No such active area: %(areas)s."
 msgstr "ఇలాంటి యాక్టివ్ ప్రాంతం లేదు: %(areas)s."
 
-#: apps/posts/services.py:194 grama/i18n.py (library message)
+#: apps/posts/services.py:195 grama/i18n.py (library message)
 msgid "This field is required."
 msgstr "ఈ ఫీల్డ్ తప్పనిసరి."
 
-#: apps/posts/services.py:832
+#: apps/posts/services.py:833
 #, python-format
 msgid "One of %(s)s, not the current one."
 msgstr "%(s)s లో ఒకటి, ప్రస్తుతది కాకుండా."
@@ -2173,46 +2173,46 @@ msgstr "%(s)s లో ఒకటి, ప్రస్తుతది కాకు�
 msgid "Another reviewer already acted on this post."
 msgstr "ఈ పోస్ట్‌పై మరో సమీక్షకులు ఇప్పటికే నిర్ణయం తీసుకున్నారు."
 
-#: apps/posts/views.py:170
+#: apps/posts/views.py:173
 #, python-format
 msgid "%(count)d posts use this category, and posts are never deleted. Switch the category off instead."
 msgstr "%(count)d పోస్టులు ఈ వర్గాన్ని వాడుతున్నాయి, పోస్టులు ఎప్పటికీ తొలగించబడవు. బదులుగా ఈ వర్గాన్ని ఆపివేయండి."
 
-#: apps/posts/views.py:295
+#: apps/posts/views.py:298
 msgid "Unknown source."
 msgstr "తెలియని మూలం."
 
-#: apps/posts/views.py:326
+#: apps/posts/views.py:329
 msgid "Only the Super Admin can list a citizen's posts."
 msgstr "పౌరుడి పోస్టుల జాబితాను సూపర్ అడ్మిన్ మాత్రమే చూడగలరు."
 
-#: apps/posts/views.py:329
+#: apps/posts/views.py:332
 msgid "Give a citizen id."
 msgstr "పౌరుడి ఐడి ఇవ్వండి."
 
-#: apps/posts/views.py:685
+#: apps/posts/views.py:689
 #, python-format
 msgid "The active days cannot be more than the days points are held (%(n)d)."
 msgstr "యాక్టివ్ రోజులు పాయింట్లు నిలిపి ఉంచే రోజుల (%(n)d) కంటే ఎక్కువ ఉండకూడదు."
 
-#: apps/posts/views.py:679
+#: apps/posts/views.py:683
 #, python-format
 msgid "These are not active mandals: %(ids)s."
 msgstr "ఇవి యాక్టివ్ మండలాలు కావు: %(ids)s."
 
-#: apps/posts/views.py:733
+#: apps/posts/views.py:737
 msgid "Telugu cannot be switched off."
 msgstr "తెలుగును ఆపివేయలేరు."
 
-#: apps/posts/views.py:295
+#: apps/posts/views.py:298
 msgid "official or citizen"
 msgstr "official లేదా citizen"
 
-#: apps/posts/views.py:329
+#: apps/posts/views.py:332
 msgid "Not a citizen id."
 msgstr "ఇది పౌరుడి ఐడి కాదు."
 
-#: apps/posts/views.py:733
+#: apps/posts/views.py:737
 msgid "Telugu is required."
 msgstr "తెలుగు తప్పనిసరి."
 
@@ -2352,18 +2352,26 @@ msgid "Not confirmed: an account was blocked."
 msgstr "నిర్ధారించబడలేదు: ఒక ఖాతా నిరోధించబడింది."
 
 #: apps/wallet/serializers.py:21
+msgid "Not confirmed: the account that sent the invite was blocked."
+msgstr "నిర్ధారించబడలేదు: ఆహ్వానం పంపిన ఖాతా నిరోధించబడింది."
+
+#: apps/wallet/serializers.py:22
+msgid "Not confirmed: the new citizen's account was blocked."
+msgstr "నిర్ధారించబడలేదు: కొత్త పౌరుని ఖాతా నిరోధించబడింది."
+
+#: apps/wallet/serializers.py:23
 msgid "Not confirmed: an account was deleted."
 msgstr "నిర్ధారించబడలేదు: ఒక ఖాతా తొలగించబడింది."
 
-#: apps/wallet/serializers.py:22
+#: apps/wallet/serializers.py:24
 msgid "Not confirmed by the Super Admin."
 msgstr "సూపర్ అడ్మిన్ నిర్ధారించలేదు."
 
-#: apps/wallet/serializers.py:120
+#: apps/wallet/serializers.py:122
 msgid "Give a number of points other than 0."
 msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ్య ఇవ్వండి."
 
-#: apps/wallet/services.py:346
+#: apps/wallet/services.py:350
 #, python-format
 msgid "Only %(n)d confirmed points: the balance cannot go below zero."
 msgstr "నిర్ధారించిన పాయింట్లు %(n)d మాత్రమే: బ్యాలెన్స్ సున్నా కంటే తగ్గకూడదు."

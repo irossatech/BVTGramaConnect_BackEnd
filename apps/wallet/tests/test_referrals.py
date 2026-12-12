@@ -216,7 +216,8 @@ def test_an_active_friend_confirms_both_points(pair):
 
 @pytest.mark.parametrize("change, reason", [
     (lambda pair: None, "not_active"),  # no app-use days
-    (lambda pair: User.objects.filter(pk=pair.referrer_id).update(is_active=False), "blocked"),
+    (lambda pair: User.objects.filter(pk=pair.referrer_id).update(is_active=False), "referrer_blocked"),
+    (lambda pair: User.objects.filter(pk=pair.referee.user_id).update(is_active=False), "referee_blocked"),
     (lambda pair: CitizenAccount.objects.filter(pk=pair.referee_id).update(deleted_at=timezone.now()), "deleted"),
 ])
 def test_a_referral_is_not_confirmed_with_its_reason(pair, change, reason):
@@ -240,6 +241,15 @@ def test_the_monthly_limit_per_referrer(world, wallet_on):
     assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 1}
     second.refresh_from_db()
     assert second.reason_key == "monthly_limit"
+
+
+def test_the_citizens_limit_ignores_the_officials_setting(world, wallet_on):
+    wallet_on.REFERRALS_PER_MONTH = 1
+    wallet_on.OFFICIAL_REFERRALS_PER_MONTH = 0
+    referrer = make_citizen(world, 1, phone="a")
+    for n in (2, 3):
+        make_due(services.start_referral(make_citizen(world, n, phone=f"p{n}"), referrer))
+    assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 1}
 
 
 def test_no_monthly_limit_when_zero(world, wallet_on):

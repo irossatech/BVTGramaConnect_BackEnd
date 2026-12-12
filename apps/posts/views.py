@@ -118,6 +118,7 @@ class AppConfigView(APIView):
                 "referral_reward_points": serializers.IntegerField(),
                 "welcome_bonus_points": serializers.IntegerField(),
                 "referrals_per_month": serializers.IntegerField(),
+                "official_referrals_per_month": serializers.IntegerField(),
                 "official_referral_multiplier": serializers.IntegerField(),
             },
         ),
@@ -146,6 +147,8 @@ class AppConfigView(APIView):
                 "referral_reward_points": wallet_setting("REFERRAL_REWARD_POINTS"),
                 "welcome_bonus_points": wallet_setting("WELCOME_BONUS_POINTS"),
                 "referrals_per_month": wallet_setting("REFERRALS_PER_MONTH"),
+                # Officials' own limit (lead's decision of 2026-12-12), for the invite text in an official's wallet.
+                "official_referrals_per_month": wallet_setting("OFFICIAL_REFERRALS_PER_MONTH"),
                 # Officials earn this many times referral_reward_points (official wallet, OW7), for the app's
                 # invite text in an official's wallet.
                 "official_referral_multiplier": OFFICIAL_REFERRAL_MULTIPLIER,
@@ -653,6 +656,7 @@ WALLET_SETTINGS = {
     "referral_hold_days": "REFERRAL_HOLD_DAYS",
     "referral_active_days": "REFERRAL_ACTIVE_DAYS",
     "referrals_per_month": "REFERRALS_PER_MONTH",
+    "official_referrals_per_month": "OFFICIAL_REFERRALS_PER_MONTH",
     "welcome_bonuses_per_phone": "WELCOME_BONUSES_PER_PHONE",
 }
 
