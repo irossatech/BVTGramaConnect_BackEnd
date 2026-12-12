@@ -128,6 +128,10 @@ class User(AbstractBaseUser, PermissionsMixin):
     email_verified_at = models.DateTimeField(_("email confirmed"), null=True, blank=True, editable=False)
     referral_code = models.CharField(max_length=8, unique=True, null=True, blank=True, editable=False)
     wallet_android_id_hash = models.CharField(max_length=64, blank=True, editable=False)
+    #: Until when an official may keep working without confirming their email and mobile (#19, 2026-12-12):
+    #: set the first time the server sees them with the step to do, and again when an admin changes their email
+    #: or mobile; cleared when they confirm. Null: no grace started.
+    contact_due_at = models.DateTimeField(null=True, blank=True, editable=False)
     name = models.CharField(_("name"), max_length=150)
     name_te = models.CharField(_("name in Telugu"), max_length=150, blank=True)
     is_active = models.BooleanField(

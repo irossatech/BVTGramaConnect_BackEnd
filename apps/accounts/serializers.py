@@ -200,6 +200,7 @@ class MeSerializer(serializers.ModelSerializer):
     contact_required = serializers.BooleanField(read_only=True)
     wallet = serializers.SerializerMethodField()
     wallet_needs_app = serializers.SerializerMethodField()
+    contact_due_at = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -214,6 +215,7 @@ class MeSerializer(serializers.ModelSerializer):
             "contact_required",
             "wallet",
             "wallet_needs_app",
+            "contact_due_at",
             "preferred_language",
             "is_active",
             "status",
@@ -246,6 +248,13 @@ class MeSerializer(serializers.ModelSerializer):
 
         base = invite_url()
         return {"referral_code": obj.referral_code, "invite_url": f"{base}?ref={obj.referral_code}" if base else None}
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_contact_due_at(self, obj):
+        """#19: until when the official may keep working without confirming; null when nothing is due."""
+        from .contact import contact_due_at
+
+        return contact_due_at(obj)
 
     def get_wallet_needs_app(self, obj) -> bool:
         """True while the details are confirmed but the wallet waits for the Android app's phone ID (#23)."""

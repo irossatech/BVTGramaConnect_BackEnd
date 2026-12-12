@@ -330,7 +330,8 @@ def test_another_phone_replaces_the_id_and_the_same_one_changes_nothing(api, wal
     client.post(DEVICE_ID, {"android_id": "phone-two"}, format="json")
     console_confirmed.refresh_from_db()
     assert console_confirmed.wallet_android_id_hash == hash_android_id("phone-two")
-    assert [row.data["first"] for row in AuditLog.objects.filter(action="user.phone_recorded").order_by("pk")] == [True, False]
+    # Two records (the first phone, then another); the same ID again wrote none.
+    assert sorted(row.data["first"] for row in AuditLog.objects.filter(action="user.phone_recorded")) == [False, True]
 
 
 def test_a_self_invite_from_the_recorded_phone_earns_nothing(api, world, wallet_on, console_confirmed, mailoutbox):

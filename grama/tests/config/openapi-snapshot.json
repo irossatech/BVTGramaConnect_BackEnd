@@ -1098,6 +1098,7 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_due_at": "string?",
     "contact_required": "boolean",
     "email": "string",
     "email_verified": "boolean",
@@ -1935,6 +1936,7 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_due_at": "string?",
     "contact_required": "boolean",
     "email": "string",
     "email_verified": "boolean",
@@ -2664,6 +2666,7 @@
     "user": "object",
     "user.assignments": "array<object>",
     "user.capabilities": "object",
+    "user.contact_due_at": "string?",
     "user.contact_required": "boolean",
     "user.email": "string",
     "user.email_verified": "boolean",
@@ -2737,6 +2740,7 @@
     "user": "object",
     "user.assignments": "array<object>",
     "user.capabilities": "object",
+    "user.contact_due_at": "string?",
     "user.contact_required": "boolean",
     "user.email": "string",
     "user.email_verified": "boolean",
@@ -3415,6 +3419,7 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_due_at": "string?",
     "contact_required": "boolean",
     "email": "string",
     "email_verified": "boolean",
@@ -3461,6 +3466,7 @@
    "200": {
     "assignments": "array<object>",
     "capabilities": "object",
+    "contact_due_at": "string?",
     "contact_required": "boolean",
     "email": "string",
     "email_verified": "boolean",

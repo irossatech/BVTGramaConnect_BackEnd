@@ -13,6 +13,9 @@ request. Only this code is emailed to officials; their login and passwords are u
 
 from __future__ import annotations
 
+from datetime import timedelta
+
+from django.conf import settings
 from django.core.validators import validate_email
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
@@ -129,6 +132,35 @@ def start(user: User, *, email: str, mobile: str, android_id: str = "", via: str
     )
 
 
+# --- The grace period (#19, 2026-12-12) ------------------------------------------------------------------------
+
+def in_grace(user: User) -> bool:
+    """True while an official with the email step still to do may keep working. The grace starts the first time
+    the server sees them so (saved, so it never restarts by itself); OFFICIAL_CONTACT_GRACE_DAYS 0 gives none."""
+    days = settings.OFFICIAL_CONTACT_GRACE_DAYS
+    if not days:
+        return False
+    if user.contact_due_at is None:
+        User.objects.filter(pk=user.pk, contact_due_at__isnull=True).update(contact_due_at=timezone.now() + timedelta(days=days))
+        user.contact_due_at = User.objects.filter(pk=user.pk).values_list("contact_due_at", flat=True).first()
+    return user.contact_due_at is not None and timezone.now() < user.contact_due_at
+
+
+def restart_grace(user: User) -> None:
+    """An admin changed the official's email or mobile: a new grace period to confirm them."""
+    days = settings.OFFICIAL_CONTACT_GRACE_DAYS
+    due = timezone.now() + timedelta(days=days) if days else None
+    User.objects.filter(pk=user.pk).update(contact_due_at=due)
+    user.contact_due_at = due
+
+
+def contact_due_at(user: User):
+    """Me.contact_due_at: the grace's end while the step is still to do, else None."""
+    if not user.contact_required or not settings.OFFICIAL_CONTACT_GRACE_DAYS:
+        return None
+    return user.contact_due_at
+
+
 def expire_codes(user: User) -> None:
     """An admin changed the official's email or number: a code sent before that confirms nothing."""
     from apps.citizens.models import VerificationCode
@@ -200,7 +232,10 @@ def confirm(user: User, code: str, *, via: str = "app") -> User:
             if not codes.consume(row):
                 raise codes.expired_error()
             now = timezone.now()
-            fields = {"email": email, "email_key": canonical_email(email), "mobile": mobile, "email_verified_at": now}
+            fields = {
+                "email": email, "email_key": canonical_email(email), "mobile": mobile, "email_verified_at": now,
+                "contact_due_at": None,  # confirmed: a later admin change starts a new grace (#19)
+            }
             if row.android_id_hash:
                 fields["wallet_android_id_hash"] = row.android_id_hash
             if not user.referral_code:

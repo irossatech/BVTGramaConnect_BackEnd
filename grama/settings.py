@@ -585,6 +585,12 @@ for _name in ("APP_LATEST_VERSION", "APP_MIN_VERSION"):
 # the official wallet release). An older build, or a request without X-App-Version, is not refused with
 # 403 contact_details_required, so officials on build 37 keep working; the console always asks. 0 = every app.
 OFFICIAL_CONTACT_MIN_BUILD = env.int("OFFICIAL_CONTACT_MIN_BUILD", default=38)
+# #19 (2026-12-12): an official may keep working this many days before the email step is required (email
+# sending down, or the day's 5 codes used up, must not stop reviews and posts). The wallet stays closed until
+# the email is confirmed. 0 = no grace: the step is required at once.
+OFFICIAL_CONTACT_GRACE_DAYS = env.int("OFFICIAL_CONTACT_GRACE_DAYS", default=7)
+if OFFICIAL_CONTACT_GRACE_DAYS < 0:
+    raise ImproperlyConfigured("OFFICIAL_CONTACT_GRACE_DAYS must be 0 (no grace) or more.")
 if OFFICIAL_CONTACT_MIN_BUILD < 0:
     raise ImproperlyConfigured("OFFICIAL_CONTACT_MIN_BUILD must be 0 (every app) or more.")
 if APP_LATEST_VERSION and APP_MIN_VERSION and (

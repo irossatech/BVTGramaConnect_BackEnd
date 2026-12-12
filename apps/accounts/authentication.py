@@ -106,11 +106,17 @@ def check_password_change(request, user, *, console: bool = False) -> None:
         if not _open_for(request, OPEN_WHILE_PASSWORD_CHANGE_REQUIRED):
             raise password_change_required()
         return
-    if user.contact_required and not _open_for(request, OPEN_WHILE_CONTACT_REQUIRED) and _asks_for_contact(request, console):
-        from . import authz
+    if not user.contact_required:
+        return
+    from . import authz
+    from .contact import in_grace
 
-        if not authz.is_citizen_account(user):  # citizens keep their details on their own account
-            raise contact_details_required()
+    if authz.is_citizen_account(user):  # citizens keep their details on their own account
+        return
+    if in_grace(user):  # #19: the official keeps working until contact_due_at; the wallet stays closed
+        return
+    if not _open_for(request, OPEN_WHILE_CONTACT_REQUIRED) and _asks_for_contact(request, console):
+        raise contact_details_required()
 
 
 class GramaJWTAuthentication(JWTAuthentication):
