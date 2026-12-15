@@ -1,6 +1,7 @@
 """Home banner ads API: docs/api-contract.md, section 17.
 
 GET /api/v1/ads/?village_id=12   the banners for that village's Home (public, no login)
+POST /api/v1/ads/<id>/view/      the citizen app: this install saw the ad (X-Citizen-Token, BVTGC-220)
 /api/v1/admin/ads/               the Super Admin's list, create, change and delete
 """
 
@@ -11,8 +12,11 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 from django.views.decorators.cache import cache_control
 from drf_spectacular.types import OpenApiTypes
-from drf_spectacular.utils import OpenApiParameter, extend_schema
+from django.core.cache import caches
+from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
 from rest_framework import mixins, status, viewsets
+from rest_framework import serializers as drf_serializers
+from rest_framework.throttling import SimpleRateThrottle
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -25,7 +29,7 @@ from grama.params import is_number
 
 from . import services
 from .models import Ad
-from .serializers import AdminAdSerializer, AdWriteSerializer, PublicAdSerializer
+from .serializers import AdminAdSerializer, AdViewSerializer, AdWriteSerializer, PublicAdSerializer
 
 
 def village_from(request) -> int:
@@ -52,6 +56,43 @@ class PublicAdsView(APIView):
     def get(self, request):
         ads = services.for_village(village_from(request))
         return Response(PublicAdSerializer(ads, many=True, context={"request": request}).data)
+
+
+class AdViewThrottle(SimpleRateThrottle):
+    """AD_VIEW_RATE (120 an hour) per citizen app install, keyed on its token's hash; the shared cache."""
+
+    cache = caches["throttle"]
+    scope = "ad_view"
+
+    def get_cache_key(self, request, view):
+        from apps.citizens.services import TOKEN_HEADER, hash_token
+
+        token = (request.META.get(TOKEN_HEADER) or "").strip()
+        return self.cache_format % {"scope": self.scope, "ident": hash_token(token)} if token else None
+
+
+class AdViewView(APIView):
+    """The citizen app tells the server that this install saw an ad: a picture once shown on Home, a video after
+    view_after_s seconds. Each install counts once per ad; a repeat answers counted false."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    throttle_classes = [AdViewThrottle]
+
+    @extend_schema(
+        summary="Citizen app: this install saw the ad (counted once per install)",
+        request=AdViewSerializer,
+        responses=inline_serializer(
+            "AdViewCounted", {"views": drf_serializers.IntegerField(), "counted": drf_serializers.BooleanField()}
+        ),
+    )
+    def post(self, request, pk):
+        from apps.citizens.services import device_from_request
+
+        device = device_from_request(request)  # 401 citizen_token_invalid
+        data = AdViewSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return Response(services.count_view(device, int(pk), data.validated_data.get("watched_s")))
 
 
 class AdminAdViewSet(

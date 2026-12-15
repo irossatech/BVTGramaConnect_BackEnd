@@ -500,15 +500,21 @@ def record_active_day(account: CitizenAccount) -> None:
     sign-up day itself. The first of a day also sets last_active_at and the stay-active count; then due steps are paid."""
     from apps.wallet import stay_bonus
 
-    # The day's row, the last-active time and the lifetime count in one short transaction. Two opens at once: the
-    # unique (account, day) pair lets one insert win; the other rolls back and counts nothing (BVTGC-217).
-    try:
-        with transaction.atomic():
-            CitizenActiveDay.objects.create(account=account, day=timezone.localdate())
-            CitizenAccount.objects.filter(pk=account.pk).update(last_active_at=timezone.now())
-            stay_bonus.add_day(account)  # the lifetime count of the stay-active bonus (BVTGC-217)
-    except IntegrityError:
-        pass  # already recorded today
+    today = timezone.localdate()
+    if not CitizenActiveDay.objects.filter(account=account, day=today).exists():
+        # The account row is updated BEFORE the day's row is inserted, in one savepoint: inserting the day takes a
+        # shared lock on the account (the foreign key) on MySQL/MariaDB, and updating the account afterwards needs an
+        # exclusive one, so two opens at once doing insert-then-update deadlocked. Updating first makes the second
+        # open wait; its duplicate day then rolls back the savepoint, count included (BVTGC-217).
+        changes = {"last_active_at": timezone.now()}
+        if stay_bonus.counts_today(account):
+            changes["active_days_total"] = F("active_days_total") + 1  # the stay-active bonus count
+        try:
+            with transaction.atomic():
+                CitizenAccount.objects.filter(pk=account.pk).update(**changes)
+                CitizenActiveDay.objects.create(account=account, day=today)
+        except IntegrityError:
+            pass  # another open recorded today first
     # Every open, not only the first of a day: steps due while the bonus was paused are paid on the next one.
     stay_bonus.pay_due(account)
 

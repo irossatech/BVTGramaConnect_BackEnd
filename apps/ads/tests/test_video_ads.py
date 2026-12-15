@@ -272,7 +272,7 @@ def test_citizens_get_the_video_and_its_length_and_nothing_internal(api, world, 
     create(api, world, title="picture ad")
     rows = APIClient().get(f"{PUBLIC}?village_id={world.areas['kolakaluru'].id}").json()
     by_title = {row["title"]: row for row in rows}
-    assert all(set(row) == {"id", "title", "image", "video", "duration_s", "link"} for row in rows)
+    assert all(set(row) == {"id", "title", "image", "video", "duration_s", "link", "views", "view_after_s"} for row in rows)
     assert by_title["video ad"]["video"].endswith(".mp4") and by_title["video ad"]["duration_s"] == 10
     assert by_title["video ad"]["image"].endswith("-1600.webp")
     assert by_title["picture ad"]["video"] == "" and by_title["picture ad"]["duration_s"] is None

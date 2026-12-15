@@ -255,7 +255,7 @@ def test_the_public_shape_has_only_the_banners_fields(api, world, media_root):
     response = APIClient().get(f"{PUBLIC}?village_id={world.areas['kolakaluru'].id}")
     assert response.status_code == 200 and "max-age=300" in response["Cache-Control"]
     (row,) = response.json()
-    assert set(row) == {"id", "title", "image", "video", "duration_s", "link"}
+    assert set(row) == {"id", "title", "image", "video", "duration_s", "link", "views", "view_after_s"}  # views: BVTGC-220
     assert row["image"].startswith("http://testserver/media/ads/")
 
 

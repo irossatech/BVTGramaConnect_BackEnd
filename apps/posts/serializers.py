@@ -1,5 +1,7 @@
 """Post shapes from docs/api-contract.md, section 2 ("Post", "Media", "ReviewAction")."""
 
+from decimal import Decimal
+
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
@@ -440,6 +442,8 @@ class SettingsSerializer(serializers.Serializer):
     citizen_posts_per_day = serializers.IntegerField(min_value=0, max_value=1000)
     #: Banners a citizen's Home shows, newest first; 0 is no limit (BVTGC-92).
     ads_banner_limit = serializers.IntegerField(min_value=0, max_value=1000)
+    #: Seconds of a video ad a person must watch to be counted as a view (BVTGC-220).
+    ad_video_view_seconds = serializers.IntegerField(min_value=3, max_value=5)
     # The citizen wallet (BVTGC-129; contract section 21, "Settings").
     wallet_enabled = serializers.BooleanField()
     wallet_pilot_mandals = serializers.ListField(
@@ -461,8 +465,11 @@ class SettingsSerializer(serializers.Serializer):
     #: [{"days": 1 to 3,650, "points": 1 to 100,000}], at most 20, no repeated days; checked one by one in
     #: apps.wallet.stay_bonus.clean_steps, so an error names the step. Saved and returned sorted by days.
     stay_bonus_steps = serializers.ListField(child=StayStepSerializer(), allow_empty=True)
-    #: Only remembered for the console's "Fill points": the server never pays from them.
-    stay_bonus_multiplier = serializers.IntegerField(min_value=1, max_value=5)
+    #: Only remembered for the console's "Fill points": the server never pays from them. The multiplier takes up to
+    #: three decimals (1.5, 2.25, 1.125), 1 to 5; more decimals, or outside the range, is 400 on the field.
+    stay_bonus_multiplier = serializers.DecimalField(
+        max_digits=4, decimal_places=3, min_value=Decimal("1"), max_value=Decimal("5"), coerce_to_string=False
+    )
     stay_bonus_max_points = serializers.IntegerField(min_value=0, max_value=100_000, help_text="0 is no cap")
     #: true after the Super Admin agreed to a 409 stay_bonus_payout.
     confirm_stay_payout = serializers.BooleanField(write_only=True, required=False)

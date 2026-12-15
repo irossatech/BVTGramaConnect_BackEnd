@@ -89,7 +89,8 @@
     "results[].starts_on": "string?",
     "results[].title": "string",
     "results[].updated_at": "string",
-    "results[].video": "string"
+    "results[].video": "string",
+    "results[].views": "integer"
    }
   }
  },
@@ -109,7 +110,8 @@
     "starts_on": "string?",
     "title": "string",
     "updated_at": "string",
-    "video": "string"
+    "video": "string",
+    "views": "integer"
    }
   }
  },
@@ -457,6 +459,7 @@
   "required": [],
   "responses": {
    "200": {
+    "ad_video_view_seconds": "integer",
     "admin_posts_auto_publish": "boolean",
     "ads_banner_limit": "integer",
     "citizen_posts_per_day": "integer",
@@ -472,7 +475,7 @@
     "review_first_decision_wins": "boolean",
     "stay_bonus_enabled": "boolean",
     "stay_bonus_max_points": "integer",
-    "stay_bonus_multiplier": "integer",
+    "stay_bonus_multiplier": "number",
     "stay_bonus_steps": "array<object>",
     "stay_bonus_steps[].days": "integer",
     "stay_bonus_steps[].points": "integer",
@@ -576,7 +579,9 @@
     "[].image": "string",
     "[].link": "string",
     "[].title": "string",
-    "[].video": "string"
+    "[].video": "string",
+    "[].view_after_s": "integer",
+    "[].views": "integer"
    }
   }
  },
@@ -1602,7 +1607,8 @@
     "starts_on": "string?",
     "title": "string",
     "updated_at": "string",
-    "video": "string"
+    "video": "string",
+    "views": "integer"
    }
   }
  },
@@ -1791,6 +1797,7 @@
  },
  "PATCH /api/v1/admin/settings/": {
   "request": {
+   "ad_video_view_seconds": "integer",
    "ads_banner_limit": "integer",
    "citizen_posts_per_day": "integer",
    "confirm_stay_payout": "boolean",
@@ -1804,7 +1811,7 @@
    "review_escalation_hours": "integer",
    "stay_bonus_enabled": "boolean",
    "stay_bonus_max_points": "integer",
-   "stay_bonus_multiplier": "integer",
+   "stay_bonus_multiplier": "number",
    "stay_bonus_steps": "array<object>",
    "stay_bonus_steps[].days": "integer",
    "stay_bonus_steps[].points": "integer",
@@ -1816,6 +1823,7 @@
   "required": [],
   "responses": {
    "200": {
+    "ad_video_view_seconds": "integer",
     "admin_posts_auto_publish": "boolean",
     "ads_banner_limit": "integer",
     "citizen_posts_per_day": "integer",
@@ -1831,7 +1839,7 @@
     "review_first_decision_wins": "boolean",
     "stay_bonus_enabled": "boolean",
     "stay_bonus_max_points": "integer",
-    "stay_bonus_multiplier": "integer",
+    "stay_bonus_multiplier": "number",
     "stay_bonus_steps": "array<object>",
     "stay_bonus_steps[].days": "integer",
     "stay_bonus_steps[].points": "integer",
@@ -2235,7 +2243,8 @@
     "starts_on": "string?",
     "title": "string",
     "updated_at": "string",
-    "video": "string"
+    "video": "string",
+    "views": "integer"
    }
   }
  },
@@ -2723,6 +2732,18 @@
     "confirmed_points": "integer",
     "held_points": "integer",
     "next_release_at": "string?"
+   }
+  }
+ },
+ "POST /api/v1/ads/{id}/view/": {
+  "request": {
+   "watched_s": "integer?"
+  },
+  "required": [],
+  "responses": {
+   "200": {
+    "counted": "boolean",
+    "views": "integer"
    }
   }
  },

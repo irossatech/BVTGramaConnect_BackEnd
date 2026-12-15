@@ -103,6 +103,8 @@ RUNTIME_SETTINGS = {
     "CITIZEN_POSTS_PER_DAY": int,
     #: Banners on a citizen's Home: 0 = no limit, N = at most N (BVTGC-92).
     "ADS_PUBLIC_LIMIT": int,
+    #: Seconds of a video ad a person must watch to be counted (BVTGC-220).
+    "AD_VIDEO_VIEW_SECONDS": int,
     # The citizen wallet (BVTGC-129, contract section 21 "Settings"): the switch, the pilot mandals and the
     # reward rules. Read where they are used, so a change in the console applies to the next sign-up or decision.
     "WALLET_ENABLED": bool,
@@ -118,7 +120,7 @@ RUNTIME_SETTINGS = {
     # The stay-active bonus (BVTGC-217).
     "STAY_BONUS_ENABLED": bool,
     "STAY_BONUS_STEPS": list,
-    "STAY_BONUS_MULTIPLIER": int,
+    "STAY_BONUS_MULTIPLIER": float,  # up to three decimals
     "STAY_BONUS_MAX_POINTS": int,
 }
 

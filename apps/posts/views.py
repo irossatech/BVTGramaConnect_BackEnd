@@ -674,9 +674,17 @@ def wallet_setting(key: str):
         from apps.wallet.stay_bonus import steps
 
         return steps()
+    if key == "STAY_BONUS_MULTIPLIER":
+        return multiplier_number(value)
     if key == "WALLET_PILOT_MANDALS":
         return sorted({int(item) for item in (value or [])})
     return int(value)
+
+
+def multiplier_number(value):
+    """The stay-active bonus multiplier as a JSON number with at most three decimals: 2, 1.5, 1.125."""
+    number = round(float(value), 3)
+    return int(number) if number == int(number) else number
 
 
 def _wallet_changes(validated: dict) -> dict:
@@ -701,6 +709,8 @@ def _wallet_changes(validated: dict) -> dict:
         raise ApiError("validation_error", message, fields={"referral_active_days": [message]})
     if "STAY_BONUS_STEPS" in changes:
         changes["STAY_BONUS_STEPS"] = stay_bonus.clean_steps(changes["STAY_BONUS_STEPS"])
+    if "STAY_BONUS_MULTIPLIER" in changes:  # a Decimal is not JSON: kept as a number with three decimals at most
+        changes["STAY_BONUS_MULTIPLIER"] = multiplier_number(changes["STAY_BONUS_MULTIPLIER"])
     stay_bonus.check_payout(changes, bool(validated.get("confirm_stay_payout")))
     return changes
 
@@ -713,6 +723,7 @@ def current_settings() -> dict:
         "languages": {"te": True, "en": bool(services.runtime("LANGUAGE_EN_ENABLED"))},
         "citizen_posts_per_day": int(services.runtime("CITIZEN_POSTS_PER_DAY")),
         "ads_banner_limit": int(services.runtime("ADS_PUBLIC_LIMIT")),  # 0 = no limit (BVTGC-92)
+        "ad_video_view_seconds": int(services.runtime("AD_VIDEO_VIEW_SECONDS")),  # BVTGC-220
         **{field: wallet_setting(key) for field, key in WALLET_SETTINGS.items()},
         "admin_posts_auto_publish": settings.ADMIN_POSTS_AUTO_PUBLISH,
         "review_first_decision_wins": settings.REVIEW_FIRST_DECISION_WINS,
@@ -744,6 +755,8 @@ class AdminSettingsView(APIView):
             changes["CITIZEN_POSTS_PER_DAY"] = data.validated_data["citizen_posts_per_day"]
         if "ads_banner_limit" in data.validated_data:
             changes["ADS_PUBLIC_LIMIT"] = data.validated_data["ads_banner_limit"]
+        if "ad_video_view_seconds" in data.validated_data:
+            changes["AD_VIDEO_VIEW_SECONDS"] = data.validated_data["ad_video_view_seconds"]
         changes.update(_wallet_changes(data.validated_data))
         languages = data.validated_data.get("languages")
         if languages is not None:
