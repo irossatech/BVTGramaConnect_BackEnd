@@ -442,8 +442,12 @@ class SettingsSerializer(serializers.Serializer):
     citizen_posts_per_day = serializers.IntegerField(min_value=0, max_value=1000)
     #: Banners a citizen's Home shows, newest first; 0 is no limit (BVTGC-92).
     ads_banner_limit = serializers.IntegerField(min_value=0, max_value=1000)
-    #: Seconds of a video ad a person must watch to be counted as a view (BVTGC-220).
-    ad_video_view_seconds = serializers.IntegerField(min_value=3, max_value=5)
+    #: Seconds of a video ad a person must watch to be counted as a view (BVTGC-220), within
+    #: AD_VIDEO_VIEW_SECONDS_MIN..MAX (1 to 60 by default; owner's request of 2026-12-15).
+    ad_video_view_seconds = serializers.IntegerField()
+    #: The range above, read-only: the console's and the app's box use it.
+    ad_video_view_seconds_min = serializers.IntegerField(read_only=True)
+    ad_video_view_seconds_max = serializers.IntegerField(read_only=True)
     # The citizen wallet (BVTGC-129; contract section 21, "Settings").
     wallet_enabled = serializers.BooleanField()
     wallet_pilot_mandals = serializers.ListField(
@@ -477,3 +481,9 @@ class SettingsSerializer(serializers.Serializer):
     review_first_decision_wins = serializers.BooleanField(read_only=True)
     super_admin_can_post = serializers.BooleanField(read_only=True)
     max_photos_per_post = serializers.IntegerField(read_only=True, default=settings.MAX_PHOTOS_PER_POST)
+
+    def validate_ad_video_view_seconds(self, value):
+        low, high = settings.AD_VIDEO_VIEW_SECONDS_MIN, settings.AD_VIDEO_VIEW_SECONDS_MAX
+        if not low <= value <= high:
+            raise serializers.ValidationError(_("From %(a)d to %(b)d seconds.") % {"a": low, "b": high})
+        return value
