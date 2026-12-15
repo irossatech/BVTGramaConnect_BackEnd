@@ -224,14 +224,26 @@ def test_the_server_pays_the_stored_points_not_the_multiplier(invited, wallet_on
 
 
 @pytest.mark.skipif(connection.vendor == "sqlite", reason="SQLite has no concurrent writers")
+@pytest.mark.django_db(transaction=True)  # committed rows: each thread has its own connection
 def test_two_opens_at_once_pay_once(invited):  # pragma: no cover - real databases in CI
     at_days(invited, 6)
-    threads = [threading.Thread(target=record_active_day, args=(invited,)) for _ in range(2)]
+    errors = []
+
+    def open_app():
+        try:
+            record_active_day(CitizenAccount.objects.select_related("user").get(pk=invited.pk))
+        except Exception as exc:  # noqa: BLE001 - reported below
+            errors.append(exc)
+        finally:
+            connection.close()
+
+    threads = [threading.Thread(target=open_app) for _ in range(2)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join()
-    assert len(stay_entries(invited)) == 1
+    assert errors == []
+    assert len(stay_entries(invited)) == 1 and total(invited) == 7
 
 
 def test_a_retry_pays_once(invited):

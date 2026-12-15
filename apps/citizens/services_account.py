@@ -497,16 +497,20 @@ def reset_password(login: str, code: str, new_password: str, *, via: str = "citi
 def record_active_day(account: CitizenAccount) -> None:
     """One row per India date the app is used with the account (the referral active rule): opening the app
     (GET citizen/account/), and since BVTGC-154 a login and a password reset; finish_signup writes the
-    sign-up day itself. The first of a day also sets last_active_at. Cheap: get_or_create on the unique pair."""
+    sign-up day itself. The first of a day also sets last_active_at and the stay-active count; then due steps are paid."""
     from apps.wallet import stay_bonus
 
-    with transaction.atomic():
-        _row, created = CitizenActiveDay.objects.get_or_create(account=account, day=timezone.localdate())
-        if created:
+    # The day's row, the last-active time and the lifetime count in one short transaction. Two opens at once: the
+    # unique (account, day) pair lets one insert win; the other rolls back and counts nothing (BVTGC-217).
+    try:
+        with transaction.atomic():
+            CitizenActiveDay.objects.create(account=account, day=timezone.localdate())
             CitizenAccount.objects.filter(pk=account.pk).update(last_active_at=timezone.now())
             stay_bonus.add_day(account)  # the lifetime count of the stay-active bonus (BVTGC-217)
-        # Every open, not only the first of a day: steps due while the bonus was paused are paid on the next one.
-        stay_bonus.pay_due(account)
+    except IntegrityError:
+        pass  # already recorded today
+    # Every open, not only the first of a day: steps due while the bonus was paused are paid on the next one.
+    stay_bonus.pay_due(account)
 
 
 def _check_own_password(account: CitizenAccount, password: str) -> None:
