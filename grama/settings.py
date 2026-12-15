@@ -868,7 +868,7 @@ STAY_BONUS_STEPS = [
     {"days": 7, "points": 40}, {"days": 15, "points": 80}, {"days": 30, "points": 160},
     {"days": 60, "points": 320}, {"days": 90, "points": 640}, {"days": 180, "points": 1280},
 ]
-STAY_BONUS_MULTIPLIER = env.int("STAY_BONUS_MULTIPLIER", default=2)
+STAY_BONUS_MULTIPLIER = env.float("STAY_BONUS_MULTIPLIER", default=2)  # 1 to 5, up to three decimals
 STAY_BONUS_MAX_POINTS = env.int("STAY_BONUS_MAX_POINTS", default=2000)
 # The launch date (India date, YYYY-MM-DD): active days before it are not counted, so nobody is paid several steps
 # on launch day. Empty: counting starts when this code is deployed (every count starts at 0, no backfill).

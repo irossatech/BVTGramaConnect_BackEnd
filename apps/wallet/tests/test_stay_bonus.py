@@ -384,12 +384,33 @@ def test_bad_steps_save_nothing(admin, english, steps, words):
 
 
 @pytest.mark.parametrize("change", [
-    {"stay_bonus_multiplier": 0}, {"stay_bonus_multiplier": 6},
+    {"stay_bonus_multiplier": 0}, {"stay_bonus_multiplier": 0.5}, {"stay_bonus_multiplier": 0.999},
+    {"stay_bonus_multiplier": 5.001}, {"stay_bonus_multiplier": 5.1}, {"stay_bonus_multiplier": 6},
+    {"stay_bonus_multiplier": 1.1255}, {"stay_bonus_multiplier": "abc"}, {"stay_bonus_multiplier": None},
     {"stay_bonus_max_points": -1}, {"stay_bonus_max_points": 100_001},
 ])
 def test_fill_points_values_out_of_range(admin, change):
     response = admin.patch(SETTINGS, change, format="json")
     assert response.status_code == 400 and set(response.json()["error"]["fields"]) == set(change)
+    assert admin.get(SETTINGS).json()["stay_bonus_multiplier"] == 2  # nothing saved
+
+
+@pytest.mark.parametrize("sent, shown", [
+    (1, 1), (5, 5), (1.5, 1.5), (2.25, 2.25), (1.125, 1.125), (4.999, 4.999), ("3.75", 3.75), (2.0, 2), ("2.500", 2.5),
+])
+def test_the_multiplier_takes_up_to_three_decimals(admin, sent, shown):
+    response = admin.patch(SETTINGS, {"stay_bonus_multiplier": sent}, format="json")
+    assert response.status_code == 200, response.json()
+    assert response.json()["stay_bonus_multiplier"] == shown
+    assert admin.get(SETTINGS).json()["stay_bonus_multiplier"] == shown
+
+
+def test_a_decimal_multiplier_changes_no_points_and_pays_nobody(admin, invited):
+    at_days(invited, 40)  # past three steps, none paid yet
+    response = admin.patch(SETTINGS, {"stay_bonus_multiplier": 1.125}, format="json")
+    assert response.status_code == 200  # no 409 stay_bonus_payout
+    assert response.json()["stay_bonus_steps"] == DEFAULT_STEPS
+    assert stay_entries(invited) == []
 
 
 def test_a_change_that_pays_at_once_asks_first(admin, invited, world):
