@@ -422,6 +422,17 @@ class TargetsCheckResultSerializer(serializers.Serializer):
     publishes_at_once = serializers.BooleanField()
 
 
+class StayStepSerializer(serializers.Serializer):
+    """One stay-active bonus step (BVTGC-217). Only describes the shape: the values are checked in
+    apps.wallet.stay_bonus.clean_steps, whose errors name the step."""
+
+    days = serializers.IntegerField(min_value=1, max_value=3650)
+    points = serializers.IntegerField(min_value=1, max_value=100_000)
+
+    def to_internal_value(self, data):
+        return data  # checked whole by clean_steps
+
+
 class SettingsSerializer(serializers.Serializer):
     review_escalation_hours = serializers.IntegerField(min_value=6, max_value=168)
     languages = serializers.DictField(child=serializers.BooleanField())
@@ -445,6 +456,16 @@ class SettingsSerializer(serializers.Serializer):
     #: An official's reward = this × referral_reward_points (2026-12-12; was fixed at 2, OW7).
     official_referral_multiplier = serializers.IntegerField(min_value=1, max_value=10)
     welcome_bonuses_per_phone = serializers.IntegerField(min_value=0, max_value=10)
+    # The stay-active bonus (BVTGC-217; contract section 21, "Stay-active bonus").
+    stay_bonus_enabled = serializers.BooleanField()
+    #: [{"days": 1 to 3,650, "points": 1 to 100,000}], at most 20, no repeated days; checked one by one in
+    #: apps.wallet.stay_bonus.clean_steps, so an error names the step. Saved and returned sorted by days.
+    stay_bonus_steps = serializers.ListField(child=StayStepSerializer(), allow_empty=True)
+    #: Only remembered for the console's "Fill points": the server never pays from them.
+    stay_bonus_multiplier = serializers.IntegerField(min_value=1, max_value=5)
+    stay_bonus_max_points = serializers.IntegerField(min_value=0, max_value=100_000, help_text="0 is no cap")
+    #: true after the Super Admin agreed to a 409 stay_bonus_payout.
+    confirm_stay_payout = serializers.BooleanField(write_only=True, required=False)
     admin_posts_auto_publish = serializers.BooleanField(read_only=True)
     review_first_decision_wins = serializers.BooleanField(read_only=True)
     super_admin_can_post = serializers.BooleanField(read_only=True)

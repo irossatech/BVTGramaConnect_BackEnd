@@ -130,6 +130,9 @@ class CitizenAccount(models.Model):
     #: Set when the later stage confirms the number with a WhatsApp or SMS code (D17); a change clears it.
     mobile_verified_at = models.DateTimeField(null=True, blank=True)
     last_active_at = models.DateTimeField(null=True, blank=True)
+    #: Lifetime days the app was used with the account, from STAY_BONUS_START on (BVTGC-217): what the stay-active
+    #: bonus steps count. Raised with F() when a new CitizenActiveDay row is made; not while blocked. Never backfilled.
+    active_days_total = models.PositiveIntegerField(default=0)
     referral_code = models.CharField(max_length=8, unique=True)
     #: Keyed hash of the Android ID of the phone used at sign-up: the welcome bonus limit per phone (D10).
     signup_android_id_hash = models.CharField(max_length=64, blank=True, db_index=True)

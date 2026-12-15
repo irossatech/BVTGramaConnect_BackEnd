@@ -112,6 +112,7 @@
     {"method": "POST", "path": "admin/citizen-accounts/find/", "profile": "super_admin", "allow": 400, "body": "empty", "contract": "section 21"},
     {"method": "GET", "path": "admin/referrals/", "profile": "super_admin", "contract": "section 21"},
     {"method": "GET", "path": "admin/wallet/entries/", "profile": "super_admin", "contract": "section 21 (FR-33)"},
+    {"method": "GET", "path": "admin/wallet/stay-bonus/summary/", "profile": "super_admin", "contract": "section 21: stay-active bonus (BVTGC-217)"},
     {"method": "GET", "path": "admin/official-wallets/", "profile": "super_admin", "contract": "section 21: officials' wallets"},
     {"method": "GET", "path": "admin/wallet/export/", "profile": "super_admin", "allow": 400, "contract": "section 21: needs from and to"},
 

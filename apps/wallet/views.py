@@ -12,9 +12,9 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import HasPerm
 from apps.citizens.services_account import require_wallet
 
-from . import services
+from . import services, stay_bonus
 from .models import Referral, WalletEntry
-from .serializers import MyReferralSerializer, WalletEntrySerializer
+from .serializers import MyReferralSerializer, StayBonusSerializer, WalletEntrySerializer
 
 
 def check_official_wallet(user) -> None:
@@ -53,6 +53,7 @@ class WalletView(APIView):
                 "confirmed_points": serializers.IntegerField(),
                 "held_points": serializers.IntegerField(),
                 "next_release_at": serializers.DateTimeField(allow_null=True),
+                "stay_bonus": StayBonusSerializer(allow_null=True),
                 "next": serializers.CharField(allow_null=True),
                 "previous": serializers.CharField(allow_null=True),
                 "results": WalletEntrySerializer(many=True),
@@ -68,6 +69,7 @@ class WalletView(APIView):
         return Response(
             {
                 **services.summary(wallet),
+                "stay_bonus": stay_bonus.card(request.user),  # BVTGC-217; null for officials and the not invited
                 "next": paginator.get_next_link(),
                 "previous": paginator.get_previous_link(),
                 "results": WalletEntrySerializer(page, many=True).data,

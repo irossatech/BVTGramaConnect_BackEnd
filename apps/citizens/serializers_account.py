@@ -196,6 +196,8 @@ class CitizenAccountRowSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["active", "blocked", "deleted"])
     created_at = serializers.DateTimeField()
     last_active_at = serializers.DateTimeField(allow_null=True)
+    #: Lifetime days the app was used, for the stay-active bonus (BVTGC-217).
+    active_days_total = serializers.IntegerField()
     deleted_at = serializers.DateTimeField(allow_null=True)
     allowed_actions = serializers.ListField(child=serializers.CharField())
 
@@ -224,6 +226,7 @@ class CitizenAccountRowSerializer(serializers.Serializer):
             "status": status_of(account),
             "created_at": account.created_at,
             "last_active_at": account.last_active_at,
+            "active_days_total": account.active_days_total,
             "deleted_at": account.deleted_at,
             "allowed_actions": allowed_actions(account, can_adjust=self.context.get("can_adjust", False)),
         }

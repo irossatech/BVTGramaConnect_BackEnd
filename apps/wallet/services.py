@@ -1,8 +1,8 @@
 """The only writer of referrals and wallet entries (BVTGC-126; requirements D3, D10, FR-17 to FR-29).
 
 A referral starts at sign-up (apps.citizens.services_account.finish_signup), inside the same transaction
-that makes the account: PENDING, with up to two HELD entries, the referrer's reward and the new citizen's
-welcome bonus. Points that the family rules (D10) do not pay are kept as CANCELLED entries with a reason,
+that makes the account: PENDING, with the referrer's reward HELD and the new citizen's welcome bonus CONFIRMED at
+once (BVTGC-217; it was held until the referral was decided before). A rejected referral keeps the welcome bonus. Points that the family rules (D10) do not pay are kept as CANCELLED entries with a reason,
 so each wallet's history says why. The hourly job confirms or rejects every PENDING referral past its hold;
 a Super Admin may decide one earlier (BVTGC-128). Each decision is one conditional UPDATE on the
 referral's status, so the first decision wins on any database; the entries and the wallet's cache move in
@@ -172,7 +172,8 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
                 reason_key = "welcome_limit"
         _add_entry(
             referee.wallet, points=welcome, kind=WalletEntry.Kind.WELCOME_BONUS,
-            status=WalletEntry.Status.CANCELLED if reason_key else WalletEntry.Status.HELD,
+            # Granted at once, confirmed, not held (BVTGC-217); a rejected referral keeps it.
+            status=WalletEntry.Status.CANCELLED if reason_key else WalletEntry.Status.CONFIRMED,
             reason_key=reason_key, referral=referral, key=f"ref:{referral.id}:welcome",
         )
     record(

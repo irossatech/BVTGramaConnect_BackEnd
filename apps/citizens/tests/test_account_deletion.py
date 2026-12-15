@@ -194,8 +194,9 @@ def test_confirmed_points_stay_and_waiting_referrals_end_on_both_sides(world, ci
         (K.REFERRAL_REWARD, 50, S.CANCELLED, "deleted"),
     ])
     assert cache(citizen) == (0, 50)
-    assert entries(waiting_friend) == [(K.WELCOME_BONUS, 20, S.CANCELLED, "deleted")]
-    assert cache(waiting_friend) == (0, 0) and cache(done_friend) == (0, 20)
+    # The friend keeps the welcome bonus paid at sign-up (BVTGC-217).
+    assert entries(waiting_friend) == [(K.WELCOME_BONUS, 20, S.CONFIRMED, "")]
+    assert cache(waiting_friend) == (0, 20) and cache(done_friend) == (0, 20)
     assert wallet.check_wallets() == 0
 
 
@@ -206,7 +207,7 @@ def test_the_new_citizen_deleting_ends_the_referrers_hold(world, citizen):
     referral.refresh_from_db()
     assert (referral.status, referral.reason_key) == (Referral.Status.REJECTED, "deleted")
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.CANCELLED, "deleted")]
-    assert cache(referrer) == (0, 0) and cache(citizen) == (0, 0)
+    assert cache(referrer) == (0, 0) and cache(citizen) == (0, 20)  # confirmed entries stay (BVTGC-217)
     assert wallet.check_wallets() == 0
 
 

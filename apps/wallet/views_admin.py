@@ -7,6 +7,7 @@ GET  /api/v1/admin/wallets/{account_id}/            wallet.view_wallets: one cit
 GET  /api/v1/admin/wallet/entries/                  wallet.view_wallets: every entry, with the export's filters (BVTGC-151)
 POST /api/v1/admin/wallets/{account_id}/adjust/     wallet.adjust_points: {points, reason}; 409 not_enough_points
 GET  /api/v1/admin/wallet/export/?type=referrals|entries&format=csv   wallet.view_wallets
+GET  /api/v1/admin/wallet/stay-bonus/summary/       wallet.view_wallets: citizens per step, points this month (BVTGC-217)
 
 Today only the Super Admin holds these permissions, over the whole platform. They work while the wallet is
 off too. Nothing here shows a full number or email: names, the last 4 digits and masked emails only.
@@ -285,6 +286,31 @@ class OfficialWalletsView(APIView):
         return paginator.get_paginated_response(
             OfficialWalletRowSerializer(page, many=True, context={"can_adjust": can_adjust}).data
         )
+
+
+class StayBonusSummaryView(APIView):
+    """The console's stay-active bonus settings (BVTGC-217): how many citizens were paid each current step, and the
+    points paid this India month."""
+
+    permission_classes = only(VIEW, gettext_lazy("Only the Super Admin can see citizens' wallets."))
+
+    @extend_schema(
+        summary="Super Admin: the stay-active bonus, citizens paid each step and the points paid this month",
+        responses=inline_serializer(
+            "StayBonusSummary",
+            {
+                "steps": inline_serializer(
+                    "StayBonusReached", {"days": serializers.IntegerField(), "citizens": serializers.IntegerField()},
+                    many=True,
+                ),
+                "points_this_month": serializers.IntegerField(),
+            },
+        ),
+    )
+    def get(self, request):
+        from .stay_bonus import admin_summary
+
+        return Response(admin_summary())
 
 
 class WalletEntriesView(APIView):

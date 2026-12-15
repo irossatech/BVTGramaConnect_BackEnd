@@ -132,6 +132,7 @@ ACTION_LABELS = {
     "referral.rejected": _("did not confirm a referral"),
     "wallet.mismatch": _("found a wallet whose balance differs from its history"),
     "wallet.adjusted": _("corrected a citizen's points"),
+    "wallet.stay_bonus": _("paid a citizen stay-active bonus points"),
     # Reports and delivery
     "report.exported": _("exported a report"),
     "email.failed": _("email not delivered"),

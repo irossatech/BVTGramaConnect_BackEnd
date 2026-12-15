@@ -172,6 +172,17 @@ DEFAULTS = [
         "variables": ["points", "reason"],
         "editable": True,
     },
+    {
+        "key": "stay_bonus",
+        "name_te": "యాక్టివ్ బోనస్",
+        "name_en": "Stay-active bonus",
+        "channel": "push",
+        "recipient": "wallet",
+        "text_te": "యాప్‌ను వాడుతూ ఉన్నందుకు {points} బోనస్ పాయింట్లు మీ వాలెట్‌లో చేరాయి.",
+        "text_en": "{points} bonus points are in your wallet for staying active on the app.",
+        "variables": ["points", "steps"],
+        "editable": True,
+    },
 ]
 
 BY_KEY = {item["key"]: item for item in DEFAULTS}

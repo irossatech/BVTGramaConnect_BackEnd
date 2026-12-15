@@ -658,21 +658,32 @@ WALLET_SETTINGS = {
     "official_referrals_per_month": "OFFICIAL_REFERRALS_PER_MONTH",
     "official_referral_multiplier": "OFFICIAL_REFERRAL_MULTIPLIER",
     "welcome_bonuses_per_phone": "WELCOME_BONUSES_PER_PHONE",
+    # The stay-active bonus (BVTGC-217).
+    "stay_bonus_enabled": "STAY_BONUS_ENABLED",
+    "stay_bonus_steps": "STAY_BONUS_STEPS",
+    "stay_bonus_multiplier": "STAY_BONUS_MULTIPLIER",
+    "stay_bonus_max_points": "STAY_BONUS_MAX_POINTS",
 }
 
 
 def wallet_setting(key: str):
     value = services.runtime(key)
-    if key == "WALLET_ENABLED":
+    if key in ("WALLET_ENABLED", "STAY_BONUS_ENABLED"):
         return bool(value)
+    if key == "STAY_BONUS_STEPS":
+        from apps.wallet.stay_bonus import steps
+
+        return steps()
     if key == "WALLET_PILOT_MANDALS":
         return sorted({int(item) for item in (value or [])})
     return int(value)
 
 
 def _wallet_changes(validated: dict) -> dict:
-    """The wallet settings in a PATCH, checked against each other and the map; 400 validation_error."""
+    """The wallet settings in a PATCH, checked against each other and the map; 400 validation_error. A change that
+    would pay stay-active bonus steps at once answers 409 stay_bonus_payout unless confirm_stay_payout is true."""
     from apps.geography.models import Mandal
+    from apps.wallet import stay_bonus
 
     changes = {key: validated[field] for field, key in WALLET_SETTINGS.items() if field in validated}
     if "WALLET_PILOT_MANDALS" in changes:
@@ -688,6 +699,9 @@ def _wallet_changes(validated: dict) -> dict:
     if active > hold:
         message = _("The active days cannot be more than the days points are held (%(n)d).") % {"n": hold}
         raise ApiError("validation_error", message, fields={"referral_active_days": [message]})
+    if "STAY_BONUS_STEPS" in changes:
+        changes["STAY_BONUS_STEPS"] = stay_bonus.clean_steps(changes["STAY_BONUS_STEPS"])
+    stay_bonus.check_payout(changes, bool(validated.get("confirm_stay_payout")))
     return changes
 
 

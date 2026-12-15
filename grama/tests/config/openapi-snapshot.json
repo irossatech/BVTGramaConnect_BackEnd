@@ -154,6 +154,7 @@
   "required": [],
   "responses": {
    "200": {
+    "[].active_days_total": "integer",
     "[].allowed_actions": "array<string>",
     "[].confirmed_points": "integer",
     "[].created_at": "string",
@@ -469,6 +470,12 @@
     "referrals_per_month": "integer",
     "review_escalation_hours": "integer",
     "review_first_decision_wins": "boolean",
+    "stay_bonus_enabled": "boolean",
+    "stay_bonus_max_points": "integer",
+    "stay_bonus_multiplier": "integer",
+    "stay_bonus_steps": "array<object>",
+    "stay_bonus_steps[].days": "integer",
+    "stay_bonus_steps[].points": "integer",
     "super_admin_can_post": "boolean",
     "wallet_enabled": "boolean",
     "wallet_pilot_mandals": "array<integer>",
@@ -496,6 +503,7 @@
     "[].citizen": "object",
     "[].created_at": "string",
     "[].created_by": "object?",
+    "[].days": "integer?",
     "[].decided_at": "string?",
     "[].hold_key": "any|string",
     "[].id": "string",
@@ -516,6 +524,18 @@
    "200": {}
   }
  },
+ "GET /api/v1/admin/wallet/stay-bonus/summary/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "points_this_month": "integer",
+    "steps": "array<object>",
+    "steps[].citizens": "integer",
+    "steps[].days": "integer"
+   }
+  }
+ },
  "GET /api/v1/admin/wallets/{account_id}/": {
   "request": {},
   "required": [],
@@ -532,6 +552,7 @@
     "results[].active_days_needed": "integer?",
     "results[].created_at": "string",
     "results[].created_by": "object?",
+    "results[].days": "integer?",
     "results[].decided_at": "string?",
     "results[].hold_key": "any|string",
     "results[].id": "string",
@@ -1520,6 +1541,7 @@
     "results[].active_days": "integer?",
     "results[].active_days_needed": "integer?",
     "results[].created_at": "string",
+    "results[].days": "integer?",
     "results[].decided_at": "string?",
     "results[].hold_key": "any|string",
     "results[].id": "string",
@@ -1528,7 +1550,8 @@
     "results[].reason": "string?",
     "results[].reason_key": "string",
     "results[].release_at": "string?",
-    "results[].status": "string"
+    "results[].status": "string",
+    "stay_bonus": "object"
    }
   }
  },
@@ -1770,6 +1793,7 @@
   "request": {
    "ads_banner_limit": "integer",
    "citizen_posts_per_day": "integer",
+   "confirm_stay_payout": "boolean",
    "languages": "object",
    "official_referral_multiplier": "integer",
    "official_referrals_per_month": "integer",
@@ -1778,6 +1802,12 @@
    "referral_reward_points": "integer",
    "referrals_per_month": "integer",
    "review_escalation_hours": "integer",
+   "stay_bonus_enabled": "boolean",
+   "stay_bonus_max_points": "integer",
+   "stay_bonus_multiplier": "integer",
+   "stay_bonus_steps": "array<object>",
+   "stay_bonus_steps[].days": "integer",
+   "stay_bonus_steps[].points": "integer",
    "wallet_enabled": "boolean",
    "wallet_pilot_mandals": "array<integer>",
    "welcome_bonus_points": "integer",
@@ -1799,6 +1829,12 @@
     "referrals_per_month": "integer",
     "review_escalation_hours": "integer",
     "review_first_decision_wins": "boolean",
+    "stay_bonus_enabled": "boolean",
+    "stay_bonus_max_points": "integer",
+    "stay_bonus_multiplier": "integer",
+    "stay_bonus_steps": "array<object>",
+    "stay_bonus_steps[].days": "integer",
+    "stay_bonus_steps[].points": "integer",
     "super_admin_can_post": "boolean",
     "wallet_enabled": "boolean",
     "wallet_pilot_mandals": "array<integer>",
@@ -2291,6 +2327,7 @@
   "responses": {
    "200": {
     "results": "array<object>",
+    "results[].active_days_total": "integer",
     "results[].allowed_actions": "array<string>",
     "results[].confirmed_points": "integer",
     "results[].created_at": "string",
@@ -2319,6 +2356,7 @@
   ],
   "responses": {
    "200": {
+    "active_days_total": "integer",
     "allowed_actions": "array<string>",
     "confirmed_points": "integer",
     "created_at": "string",
@@ -2347,6 +2385,7 @@
   ],
   "responses": {
    "200": {
+    "active_days_total": "integer",
     "allowed_actions": "array<string>",
     "confirmed_points": "integer",
     "created_at": "string",
@@ -2379,6 +2418,7 @@
   ],
   "responses": {
    "200": {
+    "active_days_total": "integer",
     "allowed_actions": "array<string>",
     "confirmed_points": "integer",
     "created_at": "string",
@@ -2409,6 +2449,7 @@
   ],
   "responses": {
    "200": {
+    "active_days_total": "integer",
     "allowed_actions": "array<string>",
     "confirmed_points": "integer",
     "created_at": "string",
@@ -2437,6 +2478,7 @@
   ],
   "responses": {
    "200": {
+    "active_days_total": "integer",
     "allowed_actions": "array<string>",
     "confirmed_points": "integer",
     "created_at": "string",

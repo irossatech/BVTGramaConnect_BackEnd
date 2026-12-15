@@ -243,37 +243,46 @@ def test_nothing_is_sent_when_the_sign_up_fails(pair, outbox, django_capture_on_
     assert outbox == [] and not Referral.objects.exists()
 
 
-def test_both_hear_their_confirmed_points_in_their_language(pair, outbox, django_capture_on_commit_callbacks):
+def test_the_inviter_hears_their_confirmed_points_in_their_language(pair, world, outbox, django_capture_on_commit_callbacks):
+    """BVTGC-217: the friend's welcome bonus is confirmed at sign-up, so only the inviter's held reward is decided."""
     referrer, friend = pair
     referral = services.start_referral(friend, referrer)
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(referral, confirm=True)
     sent = pushes(outbox)
     assert sent["tok-citizen-1"][0] == "మీ వాలెట్‌లో 50 పాయింట్లు నిర్ధారించబడ్డాయి."
-    assert sent["tok-citizen-2"][0] == "20 points are confirmed in your wallet."
-    assert sent["tok-citizen-2"][1] == {"type": "WALLET", "event": "points_confirmed", "referral_id": str(referral.id)}
+    assert sent["tok-citizen-1"][1] == {"type": "WALLET", "event": "points_confirmed", "referral_id": str(referral.id)}
+    User.objects.filter(pk=referrer.user_id).update(preferred_language="en")
+    outbox.clear()
+    other = services.start_referral(make_citizen(world, 5), referrer)
+    with django_capture_on_commit_callbacks(execute=True):
+        services.decide(other, confirm=True)
+    assert list(pushes(outbox).values())[0][0] == "50 points are confirmed in your wallet."
+    assert "tok-citizen-2" not in sent
 
 
 def test_not_confirmed_carries_the_reason_for_an_edited_text(pair, outbox, django_capture_on_commit_callbacks):
     referrer, friend = pair
     NotificationTemplate.objects.filter(key="points_not_confirmed").update(text_en="{points} points: {reason}")
     referral = services.start_referral(friend, referrer)
+    User.objects.filter(pk=referrer.user_id).update(preferred_language="en")
     Referral.objects.filter(pk=referral.pk).update(confirm_after=timezone.now() - timedelta(hours=1))
     with django_capture_on_commit_callbacks(execute=True):
         services.decide_due_referrals()
     sent = pushes(outbox)
-    assert sent["tok-citizen-2"][0] == "20 points: Not confirmed: the new citizen did not use the app on enough days."
-    assert sent["tok-citizen-1"][0] == "50 పాయింట్లు నిర్ధారించబడలేదు. కారణం మీ వాలెట్‌లో చూడండి."
+    assert sent["tok-citizen-1"][0] == "50 points: Not confirmed: the new citizen did not use the app on enough days."
     assert sent["tok-citizen-1"][1]["event"] == "points_not_confirmed"
+    assert "tok-citizen-2" not in sent  # the friend keeps the welcome bonus (BVTGC-217)
 
 
 def test_a_super_admins_rejection_sends_the_comment(pair, world, outbox, django_capture_on_commit_callbacks):
     referrer, friend = pair
     NotificationTemplate.objects.filter(key="points_not_confirmed").update(text_en="{reason}")
     referral = services.start_referral(friend, referrer)
+    User.objects.filter(pk=referrer.user_id).update(preferred_language="en")
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(referral, confirm=False, reason_key="rejected", by=world.users["super"], comment="Same family")
-    assert pushes(outbox)["tok-citizen-2"][0] == "Same family"
+    assert pushes(outbox)["tok-citizen-1"][0] == "Same family"
 
 
 def test_a_deleted_or_blocked_account_hears_nothing(pair, world, outbox, django_capture_on_commit_callbacks):
@@ -290,22 +299,23 @@ def test_a_deleted_or_blocked_account_hears_nothing(pair, world, outbox, django_
     other = services.start_referral(make_citizen(world, 4), blocked)
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(other, confirm=False, reason_key="blocked")
-    assert list(pushes(outbox)) == ["tok-citizen-4"]
+    # The blocked inviter hears nothing; the friend's welcome bonus was not held, so nothing is told (BVTGC-217).
+    assert list(pushes(outbox)) == []
     assert referral.pk  # the first referral was decided by the deletion
 
 
-def test_one_phone_family_only_the_welcome_bonus_is_told(world, settings, outbox, django_capture_on_commit_callbacks):
+def test_one_phone_family_nothing_is_held_so_nobody_is_told(world, settings, outbox, django_capture_on_commit_callbacks):
     settings.WALLET_ENABLED = True
     referrer, friend = make_citizen(world, 1, phone="family"), make_citizen(world, 2, phone="family")
     referral = services.start_referral(friend, referrer)  # the reward is CANCELLED at once (same_phone)
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(referral, confirm=True)
-    assert list(pushes(outbox)) == ["tok-citizen-2"]
+    assert list(pushes(outbox)) == []  # the welcome bonus was confirmed at sign-up (BVTGC-217)
 
 
 def test_the_texts_are_seeded_and_editable(admin):
     keys = set(NotificationTemplate.objects.filter(recipient="wallet").values_list("key", flat=True))
-    assert keys == {"referral_joined", "points_confirmed", "points_not_confirmed"}
+    assert keys == {"referral_joined", "points_confirmed", "points_not_confirmed", "stay_bonus"}
     bad = admin.patch("/api/v1/admin/notification-templates/referral_joined/",
                       {"text_te": "{points}", "text_en": "{points}"}, format="json")
     assert err(bad) == "validation_error"

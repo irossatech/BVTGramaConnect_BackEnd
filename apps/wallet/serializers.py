@@ -47,12 +47,14 @@ class WalletEntrySerializer(serializers.ModelSerializer):
     active_days = serializers.SerializerMethodField()
     active_days_needed = serializers.SerializerMethodField()
     hold_key = serializers.SerializerMethodField()
+    # BVTGC-217: a STAY_BONUS entry's step (its active days); null on every other entry.
+    days = serializers.SerializerMethodField()
 
     class Meta:
         model = WalletEntry
         fields = [
             "id", "points", "kind", "status", "reason_key", "reason", "created_at", "decided_at", "release_at",
-            "active_days", "active_days_needed", "hold_key",
+            "active_days", "active_days_needed", "hold_key", "days",
         ]
         list_serializer_class = _EntryList
 
@@ -82,6 +84,14 @@ class WalletEntrySerializer(serializers.ModelSerializer):
         progress = self._progress(entry)
         return progress["hold_key"] if progress else None
 
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_days(self, entry):
+        if entry.kind != WalletEntry.Kind.STAY_BONUS:
+            return None
+        from .stay_bonus import days_of
+
+        return days_of(entry.reason_key)
+
     def get_reason(self, entry) -> str | None:
         if entry.reason:
             return entry.reason
@@ -96,6 +106,27 @@ class WalletEntrySerializer(serializers.ModelSerializer):
         if entry.status != WalletEntry.Status.HELD or entry.referral_id is None:
             return None
         return serializers.DateTimeField().to_representation(entry.referral.confirm_after)
+
+
+class _StayStep(serializers.Serializer):
+    days = serializers.IntegerField()
+    points = serializers.IntegerField()
+    paid_at = serializers.DateTimeField(allow_null=True)
+
+
+class _StayNext(serializers.Serializer):
+    days = serializers.IntegerField()
+    points = serializers.IntegerField()
+    days_left = serializers.IntegerField()
+
+
+class StayBonusSerializer(serializers.Serializer):
+    """GET /wallet/'s "stay_bonus" (BVTGC-217): schema only; apps.wallet.stay_bonus.card builds it."""
+
+    enabled = serializers.BooleanField(help_text="false: paused (switched off, wallet off or outside the pilot)")
+    active_days = serializers.IntegerField()
+    steps = _StayStep(many=True)
+    next = _StayNext(allow_null=True, help_text="null after the last step")
 
 
 class MyReferralSerializer(serializers.ModelSerializer):

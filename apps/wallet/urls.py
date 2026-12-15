@@ -23,4 +23,7 @@ urlpatterns = [
     path("admin/wallets/<uuid:account_id>/adjust/", views_admin.AdjustWalletView.as_view(), name="admin-wallet-adjust"),
     path("admin/wallet/entries/", views_admin.WalletEntriesView.as_view(), name="admin-wallet-entries"),
     path("admin/wallet/export/", views_admin.WalletExportView.as_view(), name="admin-wallet-export"),
+    path(  # BVTGC-217
+        "admin/wallet/stay-bonus/summary/", views_admin.StayBonusSummaryView.as_view(), name="admin-stay-bonus-summary"
+    ),
 ]
