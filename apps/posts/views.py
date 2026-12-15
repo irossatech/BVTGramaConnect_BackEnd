@@ -713,6 +713,7 @@ def current_settings() -> dict:
         "languages": {"te": True, "en": bool(services.runtime("LANGUAGE_EN_ENABLED"))},
         "citizen_posts_per_day": int(services.runtime("CITIZEN_POSTS_PER_DAY")),
         "ads_banner_limit": int(services.runtime("ADS_PUBLIC_LIMIT")),  # 0 = no limit (BVTGC-92)
+        "ad_video_view_seconds": int(services.runtime("AD_VIDEO_VIEW_SECONDS")),  # BVTGC-220
         **{field: wallet_setting(key) for field, key in WALLET_SETTINGS.items()},
         "admin_posts_auto_publish": settings.ADMIN_POSTS_AUTO_PUBLISH,
         "review_first_decision_wins": settings.REVIEW_FIRST_DECISION_WINS,
@@ -744,6 +745,8 @@ class AdminSettingsView(APIView):
             changes["CITIZEN_POSTS_PER_DAY"] = data.validated_data["citizen_posts_per_day"]
         if "ads_banner_limit" in data.validated_data:
             changes["ADS_PUBLIC_LIMIT"] = data.validated_data["ads_banner_limit"]
+        if "ad_video_view_seconds" in data.validated_data:
+            changes["AD_VIDEO_VIEW_SECONDS"] = data.validated_data["ad_video_view_seconds"]
         changes.update(_wallet_changes(data.validated_data))
         languages = data.validated_data.get("languages")
         if languages is not None:

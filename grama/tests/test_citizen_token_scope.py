@@ -36,6 +36,7 @@ PUBLIC = {
     # Citizen phones (section 15) use X-Citizen-Token and ignore Authorization.
     "citizen/challenge/", "citizen/register/", "citizen/me/", "citizen/posts/", "citizen/service-requests/",
     "citizen/service-requests/<int:pk>/cancel/",
+    "ads/<int:pk>/view/",  # ad views (BVTGC-220)
 }
 #: Where the app sends the citizen's JWT (contract section 21).
 CITIZEN_JWT = {

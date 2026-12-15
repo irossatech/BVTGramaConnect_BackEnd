@@ -440,6 +440,8 @@ class SettingsSerializer(serializers.Serializer):
     citizen_posts_per_day = serializers.IntegerField(min_value=0, max_value=1000)
     #: Banners a citizen's Home shows, newest first; 0 is no limit (BVTGC-92).
     ads_banner_limit = serializers.IntegerField(min_value=0, max_value=1000)
+    #: Seconds of a video ad a person must watch to be counted as a view (BVTGC-220).
+    ad_video_view_seconds = serializers.IntegerField(min_value=3, max_value=5)
     # The citizen wallet (BVTGC-129; contract section 21, "Settings").
     wallet_enabled = serializers.BooleanField()
     wallet_pilot_mandals = serializers.ListField(

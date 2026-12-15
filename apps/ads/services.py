@@ -16,6 +16,7 @@
 - Writes check the area and the files first (ffprobe and ffmpeg never run
   inside a transaction), then save and audit in one transaction. Replaced or
   deleted files are removed after the commit.
+- Views (BVTGC-220): count_view() records one install that saw a live ad; Ad.views is a cache of those rows.
 """
 
 from __future__ import annotations
@@ -26,8 +27,8 @@ import warnings
 
 from django.conf import settings
 from django.core.files.base import ContentFile
-from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db import IntegrityError, transaction
+from django.db.models import F, Q, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -38,7 +39,7 @@ from apps.geography.models import AreaLevel
 from apps.posts.media import ALLOWED_FORMATS, MAX_PIXELS, PreparedVideo, media_budget, prepare_video
 from grama.exceptions import ApiError
 
-from .models import Ad
+from .models import Ad, AdView
 
 #: The largest Ad.duration_s a PositiveSmallIntegerField holds on SQLite, MySQL and PostgreSQL.
 DURATION_MAX_S = 32767
@@ -227,3 +228,37 @@ def for_village(village_id: int) -> QuerySet:
     )
     limit = banner_limit()
     return ads[:limit] if limit > 0 else ads
+
+
+# --- Views (BVTGC-220) ---------------------------------------------------------------------------------------
+
+def view_after_s() -> int:
+    """Seconds of a video ad a person must watch to be counted (ad_video_view_seconds, 3 to 5)."""
+    from apps.posts.services import runtime
+
+    return int(runtime("AD_VIDEO_VIEW_SECONDS"))
+
+
+def count_view(device, ad_id: int, watched_s) -> dict:
+    """POST /ads/<id>/view/: count this install once for a live ad of its village. {"views", "counted"};
+    counted is false when this install was already counted, so the app may retry. 404 for an unknown,
+    switched-off or ended ad, or another village's ad (or one beyond the banner limit); 400 when a video was
+    watched for too short a time."""
+    live = list(for_village(device.village_id).values_list("pk", flat=True))
+    if ad_id not in live:
+        raise ApiError("not_found", _("This ad is not shown here."), status=404)
+    ad = Ad.objects.get(pk=ad_id)
+    if ad.video:
+        needed = view_after_s()
+        if watched_s is None or watched_s < needed:
+            message = _("Watch at least %(n)d seconds of the video.") % {"n": needed}
+            raise ApiError("validation_error", message, fields={"watched_s": [message]})
+    counted = False
+    try:
+        with transaction.atomic():
+            AdView.objects.create(ad=ad, device=device)
+            Ad.objects.filter(pk=ad.pk).update(views=F("views") + 1)
+            counted = True
+    except IntegrityError:
+        pass  # this install was counted before, or by a call at the same moment
+    return {"views": Ad.objects.filter(pk=ad.pk).values_list("views", flat=True).first() or 0, "counted": counted}

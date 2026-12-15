@@ -543,6 +543,8 @@ REST_FRAMEWORK = {
         "transliterate": env.str("TRANSLITERATION_RATE", default="60/min"),
         # POST /me/device-id/ (officials' wallet, #23): the app sends it after login and at start.
         "device_id": env.str("OFFICIAL_DEVICE_ID_RATE", default="10/day"),
+        # POST /ads/<id>/view/ (BVTGC-220), per citizen app install.
+        "ad_view": env.str("AD_VIEW_RATE", default="120/hour"),
     },
 }
  
@@ -781,6 +783,11 @@ ADS_PUBLIC_LIMIT = env.int("ADS_PUBLIC_LIMIT", default=0)
 if ADS_PUBLIC_LIMIT < 0:
     raise ImproperlyConfigured("ADS_PUBLIC_LIMIT must be 0 (no limit) or more.")
 ADS_PUBLIC_MAX_AGE = env.int("ADS_PUBLIC_MAX_AGE", default=300)
+# Ad views (BVTGC-220): a video ad counts a person after this many seconds of watching (3 to 5; the Super Admin's
+# console setting ad_video_view_seconds). A picture counts as soon as it is shown.
+AD_VIDEO_VIEW_SECONDS = env.int("AD_VIDEO_VIEW_SECONDS", default=3)
+if not 3 <= AD_VIDEO_VIEW_SECONDS <= 5:
+    raise ImproperlyConfigured("AD_VIDEO_VIEW_SECONDS must be 3 to 5.")
  
 SITE_HELPLINES = env.json(
     "SITE_HELPLINES",
