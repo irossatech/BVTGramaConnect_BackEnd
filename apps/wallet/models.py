@@ -101,6 +101,8 @@ class WalletEntry(models.Model):
         REFERRAL_REWARD = "REFERRAL_REWARD"
         WELCOME_BONUS = "WELCOME_BONUS"
         ADJUSTMENT = "ADJUSTMENT"
+        #: BVTGC-217: one per step reached, always CONFIRMED; reason_key "stay_<days>", key "stay:<account>:<days>".
+        STAY_BONUS = "STAY_BONUS"
 
     class Status(models.TextChoices):
         HELD = "HELD"

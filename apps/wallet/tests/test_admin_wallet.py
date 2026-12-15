@@ -175,10 +175,12 @@ def test_rejecting_shows_the_comment_in_both_histories(admin, api, pair, english
     admin.post(f"{REFERRALS}{pair.id}/reject/", {"comment": "Same family, two phones"}, format="json")
     pair.refresh_from_db()
     assert (pair.status, pair.reason_key) == (Referral.Status.REJECTED, "rejected")
-    assert cache(pair.referrer.citizen_account) == (0, 0) and cache(pair.referee) == (0, 0)
-    for account in (pair.referrer.citizen_account, pair.referee):
-        entry = api(account.user).get("/api/v1/wallet/").json()["results"][0]
-        assert (entry["status"], entry["reason_key"], entry["reason"]) == ("CANCELLED", "rejected", "Same family, two phones")
+    # BVTGC-217: only the inviter's reward was held; the friend keeps the welcome bonus paid at sign-up.
+    assert cache(pair.referrer.citizen_account) == (0, 0) and cache(pair.referee) == (0, 20)
+    entry = api(pair.referrer).get("/api/v1/wallet/").json()["results"][0]
+    assert (entry["status"], entry["reason_key"], entry["reason"]) == ("CANCELLED", "rejected", "Same family, two phones")
+    entry = api(pair.referee.user).get("/api/v1/wallet/").json()["results"][0]
+    assert (entry["kind"], entry["status"]) == ("WELCOME_BONUS", "CONFIRMED")
     assert AuditLog.objects.get(action="referral.rejected").data["reason"] == "rejected"
 
 
@@ -327,6 +329,7 @@ def test_the_list_shows_every_entry_newest_first_without_full_details(admin, pai
     assert set(newest) == {
         "id", "points", "kind", "status", "reason_key", "reason", "created_at", "decided_at", "release_at", "created_by",
         "referral_id", "citizen", "active_days", "active_days_needed", "hold_key",  # hold progress (#21)
+        "days",  # a stay-active bonus step (BVTGC-217)
     }
     content = admin.get(ENTRIES).content.decode()
     assert "person1@gmail.com" not in content and "9000000001" not in content
@@ -334,7 +337,7 @@ def test_the_list_shows_every_entry_newest_first_without_full_details(admin, pai
 
 @pytest.mark.parametrize("query, kinds", [
     ("?kind=WELCOME_BONUS", ["WELCOME_BONUS"]),
-    ("?status=CONFIRMED", ["ADJUSTMENT"]),
+    ("?status=CONFIRMED", ["ADJUSTMENT", "WELCOME_BONUS"]),  # the welcome bonus is confirmed at once (BVTGC-217)
     ("?status=HELD&kind=REFERRAL_REWARD", ["REFERRAL_REWARD"]),
 ])
 def test_the_filters_match_the_export(admin, pair, query, kinds):

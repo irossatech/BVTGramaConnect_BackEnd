@@ -85,14 +85,16 @@ def test_a_friend_signing_up_with_a_code_starts_a_held_referral(api, world, wall
     done = api().post("/api/v1/citizen/auth/signup/verify/", {"signup_token": token, "code": code}, format="json")
     assert done.status_code == 201
     assert done.json()["account"]["referral"]["status"] == "PENDING"
-    assert done.json()["account"]["wallet"]["held_points"] == 20
+    # BVTGC-217: the friend's welcome bonus is confirmed at once; the inviter's reward is held.
+    assert done.json()["account"]["wallet"]["confirmed_points"] == 20
+    assert done.json()["account"]["wallet"]["held_points"] == 0
 
     referral = Referral.objects.get()
     assert referral.referrer.citizen_account == referrer and referral.status == Referral.Status.PENDING
     assert timedelta(days=6, hours=23) < referral.confirm_after - referral.pending_at <= timedelta(days=7)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]
-    assert entries(referral.referee) == [(K.WELCOME_BONUS, 20, S.HELD, "")]
-    assert cache(referrer) == (50, 0) and cache(referral.referee) == (20, 0)
+    assert entries(referral.referee) == [(K.WELCOME_BONUS, 20, S.CONFIRMED, "")]
+    assert cache(referrer) == (50, 0) and cache(referral.referee) == (0, 20)
     assert AuditLog.objects.filter(action="referral.created").exists()
 
 
@@ -125,7 +127,7 @@ def test_two_accounts_of_one_phone_pay_only_the_welcome_bonus(world, wallet_on):
     services.start_referral(friend, referrer)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.CANCELLED, "same_phone")]
     assert cache(referrer) == (0, 0)
-    assert entries(friend) == [(K.WELCOME_BONUS, 20, S.HELD, "")]
+    assert entries(friend) == [(K.WELCOME_BONUS, 20, S.CONFIRMED, "")]
 
 
 def test_no_welcome_bonus_without_a_phone_id(world, wallet_on):
@@ -177,7 +179,7 @@ def test_the_deleted_email_alone_still_stops_a_second_welcome_bonus(world, walle
 
     stranger = make_citizen(world, 5, phone="e", mobile="9123456781", email="ravi@gmail.com")
     services.start_referral(stranger, make_citizen(world, 6, phone="f"))
-    assert entries(stranger) == [(K.WELCOME_BONUS, 20, S.HELD, "")]
+    assert entries(stranger) == [(K.WELCOME_BONUS, 20, S.CONFIRMED, "")]
 
 
 def test_zero_points_settings_write_no_entry(world, wallet_on):
@@ -226,8 +228,10 @@ def test_a_referral_is_not_confirmed_with_its_reason(pair, change, reason):
     assert services.decide_due_referrals() == {"confirmed": 0, "rejected": 1}
     pair.refresh_from_db()
     assert (pair.status, pair.reason_key) == (Referral.Status.REJECTED, reason)
-    assert cache(pair.referrer.citizen_account) == (0, 0) and cache(pair.referee) == (0, 0)
-    assert entries(pair.referee) == [(K.WELCOME_BONUS, 20, S.CANCELLED, reason)]
+    # BVTGC-217: the inviter's held reward is cancelled; the friend keeps the welcome bonus paid at sign-up.
+    assert cache(pair.referrer.citizen_account) == (0, 0) and cache(pair.referee) == (0, 20)
+    assert entries(pair.referee) == [(K.WELCOME_BONUS, 20, S.CONFIRMED, "")]
+    assert entries(pair.referrer.citizen_account) == [(K.REFERRAL_REWARD, 50, S.CANCELLED, reason)]
 
 
 def test_the_monthly_limit_per_referrer(world, wallet_on):
@@ -309,13 +313,13 @@ def test_the_wallet_is_hidden_while_off_and_needs_a_login(api, world, settings):
 
 
 def test_the_wallet_shows_the_balance_and_the_history_with_reasons(api, pair, english):
-    friend = pair.referee
+    inviter = pair.referrer.citizen_account
     make_due(pair, active_days=0)
     services.decide_due_referrals()
-    body = api(friend.user).get(WALLET).json()
+    body = api(inviter.user).get(WALLET).json()
     assert (body["confirmed_points"], body["held_points"], body["next_release_at"]) == (0, 0, None)
     assert [(row["kind"], row["points"], row["status"], row["reason_key"]) for row in body["results"]] == [
-        ("WELCOME_BONUS", 20, "CANCELLED", "not_active")
+        ("REFERRAL_REWARD", 50, "CANCELLED", "not_active")
     ]
     assert body["results"][0]["reason"] == "Not confirmed: the new citizen did not use the app on enough days."
 
@@ -395,9 +399,9 @@ def test_a_held_entry_says_how_many_active_days_so_far(api, pair, days):
     today = timezone.localdate()
     for back in range(days):
         CitizenActiveDay.objects.get_or_create(account=pair.referee, day=today - timedelta(days=back))
-    for account in (pair.referrer.citizen_account, pair.referee):  # the inviter's reward and the friend's bonus
-        (row,) = held_rows(api, account)
-        assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (days, 2, "waiting_days")
+    (row,) = held_rows(api, pair.referrer.citizen_account)  # the inviter's reward; the friend's bonus is not held
+    assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (days, 2, "waiting_days")
+    assert held_rows(api, pair.referee) == []
 
 
 def test_after_the_hold_without_enough_days_it_says_so(api, pair):

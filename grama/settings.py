@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 import re
 import sys
-from datetime import timedelta
+from datetime import date, timedelta
 from pathlib import Path
  
 import environ
@@ -860,6 +860,23 @@ OFFICIAL_REFERRAL_MULTIPLIER = env.int("OFFICIAL_REFERRAL_MULTIPLIER", default=2
 if not 1 <= OFFICIAL_REFERRAL_MULTIPLIER <= 10:
     raise ImproperlyConfigured("OFFICIAL_REFERRAL_MULTIPLIER must be 1 to 10.")
 WELCOME_BONUSES_PER_PHONE = env.int("WELCOME_BONUSES_PER_PHONE", default=3)
+# Stay-active bonus (BVTGC-217): an invited citizen earns each step's points once their lifetime count of active
+# days (days the app was opened) reaches its days. The steps are runtime settings the Super Admin edits in the
+# console; the multiplier and the cap only fill in the console's "Fill points" and are never used to pay.
+STAY_BONUS_ENABLED = env.bool("STAY_BONUS_ENABLED", default=True)
+STAY_BONUS_STEPS = [
+    {"days": 7, "points": 40}, {"days": 15, "points": 80}, {"days": 30, "points": 160},
+    {"days": 60, "points": 320}, {"days": 90, "points": 640}, {"days": 180, "points": 1280},
+]
+STAY_BONUS_MULTIPLIER = env.int("STAY_BONUS_MULTIPLIER", default=2)
+STAY_BONUS_MAX_POINTS = env.int("STAY_BONUS_MAX_POINTS", default=2000)
+# The launch date (India date, YYYY-MM-DD): active days before it are not counted, so nobody is paid several steps
+# on launch day. Empty: counting starts when this code is deployed (every count starts at 0, no backfill).
+_stay_start = env.str("STAY_BONUS_START", default="").strip()
+try:
+    STAY_BONUS_START = date.fromisoformat(_stay_start) if _stay_start else None
+except ValueError:
+    raise ImproperlyConfigured("STAY_BONUS_START must be a date, YYYY-MM-DD.") from None
 # The consent notice a sign-up must name; change it with the privacy policy and terms (C5).
 CITIZEN_CONSENT_VERSION = env.str("CITIZEN_CONSENT_VERSION", default="2026-11-25")
  

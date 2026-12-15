@@ -115,6 +115,11 @@ RUNTIME_SETTINGS = {
     "OFFICIAL_REFERRALS_PER_MONTH": int,
     "OFFICIAL_REFERRAL_MULTIPLIER": int,
     "WELCOME_BONUSES_PER_PHONE": int,
+    # The stay-active bonus (BVTGC-217).
+    "STAY_BONUS_ENABLED": bool,
+    "STAY_BONUS_STEPS": list,
+    "STAY_BONUS_MULTIPLIER": int,
+    "STAY_BONUS_MAX_POINTS": int,
 }
 
 

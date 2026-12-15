@@ -75,7 +75,8 @@ def sign_up(api, world, mailoutbox, code: str, **changes):
 def test_a_citizen_with_an_officials_code_gives_the_official_twice_the_reward(api, world, wallet_on, official, mailoutbox):
     done = sign_up(api, world, mailoutbox, "offcode2")
     assert done.status_code == 201, done.json()
-    assert done.json()["account"]["wallet"]["held_points"] == 20  # the citizen's welcome bonus is unchanged (OW10)
+    # The citizen's welcome bonus is unchanged (OW10), and confirmed at once since BVTGC-217.
+    assert done.json()["account"]["wallet"]["confirmed_points"] == 20
     referral = Referral.objects.get()
     assert (referral.referrer_id, referral.referrer_is_official, referral.reward_multiplier) == (official.pk, True, 2)
     assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.HELD, "")]
