@@ -8,7 +8,7 @@ import threading
 from datetime import timedelta
 
 import pytest
-from django.db import connection, connections
+from django.db import connection, connections, transaction
 from django.utils import timezone
 
 from apps.accounts.models import RoleAssignment, User
@@ -229,7 +229,7 @@ def test_the_server_pays_the_stored_points_not_the_multiplier(invited, wallet_on
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_two_opens_at_once_pay_once(invited):  # pragma: no cover - real databases in CI
     at_days(invited, 6)
-    barrier = threading.Barrier(2)
+    barrier = threading.Barrier(4)
     errors = []
 
     def open_app():
@@ -242,13 +242,45 @@ def test_two_opens_at_once_pay_once(invited):  # pragma: no cover - real databas
         finally:
             connections.close_all()
 
-    threads = [threading.Thread(target=open_app) for _ in range(2)]
+    threads = [threading.Thread(target=open_app) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=120)
+    assert errors == []  # no deadlock (MySQL/MariaDB 1213)
+    assert len(stay_entries(invited)) == 1 and total(invited) == 7
+    assert balance(invited) == (0, 20 + 40)
+
+
+@pytest.mark.skipif(connection.vendor == "sqlite", reason="needs MySQL, MariaDB or PostgreSQL: SQLite hides locking")
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_friends_joining_at_once_with_one_code(world, wallet_on):  # pragma: no cover - real databases in CI
+    """Each friend's reward goes into the same inviter's wallet at the same moment: no deadlock, all counted."""
+    inviter = make_citizen(world, 1)
+    friends = [make_citizen(world, n) for n in range(2, 6)]
+    barrier = threading.Barrier(len(friends))
+    errors = []
+
+    def join(friend_id):
+        try:
+            friend = CitizenAccount.objects.select_related("user").get(pk=friend_id)
+            referrer = User.objects.get(pk=inviter.pk)
+            barrier.wait(timeout=30)
+            with transaction.atomic():
+                services.start_referral(friend, referrer)
+        except Exception as exc:  # noqa: BLE001 - reported below
+            errors.append(exc)
+        finally:
+            connections.close_all()
+
+    threads = [threading.Thread(target=join, args=(friend.pk,)) for friend in friends]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join(timeout=120)
     assert errors == []
-    assert len(stay_entries(invited)) == 1 and total(invited) == 7
+    assert balance(inviter) == (50 * len(friends), 0)
+    assert services.check_wallets() == 0
 
 
 def test_a_retry_pays_once(invited):
@@ -384,12 +416,33 @@ def test_bad_steps_save_nothing(admin, english, steps, words):
 
 
 @pytest.mark.parametrize("change", [
-    {"stay_bonus_multiplier": 0}, {"stay_bonus_multiplier": 6},
+    {"stay_bonus_multiplier": 0}, {"stay_bonus_multiplier": 0.5}, {"stay_bonus_multiplier": 0.999},
+    {"stay_bonus_multiplier": 5.001}, {"stay_bonus_multiplier": 5.1}, {"stay_bonus_multiplier": 6},
+    {"stay_bonus_multiplier": 1.1255}, {"stay_bonus_multiplier": "abc"}, {"stay_bonus_multiplier": None},
     {"stay_bonus_max_points": -1}, {"stay_bonus_max_points": 100_001},
 ])
 def test_fill_points_values_out_of_range(admin, change):
     response = admin.patch(SETTINGS, change, format="json")
     assert response.status_code == 400 and set(response.json()["error"]["fields"]) == set(change)
+    assert admin.get(SETTINGS).json()["stay_bonus_multiplier"] == 2  # nothing saved
+
+
+@pytest.mark.parametrize("sent, shown", [
+    (1, 1), (5, 5), (1.5, 1.5), (2.25, 2.25), (1.125, 1.125), (4.999, 4.999), ("3.75", 3.75), (2.0, 2), ("2.500", 2.5),
+])
+def test_the_multiplier_takes_up_to_three_decimals(admin, sent, shown):
+    response = admin.patch(SETTINGS, {"stay_bonus_multiplier": sent}, format="json")
+    assert response.status_code == 200, response.json()
+    assert response.json()["stay_bonus_multiplier"] == shown
+    assert admin.get(SETTINGS).json()["stay_bonus_multiplier"] == shown
+
+
+def test_a_decimal_multiplier_changes_no_points_and_pays_nobody(admin, invited):
+    at_days(invited, 40)  # past three steps, none paid yet
+    response = admin.patch(SETTINGS, {"stay_bonus_multiplier": 1.125}, format="json")
+    assert response.status_code == 200  # no 409 stay_bonus_payout
+    assert response.json()["stay_bonus_steps"] == DEFAULT_STEPS
+    assert stay_entries(invited) == []
 
 
 def test_a_change_that_pays_at_once_asks_first(admin, invited, world):

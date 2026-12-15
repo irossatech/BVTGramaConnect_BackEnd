@@ -1746,7 +1746,7 @@ The console's menu shows **Citizens & wallet** to holders of any of these permis
 | `welcome_bonuses_per_phone` | 3 | 0 to 10 |
 | `stay_bonus_enabled` | `true` | BVTGC-217. Off: steps are paused (nothing paid, the count goes on) |
 | `stay_bonus_steps` | 7/40, 15/80, 30/160, 60/320, 90/640, 180/1280 | BVTGC-217. A list of `{"days", "points"}`: at most 20; days 1 to 3,650, no repeats; points 1 to 100,000. Saved and returned sorted by days. `[]` = no steps. An error names the step: `{"stay_bonus_steps": ["Step 3: points must be 1 to 100,000."]}` |
-| `stay_bonus_multiplier` | 2 | BVTGC-217. 1 to 5. Only remembered for the console's **Fill points**: the server never works points out from it |
+| `stay_bonus_multiplier` | 2 | BVTGC-217. 1 to 5, up to three decimal places (for example 1.5, 2.25, 1.125; a JSON number, `2` for a whole one). More decimals or outside the range: `400 validation_error` on the field. Only remembered for the console's **Fill points**: the server never works points out from it |
 | `stay_bonus_max_points` | 2,000 | BVTGC-217. 0 to 100,000 (0 = no cap). Only for **Fill points**, like the multiplier |
 
 **Payout check (BVTGC-217):** a PATCH that would pay citizens at once (switching `stay_bonus_enabled` on, or a new or changed step at or below citizens' current active days) answers `409 stay_bonus_payout` with `citizens` and `points` (for example `{"citizens": 1240, "points": 49600}`) and saves nothing, unless the body has `"confirm_stay_payout": true`. The console and the app ask the Super Admin, then send again with it.

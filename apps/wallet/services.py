@@ -81,20 +81,30 @@ def holder_card(user) -> dict:
 
 def _add_entry(wallet: Wallet, *, points: int, kind: str, status: str, key: str, referral=None, reason_key: str = "",
                reason: str = "", created_by=None) -> WalletEntry | None:
-    """One entry; HELD or CONFIRMED points also move the cache. The idempotency key makes a repeat a no-op."""
+    """One entry; HELD or CONFIRMED points also move the cache. The idempotency key makes a repeat a no-op.
+
+    The wallet row is updated BEFORE the entry is inserted, in one savepoint. Inserting an entry takes a shared lock
+    on its wallet (the foreign key) on MySQL/MariaDB; updating the wallet afterwards needs an exclusive one, so two
+    requests doing insert-then-update on one wallet at once deadlocked (1213, a 500): two app opens paying a stay
+    step, or two friends signing up with one code. Updating first takes the exclusive lock at once, so the second
+    request waits instead; a duplicate key rolls the savepoint back, cache change included."""
+    now = timezone.now()
     try:
         with transaction.atomic():
+            wallets = Wallet.objects.filter(pk=wallet.pk)
+            if status == WalletEntry.Status.HELD:
+                wallets.update(held_points=F("held_points") + points, updated_at=now)
+            elif status == WalletEntry.Status.CONFIRMED:
+                wallets.update(confirmed_points=F("confirmed_points") + points, updated_at=now)
+            else:
+                wallets.update(updated_at=now)  # the same lock order for a CANCELLED note
             entry = WalletEntry.objects.create(
                 wallet=wallet, points=points, kind=kind, status=status, referral=referral, reason_key=reason_key,
                 reason=reason, created_by=created_by, idempotency_key=key,
-                decided_at=timezone.now() if status != WalletEntry.Status.HELD else None,
+                decided_at=now if status != WalletEntry.Status.HELD else None,
             )
     except IntegrityError:
-        return None  # already written by an earlier try
-    if status == WalletEntry.Status.HELD:
-        Wallet.objects.filter(pk=wallet.pk).update(held_points=F("held_points") + points)
-    elif status == WalletEntry.Status.CONFIRMED:
-        Wallet.objects.filter(pk=wallet.pk).update(confirmed_points=F("confirmed_points") + points)
+        return None  # already written by an earlier try, or by a request at the same moment
     return entry
 
 
@@ -411,13 +421,13 @@ def adjust(holder, points: int, *, reason: str, by, via: str) -> dict:
                     status=http.HTTP_409_CONFLICT,
                     confirmed_points=wallet.confirmed_points,
                 )
+        else:  # the wallet row first, then the entry: the lock order of _add_entry (no deadlock on MySQL)
+            Wallet.objects.filter(pk=wallet.pk).update(confirmed_points=F("confirmed_points") + points)
         WalletEntry.objects.create(
             wallet=wallet, points=points, kind=WalletEntry.Kind.ADJUSTMENT, status=WalletEntry.Status.CONFIRMED,
             reason_key="adjustment", reason=reason, created_by=by, idempotency_key=f"adj:{uuid.uuid4().hex}",
             decided_at=timezone.now(),
         )
-        if points > 0:
-            Wallet.objects.filter(pk=wallet.pk).update(confirmed_points=F("confirmed_points") + points)
         record(
             "wallet.adjusted", actor=by, target=user, target_label=user.name, via=via,
             data={"points": points, "reason": reason},

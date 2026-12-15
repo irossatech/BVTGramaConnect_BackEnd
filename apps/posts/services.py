@@ -120,7 +120,7 @@ RUNTIME_SETTINGS = {
     # The stay-active bonus (BVTGC-217).
     "STAY_BONUS_ENABLED": bool,
     "STAY_BONUS_STEPS": list,
-    "STAY_BONUS_MULTIPLIER": int,
+    "STAY_BONUS_MULTIPLIER": float,  # up to three decimals
     "STAY_BONUS_MAX_POINTS": int,
 }
 

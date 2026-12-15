@@ -674,9 +674,17 @@ def wallet_setting(key: str):
         from apps.wallet.stay_bonus import steps
 
         return steps()
+    if key == "STAY_BONUS_MULTIPLIER":
+        return multiplier_number(value)
     if key == "WALLET_PILOT_MANDALS":
         return sorted({int(item) for item in (value or [])})
     return int(value)
+
+
+def multiplier_number(value):
+    """The stay-active bonus multiplier as a JSON number with at most three decimals: 2, 1.5, 1.125."""
+    number = round(float(value), 3)
+    return int(number) if number == int(number) else number
 
 
 def _wallet_changes(validated: dict) -> dict:
@@ -701,6 +709,8 @@ def _wallet_changes(validated: dict) -> dict:
         raise ApiError("validation_error", message, fields={"referral_active_days": [message]})
     if "STAY_BONUS_STEPS" in changes:
         changes["STAY_BONUS_STEPS"] = stay_bonus.clean_steps(changes["STAY_BONUS_STEPS"])
+    if "STAY_BONUS_MULTIPLIER" in changes:  # a Decimal is not JSON: kept as a number with three decimals at most
+        changes["STAY_BONUS_MULTIPLIER"] = multiplier_number(changes["STAY_BONUS_MULTIPLIER"])
     stay_bonus.check_payout(changes, bool(validated.get("confirm_stay_payout")))
     return changes
 
