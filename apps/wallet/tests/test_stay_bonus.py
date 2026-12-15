@@ -8,7 +8,7 @@ import threading
 from datetime import timedelta
 
 import pytest
-from django.db import connection, connections
+from django.db import connection, connections, transaction
 from django.utils import timezone
 
 from apps.accounts.models import RoleAssignment, User
@@ -229,7 +229,7 @@ def test_the_server_pays_the_stored_points_not_the_multiplier(invited, wallet_on
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_two_opens_at_once_pay_once(invited):  # pragma: no cover - real databases in CI
     at_days(invited, 6)
-    barrier = threading.Barrier(2)
+    barrier = threading.Barrier(4)
     errors = []
 
     def open_app():
@@ -242,13 +242,45 @@ def test_two_opens_at_once_pay_once(invited):  # pragma: no cover - real databas
         finally:
             connections.close_all()
 
-    threads = [threading.Thread(target=open_app) for _ in range(2)]
+    threads = [threading.Thread(target=open_app) for _ in range(4)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=120)
+    assert errors == []  # no deadlock (MySQL/MariaDB 1213)
+    assert len(stay_entries(invited)) == 1 and total(invited) == 7
+    assert balance(invited) == (0, 20 + 40)
+
+
+@pytest.mark.skipif(connection.vendor == "sqlite", reason="needs MySQL, MariaDB or PostgreSQL: SQLite hides locking")
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
+def test_friends_joining_at_once_with_one_code(world, wallet_on):  # pragma: no cover - real databases in CI
+    """Each friend's reward goes into the same inviter's wallet at the same moment: no deadlock, all counted."""
+    inviter = make_citizen(world, 1)
+    friends = [make_citizen(world, n) for n in range(2, 6)]
+    barrier = threading.Barrier(len(friends))
+    errors = []
+
+    def join(friend_id):
+        try:
+            friend = CitizenAccount.objects.select_related("user").get(pk=friend_id)
+            referrer = User.objects.get(pk=inviter.pk)
+            barrier.wait(timeout=30)
+            with transaction.atomic():
+                services.start_referral(friend, referrer)
+        except Exception as exc:  # noqa: BLE001 - reported below
+            errors.append(exc)
+        finally:
+            connections.close_all()
+
+    threads = [threading.Thread(target=join, args=(friend.pk,)) for friend in friends]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join(timeout=120)
     assert errors == []
-    assert len(stay_entries(invited)) == 1 and total(invited) == 7
+    assert balance(inviter) == (50 * len(friends), 0)
+    assert services.check_wallets() == 0
 
 
 def test_a_retry_pays_once(invited):
