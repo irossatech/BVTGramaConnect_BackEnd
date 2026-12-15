@@ -460,6 +460,8 @@
   "responses": {
    "200": {
     "ad_video_view_seconds": "integer",
+    "ad_video_view_seconds_max": "integer",
+    "ad_video_view_seconds_min": "integer",
     "admin_posts_auto_publish": "boolean",
     "ads_banner_limit": "integer",
     "citizen_posts_per_day": "integer",
@@ -1824,6 +1826,8 @@
   "responses": {
    "200": {
     "ad_video_view_seconds": "integer",
+    "ad_video_view_seconds_max": "integer",
+    "ad_video_view_seconds_min": "integer",
     "admin_posts_auto_publish": "boolean",
     "ads_banner_limit": "integer",
     "citizen_posts_per_day": "integer",

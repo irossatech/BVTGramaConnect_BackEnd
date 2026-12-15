@@ -718,12 +718,16 @@ def _wallet_changes(validated: dict) -> dict:
 def current_settings() -> dict:
     from django.conf import settings
 
+    from apps.ads.services import view_after_s  # ads builds on posts
+
     return {
         "review_escalation_hours": int(services.runtime("REVIEW_ESCALATION_HOURS")),
         "languages": {"te": True, "en": bool(services.runtime("LANGUAGE_EN_ENABLED"))},
         "citizen_posts_per_day": int(services.runtime("CITIZEN_POSTS_PER_DAY")),
         "ads_banner_limit": int(services.runtime("ADS_PUBLIC_LIMIT")),  # 0 = no limit (BVTGC-92)
-        "ad_video_view_seconds": int(services.runtime("AD_VIDEO_VIEW_SECONDS")),  # BVTGC-220
+        "ad_video_view_seconds": view_after_s(),  # BVTGC-220, kept within the range below
+        "ad_video_view_seconds_min": settings.AD_VIDEO_VIEW_SECONDS_MIN,
+        "ad_video_view_seconds_max": settings.AD_VIDEO_VIEW_SECONDS_MAX,
         **{field: wallet_setting(key) for field, key in WALLET_SETTINGS.items()},
         "admin_posts_auto_publish": settings.ADMIN_POSTS_AUTO_PUBLISH,
         "review_first_decision_wins": settings.REVIEW_FIRST_DECISION_WINS,

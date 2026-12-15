@@ -94,8 +94,8 @@ class PublicAdSerializer(serializers.ModelSerializer):
 
     image = serializers.SerializerMethodField()
     video = serializers.SerializerMethodField()
-    #: BVTGC-220: people who saw it (up to ADS_PUBLIC_MAX_AGE old, the list is cached), and the seconds of a video
-    #: the app waits before POST /ads/<id>/view/.
+    #: BVTGC-220: people who saw it (up to ADS_PUBLIC_MAX_AGE old, the list is cached), and the seconds of this ad's
+    #: video the app waits before POST /ads/<id>/view/: the setting, never more than the video's length.
     view_after_s = serializers.SerializerMethodField()
 
     class Meta:
@@ -103,11 +103,11 @@ class PublicAdSerializer(serializers.ModelSerializer):
         fields = ["id", "title", "image", "video", "duration_s", "link", "views", "view_after_s"]
 
     def get_view_after_s(self, obj) -> int:
-        if "_view_after_s" not in self.context:
-            from .services import view_after_s
+        from .services import needed_s, view_after_s
 
+        if "_view_after_s" not in self.context:  # the setting is read once per list
             self.context["_view_after_s"] = view_after_s()
-        return self.context["_view_after_s"]
+        return needed_s(obj, self.context["_view_after_s"])
 
     def get_image(self, obj) -> str:
         return absolute(self.context.get("request"), obj.image)

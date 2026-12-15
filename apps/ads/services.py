@@ -233,10 +233,23 @@ def for_village(village_id: int) -> QuerySet:
 # --- Views (BVTGC-220) ---------------------------------------------------------------------------------------
 
 def view_after_s() -> int:
-    """Seconds of a video ad a person must watch to be counted (ad_video_view_seconds, 3 to 5)."""
+    """Seconds of a video ad a person must watch to be counted: the Super Admin's ad_video_view_seconds, kept within
+    AD_VIDEO_VIEW_SECONDS_MIN..MAX, so a value saved before the range changed still works."""
     from apps.posts.services import runtime
 
-    return int(runtime("AD_VIDEO_VIEW_SECONDS"))
+    low, high = settings.AD_VIDEO_VIEW_SECONDS_MIN, settings.AD_VIDEO_VIEW_SECONDS_MAX
+    return min(max(int(runtime("AD_VIDEO_VIEW_SECONDS")), low), high)
+
+
+def needed_s(ad: Ad, setting: int | None = None) -> int:
+    """Seconds of this ad's video to watch before it counts: the setting, or less for a shorter video, so one that
+    played to the end always counts. duration_s is the length rounded to the nearest second (a 4.7 s video is 5),
+    so one second is taken off it: the app sends whole seconds watched, 4 for that video. No length known: the
+    setting."""
+    setting = view_after_s() if setting is None else setting
+    if ad.duration_s:
+        return min(setting, max(1, ad.duration_s - 1))
+    return setting
 
 
 def count_view(device, ad_id: int, watched_s) -> dict:
@@ -249,7 +262,7 @@ def count_view(device, ad_id: int, watched_s) -> dict:
         raise ApiError("not_found", _("This ad is not shown here."), status=404)
     ad = Ad.objects.get(pk=ad_id)
     if ad.video:
-        needed = view_after_s()
+        needed = needed_s(ad)
         if watched_s is None or watched_s < needed:
             message = _("Watch at least %(n)d seconds of the video.") % {"n": needed}
             raise ApiError("validation_error", message, fields={"watched_s": [message]})

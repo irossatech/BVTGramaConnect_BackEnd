@@ -675,7 +675,7 @@ What `POST /posts` does:
   "languages": {"te": true, "en": true},
   "citizen_posts_per_day": 5,
   "ads_banner_limit": 0,
-  "ad_video_view_seconds": 3,
+  "ad_video_view_seconds": 3, "ad_video_view_seconds_min": 1, "ad_video_view_seconds_max": 60,
   "wallet_enabled": false, "wallet_pilot_mandals": [], "referral_reward_points": 50, "welcome_bonus_points": 20,
   "referral_hold_days": 7, "referral_active_days": 2, "referrals_per_month": 30, "welcome_bonuses_per_phone": 3,
   "official_referrals_per_month": 30,
@@ -685,7 +685,7 @@ What `POST /posts` does:
 }
 ```
 - Values start from Django settings and environment variables, as CLAUDE.md defines. A value saved here overrides the default and is audited as `setting.changed`.
-- Editable: `review_escalation_hours` (6 to 168), `languages.en`, `citizen_posts_per_day` (0 to 1000, 0 is no limit; section 15), and `ads_banner_limit` (0 to 1000): the banners a citizen's Home shows, newest first; **0 is no limit, the default** (owner's decision of 2026-11-24, BVTGC-92; section 17). Also `ad_video_view_seconds` (3 to 5, default 3; BVTGC-220, section 17): seconds of a video ad watched before it counts as a view. Phones follow a change within about 5 minutes (`ads/` and `app-config/` are cached 300 s). Telugu cannot be switched off. The other three are read-only here. The citizen wallet's eight settings (BVTGC-129) are in section 21, "Settings".
+- Editable: `review_escalation_hours` (6 to 168), `languages.en`, `citizen_posts_per_day` (0 to 1000, 0 is no limit; section 15), and `ads_banner_limit` (0 to 1000): the banners a citizen's Home shows, newest first; **0 is no limit, the default** (owner's decision of 2026-11-24, BVTGC-92; section 17). Also `ad_video_view_seconds` (default 3; BVTGC-220, section 17): seconds of a video ad watched before it counts as a view, from `ad_video_view_seconds_min` to `ad_video_view_seconds_max` (1 to 60 by default, the server's `AD_VIDEO_VIEW_SECONDS_MIN` and `_MAX`; owner's request of 2026-12-15). Those two are read-only and returned so the console and the app show the range; outside it, `400 validation_error` on the field. Phones follow a change within about 5 minutes (`ads/` and `app-config/` are cached 300 s). Telugu cannot be switched off. The other three are read-only here. The citizen wallet's eight settings (BVTGC-129) are in section 21, "Settings".
 
 What the apps read before login:
 
@@ -1439,7 +1439,7 @@ Built (`apps.ads`). The Super Admin makes banner ads in the app (**More → Ads*
 | Method and path | Request | Response |
 |---|---|---|
 | `GET /ads/?village_id=` | `village_id` (required) | `[PublicAd]`, newest first: at most `ads_banner_limit` of them (the Super Admin's setting, `PATCH /admin/settings/`), or all of them when it is 0, the default (BVTGC-92). `ADS_PUBLIC_LIMIT` in `.env` is only the starting value. `400 validation_error` without a numeric `village_id`; `404 not_found` with `"reason": "village_not_found"` for an unknown or inactive village (as `/contacts/`). `Cache-Control: public, max-age=300` (`ADS_PUBLIC_MAX_AGE`). Ignores any `Authorization` header. |
-| `POST /ads/{id}/view/` (BVTGC-220) | Citizen app only, `X-Citizen-Token` (section 15). Body `{"watched_s": 4}`: needed for a video ad, ignored for a picture | `200 {"views": 1241, "counted": true}`. `counted` is false when this install was already counted, so the app may retry safely; `views` is the fresh number. `401 citizen_token_invalid` without a valid token; `404 not_found` for an unknown, switched-off or ended ad, another village's ad, or one beyond the banner limit; `400 validation_error` on `watched_s` when a video was watched for less than `view_after_s`. At most `AD_VIEW_RATE` (120 an hour) per install: `429` |
+| `POST /ads/{id}/view/` (BVTGC-220) | Citizen app only, `X-Citizen-Token` (section 15). Body `{"watched_s": 4}`: needed for a video ad, ignored for a picture | `200 {"views": 1241, "counted": true}`. `counted` is false when this install was already counted, so the app may retry safely; `views` is the fresh number. `401 citizen_token_invalid` without a valid token; `404 not_found` for an unknown, switched-off or ended ad, another village's ad, or one beyond the banner limit; `400 validation_error` on `watched_s` when a video was watched for less than that ad's `view_after_s`. At most `AD_VIEW_RATE` (120 an hour) per install: `429` |
 
 ```jsonc
 // PublicAd: only what the banner needs
@@ -1450,11 +1450,12 @@ Built (`apps.ads`). The Super Admin makes banner ads in the app (**More → Ads*
  "link": "https://example.org/eye-camp",                     // "" when there is none
  "views": 1240,                                               // BVTGC-220: people who saw it; up to 5 minutes old
                                                               // (the list is cached), the POST answer is fresh
- "view_after_s": 3}                                           // seconds of a video to watch before POST .../view/
+ "view_after_s": 3}                                           // seconds of this ad's video to watch before POST .../view/:
+                                                              // the setting, never more than the video's length
 ```
 An ad is a video ad when `video` is not empty.
 
-**Views (BVTGC-220):** a person is one citizen app install (`CitizenDevice`), since citizens without a wallet account see ads too. A picture ad counts the install as soon as the banner is shown on Home; a video ad once it has been watched for `view_after_s` seconds (the Super Admin's `ad_video_view_seconds`, 3 to 5, default 3). Each install counts once per ad, also when two calls arrive together. Citizens and the Super Admin both see the number (the default until the owner answers otherwise). Apps that read only `image` show its poster as a picture banner.
+**Views (BVTGC-220):** a person is one citizen app install (`CitizenDevice`), since citizens without a wallet account see ads too. A picture ad counts the install as soon as the banner is shown on Home; a video ad once it has been watched for that ad's `view_after_s` seconds: the Super Admin's `ad_video_view_seconds` (1 to 60 by default, default 3), or less for a shorter video, so a video that plays to the end always counts (`duration_s` − 1, at least 1, since `duration_s` is rounded; the setting when the length is unknown). `view_after_s` is per ad and never more than the video's length. Each install counts once per ad, also when two calls arrive together. Citizens and the Super Admin both see the number (the default until the owner answers otherwise). Apps that read only `image` show its poster as a picture banner.
 
 An ad is shown when it is switched on (`is_active`), today (India time) is inside its dates (`starts_on` null or not after today, `ends_on` null or not before today: both days included), and its area is the village, its mandal, its district or the state.
 
@@ -1516,7 +1517,7 @@ The app works out "Running", "Scheduled", "Paused" and "Ended" itself from the d
 | `ADS_VIDEO_MAX_SECONDS` | 0 | Longest banner video in seconds; 0 = any length (owner decision of 2026-11-02, confirmed 2026-11-14: banners have only the 60 MB limit, unlike post videos' 60 s). The apps do not check the length |
 | `ADS_PUBLIC_LIMIT` | 10 | Ads one village's Home shows |
 | `ADS_PUBLIC_MAX_AGE` | 300 | Seconds phones may reuse `/ads/` |
-| `ad_video_view_seconds` (`AD_VIDEO_VIEW_SECONDS`) | 3 | BVTGC-220. Seconds of a video ad watched before it counts as a view, 3 to 5. A console setting (`GET`/`PATCH /admin/settings/`, Super Admin, audited as `setting.changed`); the `.env` value is only the starting value |
+| `ad_video_view_seconds` (`AD_VIDEO_VIEW_SECONDS`) | 3 | BVTGC-220. Seconds of a video ad watched before it counts as a view, within `AD_VIDEO_VIEW_SECONDS_MIN` and `AD_VIDEO_VIEW_SECONDS_MAX` (1 and 60 by default; a stored value outside a changed range is kept to its nearer end). A console setting (`GET`/`PATCH /admin/settings/`, Super Admin, audited as `setting.changed`); the `.env` value is only the starting value |
 | `AD_VIEW_RATE` | 120/hour | BVTGC-220. `POST /ads/{id}/view/` calls per app install |
 
 ---

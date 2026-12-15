@@ -235,12 +235,97 @@ def test_deleting_an_ad_deletes_its_views(world):
     assert not AdView.objects.exists()
 
 
-@pytest.mark.parametrize("value, ok", [(2, False), (3, True), (5, True), (6, False)])
-def test_the_setting_is_three_to_five(api, world, value, ok):
+@pytest.mark.parametrize("value, ok", [(0, False), (1, True), (5, True), (60, True), (61, False)])
+def test_the_setting_is_one_to_sixty_by_default(api, world, english, value, ok):
     response = api(world.users["super"]).patch(SETTINGS, {"ad_video_view_seconds": value}, format="json")
     assert response.status_code == (200 if ok else 400)
-    expected = value if ok else 3
-    assert api(world.users["super"]).get(SETTINGS).json()["ad_video_view_seconds"] == expected
+    if not ok:
+        assert code(response) == "validation_error"
+        assert response.json()["error"]["fields"] == {"ad_video_view_seconds": ["From 1 to 60 seconds."]}
+    row = api(world.users["super"]).get(SETTINGS).json()
+    assert row["ad_video_view_seconds"] == (value if ok else 3)
+    assert (row["ad_video_view_seconds_min"], row["ad_video_view_seconds_max"]) == (1, 60)
+
+
+def test_the_range_comes_from_the_configuration(api, world, english, settings):
+    settings.AD_VIDEO_VIEW_SECONDS_MIN, settings.AD_VIDEO_VIEW_SECONDS_MAX = 2, 30
+    client = api(world.users["super"])
+    response = client.patch(SETTINGS, {"ad_video_view_seconds": 31}, format="json")
+    assert response.json()["error"]["fields"] == {"ad_video_view_seconds": ["From 2 to 30 seconds."]}
+    assert client.patch(SETTINGS, {"ad_video_view_seconds": 30}, format="json").status_code == 200
+    row = client.get(SETTINGS).json()
+    assert (row["ad_video_view_seconds"], row["ad_video_view_seconds_min"], row["ad_video_view_seconds_max"]) == (30, 2, 30)
+
+
+def test_the_range_is_read_only(api, world):
+    client = api(world.users["super"])
+    client.patch(SETTINGS, {"ad_video_view_seconds_max": 5, "ad_video_view_seconds_min": 4}, format="json")
+    row = client.get(SETTINGS).json()
+    assert (row["ad_video_view_seconds_min"], row["ad_video_view_seconds_max"]) == (1, 60)
+
+
+@pytest.mark.parametrize("low, high, shown", [(1, 4, 4), (12, 60, 12)])
+def test_a_saved_value_outside_a_changed_range_is_kept_to_its_end(api, world, settings, low, high, shown):
+    assert api(world.users["super"]).patch(SETTINGS, {"ad_video_view_seconds": 10}, format="json").status_code == 200
+    settings.AD_VIDEO_VIEW_SECONDS_MIN, settings.AD_VIDEO_VIEW_SECONDS_MAX = low, high
+    assert api(world.users["super"]).get(SETTINGS).json()["ad_video_view_seconds"] == shown
+    ad = make_ad(world, video=True, duration_s=None)
+    assert view(phone(world), ad, watched_s=shown - 1).status_code == 400
+    assert view(phone(world, 2), ad, watched_s=shown).json()["counted"] is True
+
+
+@pytest.mark.parametrize("env", [
+    {"AD_VIDEO_VIEW_SECONDS_MIN": "10", "AD_VIDEO_VIEW_SECONDS_MAX": "5"},
+    {"AD_VIDEO_VIEW_SECONDS_MIN": "0"},
+    {"AD_VIDEO_VIEW_SECONDS": "61"},
+    {"AD_VIDEO_VIEW_SECONDS_MIN": "4", "AD_VIDEO_VIEW_SECONDS": "3"},
+])
+def test_a_wrong_range_is_a_configuration_error(monkeypatch, env):
+    import importlib
+
+    from django.core.exceptions import ImproperlyConfigured
+
+    import grama.settings as base
+
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    try:
+        with pytest.raises(ImproperlyConfigured):
+            importlib.reload(base)
+    finally:
+        for name in env:
+            monkeypatch.delenv(name)
+        importlib.reload(base)
+
+
+# --- A video shorter than the setting (counts once it played to the end) -----------------------------------------
+
+@pytest.mark.parametrize("duration, setting, needed", [
+    (5, 5, 4),      # a 4.7 s video (stored rounded, 5) with the setting at 5: counts at 4 s, the end
+    (10, 5, 5),     # a longer video still needs the setting
+    (6, 5, 5),      # 5.5 to 6.4 s: 5 s is always reached
+    (3, 3, 2),      # under 3 s with the setting at 3
+    (1, 3, 1),      # never less than 1 s
+    (None, 5, 5),   # no length known: the setting
+])
+def test_a_short_video_counts_at_its_end(api, world, english, duration, setting, needed):
+    assert api(world.users["super"]).patch(SETTINGS, {"ad_video_view_seconds": setting}, format="json").status_code == 200
+    ad = make_ad(world, video=True, duration_s=duration)
+    rows = APIClient().get(f"/api/v1/ads/?village_id={world.areas['kolakaluru'].id}").json()
+    assert [row["view_after_s"] for row in rows] == [needed]
+    too_short = view(phone(world), ad, watched_s=needed - 1)
+    assert too_short.status_code == 400
+    assert too_short.json()["error"]["fields"] == {"watched_s": [f"Watch at least {needed} seconds of the video."]}
+    assert view(phone(world, 2), ad, watched_s=needed).json() == {"views": 1, "counted": True}
+
+
+def test_each_ad_in_the_list_has_its_own_seconds(api, world):
+    assert api(world.users["super"]).patch(SETTINGS, {"ad_video_view_seconds": 5}, format="json").status_code == 200
+    short = make_ad(world, video=True, duration_s=3, title="Short")
+    long = make_ad(world, video=True, duration_s=30, title="Long")
+    picture = make_ad(world, title="Picture")
+    rows = APIClient().get(f"/api/v1/ads/?village_id={world.areas['kolakaluru'].id}").json()
+    assert {row["id"]: row["view_after_s"] for row in rows} == {short.pk: 2, long.pk: 5, picture.pk: 5}
 
 
 def test_only_the_super_admin_changes_the_setting(api, world):

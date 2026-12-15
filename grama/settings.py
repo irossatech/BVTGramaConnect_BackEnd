@@ -783,11 +783,16 @@ ADS_PUBLIC_LIMIT = env.int("ADS_PUBLIC_LIMIT", default=0)
 if ADS_PUBLIC_LIMIT < 0:
     raise ImproperlyConfigured("ADS_PUBLIC_LIMIT must be 0 (no limit) or more.")
 ADS_PUBLIC_MAX_AGE = env.int("ADS_PUBLIC_MAX_AGE", default=300)
-# Ad views (BVTGC-220): a video ad counts a person after this many seconds of watching (3 to 5; the Super Admin's
-# console setting ad_video_view_seconds). A picture counts as soon as it is shown.
+# Ad views (BVTGC-220): a video ad counts a person after this many seconds of watching (the Super Admin's console
+# setting ad_video_view_seconds, within MIN..MAX; owner's request of 2026-12-15), or at the end of a shorter video.
+# A picture counts as soon as it is shown.
+AD_VIDEO_VIEW_SECONDS_MIN = env.int("AD_VIDEO_VIEW_SECONDS_MIN", default=1)
+AD_VIDEO_VIEW_SECONDS_MAX = env.int("AD_VIDEO_VIEW_SECONDS_MAX", default=60)
 AD_VIDEO_VIEW_SECONDS = env.int("AD_VIDEO_VIEW_SECONDS", default=3)
-if not 3 <= AD_VIDEO_VIEW_SECONDS <= 5:
-    raise ImproperlyConfigured("AD_VIDEO_VIEW_SECONDS must be 3 to 5.")
+if not 1 <= AD_VIDEO_VIEW_SECONDS_MIN <= AD_VIDEO_VIEW_SECONDS <= AD_VIDEO_VIEW_SECONDS_MAX:
+    raise ImproperlyConfigured(
+        "AD_VIDEO_VIEW_SECONDS must be within AD_VIDEO_VIEW_SECONDS_MIN..AD_VIDEO_VIEW_SECONDS_MAX (MIN at least 1)."
+    )
  
 SITE_HELPLINES = env.json(
     "SITE_HELPLINES",
