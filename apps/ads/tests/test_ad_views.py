@@ -149,32 +149,60 @@ def test_the_rate_per_install(world, settings):
         AdViewThrottle.THROTTLE_RATES = api_settings.DEFAULT_THROTTLE_RATES
 
 
-@pytest.mark.skipif(connection.vendor == "sqlite", reason="needs MySQL, MariaDB or PostgreSQL: SQLite hides locking")
-@pytest.mark.django_db(transaction=True, serialized_rollback=True)
-def test_two_calls_at_once_count_once(world):  # pragma: no cover - real databases in CI
-    ad = make_ad(world)
-    phone(world)
-    barrier = threading.Barrier(2)
-    results = []
+def together(calls):
+    """Run every call at the same instant, one thread each; their results (or exceptions) in order."""
+    barrier = threading.Barrier(len(calls))
+    results: list = [None] * len(calls)
 
-    def send():
+    def run(index, call):
         try:
-            client = APIClient()
-            client.credentials(HTTP_X_CITIZEN_TOKEN="tok-1")
             barrier.wait(timeout=30)
-            results.append(view(client, ad).status_code)
-        except Exception as exc:  # noqa: BLE001 - reported below
-            results.append(repr(exc))
+            results[index] = call()
+        except Exception as exc:  # noqa: BLE001 - the test reads it
+            results[index] = exc
         finally:
             connections.close_all()
 
-    threads = [threading.Thread(target=send) for _ in range(2)]
+    threads = [threading.Thread(target=run, args=(i, call)) for i, call in enumerate(calls)]
     for thread in threads:
         thread.start()
     for thread in threads:
         thread.join(timeout=120)
-    assert results == [200, 200]
+    return results
+
+
+def client_for_token(token: str) -> APIClient:
+    client = APIClient()
+    client.credentials(HTTP_X_CITIZEN_TOKEN=token)
+    return client
+
+
+real_db = [
+    pytest.mark.skipif(connection.vendor == "sqlite", reason="needs MySQL, MariaDB or PostgreSQL: SQLite hides locking"),
+    pytest.mark.django_db(transaction=True, serialized_rollback=True),
+]
+
+
+@real_db[0]
+@real_db[1]
+def test_one_install_twice_at_once_counts_once(world):  # pragma: no cover - real databases in CI
+    ad = make_ad(world)
+    phone(world)
+    results = together([lambda: view(client_for_token("tok-1"), ad).status_code for _ in range(4)])
+    assert results == [200, 200, 200, 200]
     assert Ad.objects.get(pk=ad.pk).views == 1 and AdView.objects.filter(ad=ad).count() == 1
+
+
+@real_db[0]
+@real_db[1]
+def test_many_phones_at_once_all_count(world):  # pragma: no cover - real databases in CI
+    """The common case for a popular ad: no deadlock (MySQL/MariaDB 1213), every phone counted."""
+    ad = make_ad(world)
+    for n in range(1, 7):
+        phone(world, n)
+    results = together([lambda n=n: view(client_for_token(f"tok-{n}"), ad).status_code for n in range(1, 7)])
+    assert results == [200] * 6
+    assert Ad.objects.get(pk=ad.pk).views == 6 and AdView.objects.filter(ad=ad).count() == 6
 
 
 # --- The lists and the setting ------------------------------------------------------------------------------

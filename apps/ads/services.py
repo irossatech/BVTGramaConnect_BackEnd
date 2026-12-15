@@ -253,12 +253,18 @@ def count_view(device, ad_id: int, watched_s) -> dict:
         if watched_s is None or watched_s < needed:
             message = _("Watch at least %(n)d seconds of the video.") % {"n": needed}
             raise ApiError("validation_error", message, fields={"watched_s": [message]})
-    counted = False
-    try:
-        with transaction.atomic():
-            AdView.objects.create(ad=ad, device=device)
-            Ad.objects.filter(pk=ad.pk).update(views=F("views") + 1)
+    if AdView.objects.filter(ad=ad, device=device).exists():
+        counted = False  # a repeat: no lock taken
+    else:
+        # The ad row is updated BEFORE the view is inserted, in one savepoint. Inserting the view takes a shared lock
+        # on the ad (the foreign key) on MySQL/MariaDB; updating the ad afterwards needs an exclusive one, so two
+        # phones counting one ad at once with insert-then-update deadlocked. Updating first makes the second wait;
+        # a duplicate (the same install twice at once) rolls the savepoint back, count included.
+        try:
+            with transaction.atomic():
+                Ad.objects.filter(pk=ad.pk).update(views=F("views") + 1)
+                AdView.objects.create(ad=ad, device=device)
             counted = True
-    except IntegrityError:
-        pass  # this install was counted before, or by a call at the same moment
+        except IntegrityError:
+            counted = False  # the same install, counted by a call at the same moment
     return {"views": Ad.objects.filter(pk=ad.pk).values_list("views", flat=True).first() or 0, "counted": counted}
