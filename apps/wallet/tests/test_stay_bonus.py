@@ -8,7 +8,7 @@ import threading
 from datetime import timedelta
 
 import pytest
-from django.db import connection
+from django.db import connection, connections
 from django.utils import timezone
 
 from apps.accounts.models import RoleAssignment, User
@@ -223,25 +223,30 @@ def test_the_server_pays_the_stored_points_not_the_multiplier(invited, wallet_on
     assert stay_entries(invited) == [(55, S.CONFIRMED, "stay_7")]
 
 
-@pytest.mark.skipif(connection.vendor == "sqlite", reason="SQLite has no concurrent writers")
-@pytest.mark.django_db(transaction=True)  # committed rows: each thread has its own connection
+@pytest.mark.skipif(connection.vendor == "sqlite", reason="needs MySQL, MariaDB or PostgreSQL: SQLite hides locking")
+# Committed rows, since each thread has its own connection; serialized_rollback puts the seed data (role groups,
+# templates) back afterwards, as in grama/tests/test_concurrency_threads.py.
+@pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_two_opens_at_once_pay_once(invited):  # pragma: no cover - real databases in CI
     at_days(invited, 6)
+    barrier = threading.Barrier(2)
     errors = []
 
     def open_app():
         try:
-            record_active_day(CitizenAccount.objects.select_related("user").get(pk=invited.pk))
+            account = CitizenAccount.objects.select_related("user").get(pk=invited.pk)
+            barrier.wait(timeout=30)
+            record_active_day(account)
         except Exception as exc:  # noqa: BLE001 - reported below
             errors.append(exc)
         finally:
-            connection.close()
+            connections.close_all()
 
     threads = [threading.Thread(target=open_app) for _ in range(2)]
     for thread in threads:
         thread.start()
     for thread in threads:
-        thread.join()
+        thread.join(timeout=120)
     assert errors == []
     assert len(stay_entries(invited)) == 1 and total(invited) == 7
 
