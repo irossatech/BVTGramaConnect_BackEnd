@@ -23,6 +23,7 @@ EXPECTED = {
     Role.MANDAL_ADMIN: 12,
     Role.VILLAGE_ADMIN: 12,
     Role.PANCHAYAT_MEMBER: 12,
+    Role.DISTRIBUTOR: 12,
     Role.CITIZEN: 0,
 }
 ELEVEN = "Gram-Sabha1"     # 11 characters, passes every other rule

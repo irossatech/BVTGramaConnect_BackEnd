@@ -59,7 +59,7 @@ def test_super_admin_sees_the_console_permission(api, world):
     ("username", "expected"),
     [
         # A Super Admin makes and manages other Super Admins (peers, owner decision), and every role below.
-        ("super", ["SUPER_ADMIN", "DISTRICT_ADMIN", "MANDAL_ADMIN", "VILLAGE_ADMIN", "PANCHAYAT_MEMBER"]),
+        ("super", ["SUPER_ADMIN", "DISTRICT_ADMIN", "MANDAL_ADMIN", "VILLAGE_ADMIN", "PANCHAYAT_MEMBER", "DISTRIBUTOR"]),
         # Everyone else: strictly lower roles only, never their own.
         ("da_guntur", ["MANDAL_ADMIN", "VILLAGE_ADMIN", "PANCHAYAT_MEMBER"]),
         ("va_kolakaluru", ["PANCHAYAT_MEMBER"]),

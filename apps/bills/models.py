@@ -39,7 +39,11 @@ class Bill(models.Model):
 
     class Meta:
         ordering = ["order", "id"]
-        permissions = [("manage_bills", "Add, change, hide and reorder the bills and recharges on Home")]
+        permissions = [
+            ("manage_bills", "Add, change, hide and reorder the bills and recharges on Home"),
+            # The Distributor's (owner's decision of 2026-12-16); recharges themselves are not built yet.
+            ("make_recharge", "Make a bill payment or recharge (Distributor)"),
+        ]
 
     def __str__(self):
         return self.name_en

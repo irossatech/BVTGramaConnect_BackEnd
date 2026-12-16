@@ -38,7 +38,7 @@ from apps.citizens.models import CitizenAccount, CitizenDevice
 from apps.posts.models import CITIZEN_ROLE, Category, Post, PostStatus
 from apps.service_requests.models import ServiceRequest
 from apps.wallet.models import Wallet
-from conftest import MAP, PARENT, TEST_PASSWORD, inside, make_bare_post, contact
+from conftest import MAP, PARENT, TEST_PASSWORD, contact, inside, make_bare_post, make_official
 
 pytestmark = pytest.mark.django_db
 
@@ -50,10 +50,12 @@ ACTOR = {
     "PANCHAYAT_MEMBER": "pm_kolakaluru",
     # A citizen's wallet account (BVTGC-121), made in the test: it is not an official of the world fixture.
     "CITIZEN": "citizen_kolakaluru",
+    # The Distributor (owner's decision of 2026-12-16), made in the test too.
+    "DISTRIBUTOR": "dist_tenali",
 }
 HOME = {
     "super": "ap", "da_guntur": "guntur", "ma_tenali": "tenali", "va_kolakaluru": "kolakaluru",
-    "pm_kolakaluru": "kolakaluru", "citizen_kolakaluru": "kolakaluru",
+    "pm_kolakaluru": "kolakaluru", "citizen_kolakaluru": "kolakaluru", "dist_tenali": "tenali",
 }
 POSITIONS = {
     "ap": {"same": "ap", "below": "guntur"},
@@ -132,9 +134,15 @@ def target_for(perm: str, position: str, home: str) -> str | None:
     return where
 
 
+#: Permissions no endpoint uses yet: recharges are deferred (owner, 2026-12-16), so bills.make_recharge has no probe.
+#: test_authz.py still checks which group holds it.
+NOT_BUILT = {"bills.make_recharge"}
+
 CASES = []
 for _key, _name in ACTOR.items():
     for _perm in ALL_PERMISSIONS:
+        if _perm in NOT_BUILT:
+            continue
         if _perm in PLATFORM_PROBES:
             CASES.append((_key, _perm, "platform"))
             continue
@@ -365,7 +373,7 @@ def expected(key: str, perm: str, area_key: str | None, home: str) -> bool:
 
 
 def test_every_permission_has_a_probe_and_every_group_is_tried():
-    assert {perm for _key, perm, _pos in CASES} == set(ALL_PERMISSIONS)
+    assert {perm for _key, perm, _pos in CASES} == set(ALL_PERMISSIONS) - NOT_BUILT
     assert {key for key, _perm, _pos in CASES} == set(ROLE_GROUPS)
     positions = {pos for _key, _perm, pos in CASES}
     assert positions == {"same", "below", "parent", "sibling", "other", "platform", "held"}
@@ -379,7 +387,9 @@ def test_matrix(api, world, settings, key, perm, position):
     area_key = None if position in ("platform", "held") else target_for(perm, position, home)
     if key == "CITIZEN":
         world.users[name] = citizen_account_at(world, home)
-    elif perm == "wallet.use_wallet":
+    if key == "DISTRIBUTOR":
+        world.users[name] = make_official(world, name, "DISTRIBUTOR", home, "9000099999")
+    if key != "CITIZEN" and perm == "wallet.use_wallet":
         # An official's wallet opens with the referral code and the phone ID from the app (#23, 2026-12-12).
         User.objects.filter(pk=world.users[name].pk).update(referral_code=f"MX{key[:6]}", wallet_android_id_hash="phone")
         world.users[name].refresh_from_db()

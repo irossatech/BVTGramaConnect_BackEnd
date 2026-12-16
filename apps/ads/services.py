@@ -34,7 +34,7 @@ from django.utils.translation import gettext as _
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from apps.audit.services import record
-from apps.geography.areas import AreaRef, ancestry, area_exists
+from apps.geography.areas import AreaRef, ancestry, area_exists, within_q
 from apps.geography.models import AreaLevel
 from apps.posts.media import ALLOWED_FORMATS, MAX_PIXELS, PreparedVideo, media_budget, prepare_video
 from grama.exceptions import ApiError
@@ -216,9 +216,16 @@ def for_village(village_id: int) -> QuerySet:
 
     Newest first; at most banner_limit() of them, or all when it is 0.
     """
+    return for_area(AreaRef(AreaLevel.VILLAGE, village_id))
+
+
+def for_area(area: AreaRef) -> QuerySet:
+    """for_village() for any area (officials' Home, 2026-12-16): ads for the area, for any area inside it (a mandal's
+    villages, say) and for the areas above it (STATE ads everywhere). A village has nothing inside it, so for a
+    village this is exactly the citizen's list. Newest first; at most banner_limit()."""
     today = timezone.localdate()
-    chain = Q(pk__in=[])
-    for level, area_id in ancestry(AreaRef(AreaLevel.VILLAGE, village_id)).items():
+    chain = within_q(area)
+    for level, area_id in ancestry(area).items():
         chain |= Q(area_level=level, area_id=area_id)
     ads = (
         Ad.objects.filter(chain, is_active=True)
@@ -252,12 +259,24 @@ def needed_s(ad: Ad, setting: int | None = None) -> int:
     return setting
 
 
-def count_view(device, ad_id: int, watched_s) -> dict:
-    """POST /ads/<id>/view/: count this install once for a live ad of its village. {"views", "counted"};
-    counted is false when this install was already counted, so the app may retry. 404 for an unknown,
-    switched-off or ended ad, or another village's ad (or one beyond the banner limit); 400 when a video was
-    watched for too short a time."""
-    live = list(for_village(device.village_id).values_list("pk", flat=True))
+def official_areas(user) -> list[AreaRef]:
+    """The areas whose banners an official's Home shows: each active role assignment's (the Super Admin: STATE)."""
+    from apps.accounts import authz
+
+    return sorted({grant.area for grant in authz.official_grants(user)})
+
+
+def count_view(device, ad_id: int, watched_s, *, user=None) -> dict:
+    """POST /ads/<id>/view/: count this install once for a live ad of its village, or an official (`user`, 2026-12-16)
+    once per user for a live ad of one of their areas. {"views", "counted"}; counted is false when already counted,
+    so the app may retry. 404 for an unknown, switched-off or ended ad, or one not shown there (or beyond the banner
+    limit); 400 when a video was watched for too short a time."""
+    if user is not None:
+        live = {pk for area in official_areas(user) for pk in for_area(area).values_list("pk", flat=True)}
+        who = {"user": user}
+    else:
+        live = set(for_village(device.village_id).values_list("pk", flat=True))
+        who = {"device": device}
     if ad_id not in live:
         raise ApiError("not_found", _("This ad is not shown here."), status=404)
     ad = Ad.objects.get(pk=ad_id)
@@ -266,7 +285,7 @@ def count_view(device, ad_id: int, watched_s) -> dict:
         if watched_s is None or watched_s < needed:
             message = _("Watch at least %(n)d seconds of the video.") % {"n": needed}
             raise ApiError("validation_error", message, fields={"watched_s": [message]})
-    if AdView.objects.filter(ad=ad, device=device).exists():
+    if AdView.objects.filter(ad=ad, **who).exists():
         counted = False  # a repeat: no lock taken
     else:
         # The ad row is updated BEFORE the view is inserted, in one savepoint. Inserting the view takes a shared lock
@@ -276,8 +295,8 @@ def count_view(device, ad_id: int, watched_s) -> dict:
         try:
             with transaction.atomic():
                 Ad.objects.filter(pk=ad.pk).update(views=F("views") + 1)
-                AdView.objects.create(ad=ad, device=device)
+                AdView.objects.create(ad=ad, **who)
             counted = True
         except IntegrityError:
-            counted = False  # the same install, counted by a call at the same moment
+            counted = False  # the same install or official, counted by a call at the same moment
     return {"views": Ad.objects.filter(pk=ad.pk).values_list("views", flat=True).first() or 0, "counted": counted}

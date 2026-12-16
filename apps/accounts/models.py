@@ -177,6 +177,7 @@ class User(AbstractBaseUser, PermissionsMixin):
             ("manage_mandal_admin", "Give, move and remove the Mandal Admin role"),
             ("manage_village_admin", "Give, move and remove the Village Admin role"),
             ("manage_panchayat_member", "Give, move and remove the Panchayat Member role"),
+            ("manage_distributor", "Give, move and remove the Distributor role"),
             ("block_user", "Block and unblock officials"),
             ("reset_password", "Reset the password of an official"),
             ("reassign_user", "Move the role of an official to another area"),
