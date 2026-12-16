@@ -121,6 +121,7 @@
         "apps/service_requests/tests/test_services.py",
         "apps/wallet/tests/test_admin_wallet.py",
         "apps/wallet/tests/test_official_wallet.py",
+        "apps/wallet/tests/test_referral_no_hold.py",
         "apps/wallet/tests/test_referrals.py",
         "apps/wallet/tests/test_stay_bonus.py",
         "apps/wallet/tests/test_wallet_settings.py"
