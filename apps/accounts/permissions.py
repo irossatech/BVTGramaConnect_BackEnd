@@ -78,6 +78,22 @@ class IsOfficialAccount(BasePermission):
         return True
 
 
+#: Holding any of these makes a role work with posts (/posts/). Every official group but the Distributor does.
+POST_WORK = frozenset({"posts.create_post", "posts.review_post", "posts.takedown_post"})
+
+
+class WorksWithPosts(IsOfficialAccount):
+    """An official whose role posts, reviews or takes down posts. The Distributor (owner's decision of 2026-12-16:
+    Home and Bills & Recharges only) gets 403 permission_denied on /posts/, like a citizen account."""
+
+    def has_permission(self, request, view):
+        if not super().has_permission(request, view):
+            return False
+        if not POST_WORK & set(authz.permissions(request.user)):
+            raise permission_denied()
+        return True
+
+
 class IsCitizenAccount(BasePermission):
     """Logged in with a citizen's wallet account. For /citizen/account/ and the other citizen-only endpoints:
     officials hold wallet.use_wallet too since they have wallets (official wallet), but not a citizen account."""

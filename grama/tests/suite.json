@@ -30,6 +30,7 @@
       "about": "Every group x permission x area, ranks, privilege escalation, who sees which post",
       "files": [
         "apps/accounts/tests/test_authz.py",
+        "apps/accounts/tests/test_distributor.py",
         "apps/accounts/tests/test_citizen_role.py",
         "grama/tests/test_citizen_token_scope.py",
         "grama/tests/test_rbac_matrix.py",
@@ -177,6 +178,7 @@
         "apps/accounts/tests/test_load_demo_area.py",
         "apps/accounts/tests/test_seed.py",
         "apps/ads/tests/test_ad_views.py",
+        "apps/ads/tests/test_officials_ads.py",
         "apps/ads/tests/test_ads.py",
         "apps/ads/tests/test_banner_limit.py",
         "apps/ads/tests/test_video_ads.py",

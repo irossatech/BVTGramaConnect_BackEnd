@@ -197,7 +197,8 @@ Roles are Django groups (`django.contrib.auth.models.Group`). A small table, `Ro
 | `MANDAL_ADMIN` | Mandal Admin | మండల అడ్మిన్ | Mandal | 2 | `accounts.manage_mandal_admin` |
 | `VILLAGE_ADMIN` | Village Admin | గ్రామ అడ్మిన్ | Village | 3 | `accounts.manage_village_admin` |
 | `PANCHAYAT_MEMBER` | Panchayat Member | పంచాయతీ సభ్యుడు | Village | 4 | `accounts.manage_panchayat_member` |
-| `CITIZEN` | Citizen | పౌరుడు | Village | 5 | Nobody: given at sign-up to a citizen's wallet account (BVTGC-106) |
+| `DISTRIBUTOR` | Distributor | డిస్ట్రిబ్యూటర్ | Mandal, one per assignment | 5 | `accounts.manage_distributor`: only the Super Admin (owner's decision of 2026-12-16) |
+| `CITIZEN` | Citizen | పౌరుడు | Village | 6 | Nobody: given at sign-up to a citizen's wallet account (BVTGC-106) |
 
 Rank 0 is the highest.
 
@@ -212,6 +213,8 @@ The citizen's own endpoints (`citizen/auth/`, `citizen/account/`, `wallet/`) nee
 
 Code asks `authz.is_citizen_account(user)`, which looks for the account's `CitizenAccount` row, never the group's key. The groups, their levels, ranks and permissions are written in one place: `ROLE_GROUPS` in `apps/accounts/role_matrix.py`.
 
+**Distributor (owner's decisions of 2026-12-16).** One mandal per assignment, given only by the Super Admin (only the Super Admin group holds `accounts.manage_distributor`, so only the Super Admin adds one, gives the role to an existing official, blocks, resets or unlocks one). Home and Bills & Recharges only: it holds the officials' `accounts.use_official_api` and `wallet.use_wallet` (login, `/me`, the inbox, the email and mobile step, the wallet) and `bills.make_recharge` (recharges are not built yet). It holds no post, review, user, service-request or important-number permission, so those endpoints answer `403 permission_denied`; `/posts/` too (`WorksWithPosts`: only roles that post, review or take down). Banners: `GET /ads/?area_level=MANDAL&area_id=…` (contract section 17).
+
 **Role assignments.** An official holds one or more `RoleAssignment` rows: `user`, `group`, `area_level`, `area_id`, `is_active`, `assigned_by`, `assigned_at`. Each gives the group's permissions in that one area and the areas below it. Adding an assignment adds the user to the group; removing or deactivating the last one for that group takes them out of it.
 
 **Second roles.** Any admin with the group's manage permission over that area may add a second role, in the app or the console.
@@ -222,53 +225,55 @@ Code asks `authz.is_citizen_account(user)`, which looks for the account's `Citiz
 
 "yes" means the group holds the permission inside its assignment's area. The Super Admin's area is the whole platform.
 
-| Permission | Super Admin | District Admin | Mandal Admin | Village Admin | Panchayat Member |
-|---|---|---|---|---|---|
-| `accounts.use_official_api` | yes | yes | yes | yes | yes |
-| `wallet.use_wallet` (own wallet, since 2026-12-10) | yes | yes | yes | yes | yes |
-| `posts.create_post` | yes, if SUPER_ADMIN_CAN_POST | yes | yes | yes | yes |
-| `posts.submit_post` | yes, if SUPER_ADMIN_CAN_POST | yes | yes | yes | yes |
-| `posts.review_post` | yes | yes | yes | yes |  |
-| `posts.publish_post` | yes | yes | yes | yes |  |
-| `posts.recheck_post` | yes | yes | yes | yes |  |
-| `posts.discard_post` | yes | yes | yes | yes |  |
-| `posts.takedown_post` | yes | yes | yes | yes | yes |
-| `posts.reverse_decision` | yes | yes | yes | yes |  |
-| `posts.view_review_queue` | yes | yes | yes | yes |  |
-| `posts.mark_urgent` | yes | yes | yes | yes |  |
-| `posts.block_citizen` | yes |  |  |  |  |
-| `posts.view_stats` | yes | yes | yes | yes | yes |
-| `posts.manage_categories` | yes |  |  |  |  |
-| `posts.manage_settings` | yes |  |  |  |  |
-| `accounts.manage_super_admin` | yes |  |  |  |  |
-| `accounts.manage_district_admin` | yes |  |  |  |  |
-| `accounts.manage_mandal_admin` | yes | yes |  |  |  |
-| `accounts.manage_village_admin` | yes | yes | yes |  |  |
-| `accounts.manage_panchayat_member` | yes | yes | yes | yes |  |
-| `accounts.block_user` | yes | yes | yes | yes |  |
-| `accounts.reset_password` | yes | yes | yes | yes |  |
-| `accounts.reassign_user` | yes | yes | yes | yes |  |
-| `accounts.unlock_user` | yes | yes | yes | yes |  |
-| `contacts.manage_contact` | yes | yes | yes | yes | yes |
-| `service_requests.view_service_requests` | yes | yes | yes | yes | yes (only those assigned to them) |
-| `service_requests.manage_service_requests` | yes | yes | yes | yes |  |
-| `accounts.manage_groups` | yes |  |  |  |  |
-| `geography.manage_master_data` | yes |  |  |  |  |
-| `audit.view_audit_log` | yes |  |  |  |  |
-| `audit.export_audit_log` | yes |  |  |  |  |
-| `web_admin.access_web_console` | yes |  |  |  |  |
-| `web_admin.view_dashboard` | yes |  |  |  |  |
-| `web_admin.view_reports` | yes |  |  |  |  |
-| `notifications.manage_templates` | yes |  |  |  |  |
-| `web_public.manage_contact_messages` | yes |  |  |  |  |
-| `contacts.manage_contact_types` | yes |  |  |  |  |
-| `ads.manage_ad` | yes |  |  |  |  |
-| `service_requests.manage_services` | yes |  |  |  |  |
-| `bills.manage_bills` | yes |  |  |  |  |
-| `accounts.manage_citizen_accounts` | yes |  |  |  |  |
-| `wallet.view_wallets` | yes |  |  |  |  |
-| `wallet.adjust_points` | yes |  |  |  |  |
-| `wallet.review_referrals` | yes |  |  |  |  |
+| Permission | Super Admin | District Admin | Mandal Admin | Village Admin | Panchayat Member | Distributor |
+|---|---|---|---|---|---|---|
+| `accounts.use_official_api` | yes | yes | yes | yes | yes | yes |
+| `wallet.use_wallet` (own wallet, since 2026-12-10) | yes | yes | yes | yes | yes | yes |
+| `posts.create_post` | yes, if SUPER_ADMIN_CAN_POST | yes | yes | yes | yes |  |
+| `posts.submit_post` | yes, if SUPER_ADMIN_CAN_POST | yes | yes | yes | yes |  |
+| `posts.review_post` | yes | yes | yes | yes |  |  |
+| `posts.publish_post` | yes | yes | yes | yes |  |  |
+| `posts.recheck_post` | yes | yes | yes | yes |  |  |
+| `posts.discard_post` | yes | yes | yes | yes |  |  |
+| `posts.takedown_post` | yes | yes | yes | yes | yes |  |
+| `posts.reverse_decision` | yes | yes | yes | yes |  |  |
+| `posts.view_review_queue` | yes | yes | yes | yes |  |  |
+| `posts.mark_urgent` | yes | yes | yes | yes |  |  |
+| `posts.block_citizen` | yes |  |  |  |  |  |
+| `posts.view_stats` | yes | yes | yes | yes | yes |  |
+| `posts.manage_categories` | yes |  |  |  |  |  |
+| `posts.manage_settings` | yes |  |  |  |  |  |
+| `accounts.manage_super_admin` | yes |  |  |  |  |  |
+| `accounts.manage_district_admin` | yes |  |  |  |  |  |
+| `accounts.manage_mandal_admin` | yes | yes |  |  |  |  |
+| `accounts.manage_village_admin` | yes | yes | yes |  |  |  |
+| `accounts.manage_panchayat_member` | yes | yes | yes | yes |  |  |
+| `accounts.manage_distributor` (2026-12-16) | yes |  |  |  |  |  |
+| `accounts.block_user` | yes | yes | yes | yes |  |  |
+| `accounts.reset_password` | yes | yes | yes | yes |  |  |
+| `accounts.reassign_user` | yes | yes | yes | yes |  |  |
+| `accounts.unlock_user` | yes | yes | yes | yes |  |  |
+| `contacts.manage_contact` | yes | yes | yes | yes | yes |  |
+| `service_requests.view_service_requests` | yes | yes | yes | yes | yes (only those assigned to them) |  |
+| `service_requests.manage_service_requests` | yes | yes | yes | yes |  |  |
+| `accounts.manage_groups` | yes |  |  |  |  |  |
+| `geography.manage_master_data` | yes |  |  |  |  |  |
+| `audit.view_audit_log` | yes |  |  |  |  |  |
+| `audit.export_audit_log` | yes |  |  |  |  |  |
+| `web_admin.access_web_console` | yes |  |  |  |  |  |
+| `web_admin.view_dashboard` | yes |  |  |  |  |  |
+| `web_admin.view_reports` | yes |  |  |  |  |  |
+| `notifications.manage_templates` | yes |  |  |  |  |  |
+| `web_public.manage_contact_messages` | yes |  |  |  |  |  |
+| `contacts.manage_contact_types` | yes |  |  |  |  |  |
+| `ads.manage_ad` | yes |  |  |  |  |  |
+| `service_requests.manage_services` | yes |  |  |  |  |  |
+| `bills.manage_bills` | yes |  |  |  |  |  |
+| `bills.make_recharge` (2026-12-16; recharges not built yet) |  |  |  |  |  | yes |
+| `accounts.manage_citizen_accounts` | yes |  |  |  |  |  |
+| `wallet.view_wallets` | yes |  |  |  |  |  |
+| `wallet.adjust_points` | yes |  |  |  |  |  |
+| `wallet.review_referrals` | yes |  |  |  |  |  |
 
 The `CITIZEN` group holds only `wallet.use_wallet`. Since the officials' wallet (lead's decision of 2026-12-10) every official group holds it too, for their own wallet (`GET /wallet/`); the citizen-only endpoints (`citizen/account/` and the rest) also require a citizen account (`IsCitizenAccount`), so officials get `403 permission_denied` there.
 

@@ -124,6 +124,8 @@ ROLE_GROUPS: dict[str, dict] = {
             "accounts.manage_mandal_admin",
             "accounts.manage_village_admin",
             "accounts.manage_panchayat_member",
+            # Only the Super Admin gives the Distributor role (owner's decision of 2026-12-16).
+            "accounts.manage_distributor",
             *USER_ACTIONS,
             *CONTACTS,
             *SERVICE_REQUESTS,
@@ -207,6 +209,20 @@ ROLE_GROUPS: dict[str, dict] = {
             *POSTING, "posts.takedown_post", "posts.view_stats", *CONTACTS, *SERVICE_REQUESTS_VIEW, *OFFICIAL,
         ],
     },
+    "DISTRIBUTOR": {
+        # Owner's decisions of 2026-12-16: one mandal per assignment; Home and Bills & Recharges only: no posting,
+        # reviewing, users, service requests or important numbers. Login, /me, the inbox, the email and mobile step
+        # and the wallet as every official (OFFICIAL). Only the Super Admin holds manage_distributor, so only the
+        # Super Admin gives the role, blocks, resets or unlocks a Distributor, whatever the rank.
+        "name": "Distributor",
+        "name_te": "డిస్ట్రిబ్యూటర్",
+        "level": "MANDAL",
+        "rank": 5,
+        "platform_wide": False,
+        "manage_permission": "accounts.manage_distributor",
+        "password_min_length": PASSWORD_MIN_LENGTH,
+        "permissions": [*OFFICIAL, "bills.make_recharge"],
+    },
     "CITIZEN": {
         # A citizen's wallet account (BVTGC-106): given at sign-up for the village chosen in the app,
         # never through users/ (manage_permission None), and never an official. The key is the
@@ -214,7 +230,7 @@ ROLE_GROUPS: dict[str, dict] = {
         "name": "Citizen",
         "name_te": "పౌరుడు",
         "level": "VILLAGE",
-        "rank": 5,
+        "rank": 6,
         "platform_wide": False,
         "manage_permission": None,
         # No password rule from the roles: citizens have their own (apps/citizens/passwords.py, D15).

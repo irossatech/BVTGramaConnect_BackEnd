@@ -27,11 +27,13 @@ ALL_AREAS_KEYS = ["ap", *PARENT.keys()]
 
 MANAGES = {
     # A Super Admin also makes other Super Admins (super-admin plan of 2026-11-06): the only peers.
-    "SUPER_ADMIN": {"SUPER_ADMIN", "DISTRICT_ADMIN", "MANDAL_ADMIN", "VILLAGE_ADMIN", "PANCHAYAT_MEMBER"},
+    # Only the Super Admin gives the Distributor role (owner's decision of 2026-12-16).
+    "SUPER_ADMIN": {"SUPER_ADMIN", "DISTRICT_ADMIN", "MANDAL_ADMIN", "VILLAGE_ADMIN", "PANCHAYAT_MEMBER", "DISTRIBUTOR"},
     "DISTRICT_ADMIN": {"MANDAL_ADMIN", "VILLAGE_ADMIN", "PANCHAYAT_MEMBER"},
     "MANDAL_ADMIN": {"VILLAGE_ADMIN", "PANCHAYAT_MEMBER"},
     "VILLAGE_ADMIN": {"PANCHAYAT_MEMBER"},
     "PANCHAYAT_MEMBER": set(),
+    "DISTRIBUTOR": set(),
 }
 MANAGE_PERMISSION = {
     "SUPER_ADMIN": "accounts.manage_super_admin",
@@ -39,6 +41,7 @@ MANAGE_PERMISSION = {
     "MANDAL_ADMIN": "accounts.manage_mandal_admin",
     "VILLAGE_ADMIN": "accounts.manage_village_admin",
     "PANCHAYAT_MEMBER": "accounts.manage_panchayat_member",
+    "DISTRIBUTOR": "accounts.manage_distributor",
 }
 REVIEW = {
     "posts.review_post", "posts.publish_post", "posts.recheck_post", "posts.discard_post",
@@ -60,6 +63,10 @@ SUPER_ONLY = {
 
 
 def expected_permissions(key: str, super_admin_can_post: bool = False) -> set[str]:
+    if key == "DISTRIBUTOR":
+        # Owner's decisions of 2026-12-16: Home and Bills & Recharges only, plus what every official keeps (login, the
+        # inbox, the wallet). No posts, reviews, users, service requests or important numbers.
+        return {"accounts.use_official_api", "wallet.use_wallet", "bills.make_recharge"}
     # Every official manages important numbers in their own area (contacts plan, decision C1).
     perms = {MANAGE_PERMISSION[role] for role in MANAGES[key]} | {"posts.view_stats", "contacts.manage_contact"}
     # Every official, never a citizen account (BVTGC-121).
@@ -93,7 +100,7 @@ def test_the_citizen_group_holds_only_its_wallet(db):
     row = RoleGroup.objects.select_related("group").get(key="CITIZEN")
     held = {f"{app}.{code}" for app, code in row.group.permissions.values_list("content_type__app_label", "codename")}
     assert held == {"wallet.use_wallet"}
-    assert (row.level, row.rank, row.platform_wide, row.manage_permission) == ("VILLAGE", 5, False, "")
+    assert (row.level, row.rank, row.platform_wide, row.manage_permission) == ("VILLAGE", 6, False, "")
 
 
 def test_super_admin_loses_posting_when_the_setting_is_off(super_admin_can_post):
@@ -111,7 +118,8 @@ def test_role_groups_carry_level_rank_and_manage_permission(db):
         "MANDAL_ADMIN": ("Mandal Admin", "MANDAL", 2, False),
         "VILLAGE_ADMIN": ("Village Admin", "VILLAGE", 3, False),
         "PANCHAYAT_MEMBER": ("Panchayat Member", "VILLAGE", 4, False),
-        "CITIZEN": ("Citizen", "VILLAGE", 5, False),  # citizens' wallet accounts (BVTGC-121)
+        "DISTRIBUTOR": ("Distributor", "MANDAL", 5, False),  # owner's decision of 2026-12-16
+        "CITIZEN": ("Citizen", "VILLAGE", 6, False),  # citizens' wallet accounts (BVTGC-121)
     }
     assert {key: rows[key].manage_permission for key in MANAGE_PERMISSION} == MANAGE_PERMISSION
 
@@ -125,10 +133,12 @@ def test_no_code_tests_group_names_or_keys():
         "apps/accounts/management/commands/seed_sample_data.py",
         # Generated: posted_as_role's choices gained CITIZEN (BVTGC-121); a list of labels, not a test of a role.
         "apps/posts/migrations/0016_posted_as_role_citizen.py",
+        # Generated the same way when the Distributor joined (2026-12-16).
+        "apps/posts/migrations/0017_posted_as_role_distributor.py",
     }
     pattern = re.compile(
-        r"[\"'](SUPER_ADMIN|DISTRICT_ADMIN|MANDAL_ADMIN|VILLAGE_ADMIN|PANCHAYAT_MEMBER"
-        r"|Super Admin|District Admin|Mandal Admin|Village Admin|Panchayat Member)[\"']"
+        r"[\"'](SUPER_ADMIN|DISTRICT_ADMIN|MANDAL_ADMIN|VILLAGE_ADMIN|PANCHAYAT_MEMBER|DISTRIBUTOR"
+        r"|Super Admin|District Admin|Mandal Admin|Village Admin|Panchayat Member|Distributor)[\"']"
     )
     offenders = []
     for path in [*root.joinpath("apps").rglob("*.py"), *root.joinpath("grama").rglob("*.py")]:
