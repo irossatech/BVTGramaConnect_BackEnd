@@ -24,6 +24,8 @@ from apps.posts.models import CITIZEN_ROLE
 from apps.wallet import services, stay_bonus
 from apps.wallet.models import Referral, Wallet, WalletEntry
 
+from .test_referrals import held_referral
+
 pytestmark = pytest.mark.django_db
 
 K, S = WalletEntry.Kind, WalletEntry.Status
@@ -76,7 +78,7 @@ def make_citizen(world, n: int, *, phone: str | None = None) -> CitizenAccount:
 def invited(world, wallet_on):
     """A citizen who joined with a friend's code: the referral and the welcome bonus."""
     friend = make_citizen(world, 2)
-    services.start_referral(friend, make_citizen(world, 1))
+    held_referral(friend, make_citizen(world, 1))
     return friend
 
 
@@ -124,13 +126,13 @@ def test_a_rejected_referral_keeps_the_welcome_bonus(invited, world):
 
 def test_no_device_and_welcome_limit_still_cancel_the_welcome_bonus(world, wallet_on):
     no_phone = make_citizen(world, 2, phone="")
-    services.start_referral(no_phone, make_citizen(world, 1))
+    held_referral(no_phone, make_citizen(world, 1))
     assert list(WalletEntry.objects.filter(wallet_id=no_phone.pk).values_list("status", "reason_key")) == [
         (S.CANCELLED, "no_device")
     ]
     wallet_on.WELCOME_BONUSES_PER_PHONE = 0
     limited = make_citizen(world, 3)
-    services.start_referral(limited, make_citizen(world, 4))
+    held_referral(limited, make_citizen(world, 4))
     assert list(WalletEntry.objects.filter(wallet_id=limited.pk).values_list("status", "reason_key")) == [
         (S.CANCELLED, "welcome_limit")
     ]
@@ -267,7 +269,7 @@ def test_friends_joining_at_once_with_one_code(world, wallet_on):  # pragma: no 
             referrer = User.objects.get(pk=inviter.pk)
             barrier.wait(timeout=30)
             with transaction.atomic():
-                services.start_referral(friend, referrer)
+                held_referral(friend, referrer)
         except Exception as exc:  # noqa: BLE001 - reported below
             errors.append(exc)
         finally:
@@ -306,7 +308,7 @@ def test_not_paid_after_a_rejected_referral(invited, world):
 
 def test_not_paid_when_the_welcome_bonus_was_refused(world, wallet_on):
     no_phone = make_citizen(world, 2, phone="")
-    services.start_referral(no_phone, make_citizen(world, 1))
+    held_referral(no_phone, make_citizen(world, 1))
     at_days(no_phone, 7)
     assert stay_bonus.pay_due(no_phone) == []
 
@@ -448,7 +450,7 @@ def test_a_decimal_multiplier_changes_no_points_and_pays_nobody(admin, invited):
 def test_a_change_that_pays_at_once_asks_first(admin, invited, world):
     at_days(invited, 10)
     other = make_citizen(world, 3)
-    services.start_referral(other, make_citizen(world, 4))
+    held_referral(other, make_citizen(world, 4))
     at_days(other, 3)
     steps = DEFAULT_STEPS + [{"days": 2, "points": 5}]
     response = admin.patch(SETTINGS, {"stay_bonus_steps": steps}, format="json")
@@ -489,7 +491,7 @@ def test_the_summary_counts_citizens_per_step_and_this_month(admin, invited, wor
     at_days(invited, 15)
     stay_bonus.pay_due(invited)
     other = make_citizen(world, 3)
-    services.start_referral(other, make_citizen(world, 4))
+    held_referral(other, make_citizen(world, 4))
     at_days(other, 7)
     stay_bonus.pay_due(other)
     body = admin.get(SUMMARY).json()

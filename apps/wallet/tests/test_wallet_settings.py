@@ -8,6 +8,7 @@ from datetime import timedelta
 
 import pytest
 from django.db import transaction
+from django.test import override_settings
 from django.urls import URLPattern
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -23,10 +24,12 @@ from apps.geography.areas import AreaRef
 from apps.geography.models import AreaLevel, Mandal
 from apps.notifications.models import Device, Notification, NotificationTemplate
 from apps.notifications.push import LocmemPushGateway
-from apps.posts.models import CITIZEN_ROLE
+from apps.posts.models import CITIZEN_ROLE, SettingOverride
 from apps.wallet import services
 from apps.wallet import urls as wallet_urls
 from apps.wallet.models import Referral, Wallet, WalletEntry
+
+from .test_referrals import held_referral
 
 pytestmark = pytest.mark.django_db
 
@@ -34,7 +37,7 @@ SETTINGS = "/api/v1/admin/settings/"
 APP_CONFIG = "/api/v1/app-config/"
 DEFAULTS = {
     "wallet_enabled": False, "wallet_pilot_mandals": [], "referral_reward_points": 50, "welcome_bonus_points": 20,
-    "referral_hold_days": 7, "referral_active_days": 2, "referrals_per_month": 30, "welcome_bonuses_per_phone": 3,
+    "referrals_per_month": 30, "welcome_bonuses_per_phone": 3,
     "official_referrals_per_month": 30, "official_referral_multiplier": 2,
 }
 
@@ -83,6 +86,8 @@ def pushes(outbox) -> dict[str, tuple[str, dict]]:
 def test_the_settings_show_the_wallet_defaults(admin):
     body = admin.get(SETTINGS).json()
     assert {key: body[key] for key in DEFAULTS} == DEFAULTS
+    # No hold since the lead's decision of 2026-12-16: both settings are gone.
+    assert "referral_hold_days" not in body and "referral_active_days" not in body
 
 
 def test_a_change_is_saved_audited_and_used_at_once(admin, world, settings):
@@ -99,15 +104,13 @@ def test_a_change_is_saved_audited_and_used_at_once(admin, world, settings):
 
     assert accounts.wallet_enabled() is True
     assert sorted(accounts.pilot_mandals()) == mandals
-    referral = services.start_referral(make_citizen(world, 2), make_citizen(world, 1))
+    referral = held_referral(make_citizen(world, 2), make_citizen(world, 1))
     rows = WalletEntry.objects.filter(referral=referral).values_list("kind", "points")
     assert list(rows) == [(WalletEntry.Kind.REFERRAL_REWARD, 80)]  # 0 welcome points write no entry
 
 
 @pytest.mark.parametrize("change", [
     {"referral_reward_points": -1}, {"referral_reward_points": 10_001}, {"welcome_bonus_points": 10_001},
-    {"referral_hold_days": 0}, {"referral_hold_days": 91}, {"referral_active_days": 8},
-    {"referral_hold_days": 1}, {"referral_hold_days": 10, "referral_active_days": 11},
     {"referrals_per_month": 1001}, {"official_referrals_per_month": 1001}, {"official_referrals_per_month": -1},
     {"official_referral_multiplier": 0}, {"official_referral_multiplier": 11},
     {"welcome_bonuses_per_phone": 11}, {"wallet_pilot_mandals": [999_999]},
@@ -122,10 +125,12 @@ def test_values_out_of_range_save_nothing(admin, change):
     assert not AuditLog.objects.filter(action="setting.changed").exists()
 
 
-def test_the_active_days_follow_the_saved_hold(admin):
-    assert admin.patch(SETTINGS, {"referral_hold_days": 3}, format="json").status_code == 200
-    assert err(admin.patch(SETTINGS, {"referral_active_days": 4}, format="json")) == "validation_error"
-    assert admin.patch(SETTINGS, {"referral_hold_days": 10, "referral_active_days": 9}, format="json").status_code == 200
+def test_the_removed_hold_settings_are_ignored(admin):
+    """An older console or app may still send them: ignored, never an error, and nothing is saved."""
+    response = admin.patch(SETTINGS, {"referral_hold_days": 7, "referral_active_days": 2}, format="json")
+    assert response.status_code == 200
+    assert "referral_hold_days" not in response.json()
+    assert not SettingOverride.objects.filter(key__in=["REFERRAL_HOLD_DAYS", "REFERRAL_ACTIVE_DAYS"]).exists()
 
 
 def test_an_inactive_mandal_is_refused(admin):
@@ -222,7 +227,7 @@ def pair(world, settings):
 def test_the_referrer_hears_that_a_friend_joined(pair, outbox, django_capture_on_commit_callbacks):
     referrer, friend = pair
     with django_capture_on_commit_callbacks(execute=True):
-        referral = services.start_referral(friend, referrer)
+        referral = held_referral(friend, referrer)
     sent = pushes(outbox)
     assert list(sent) == ["tok-citizen-1"]  # the friend is not told
     title, data = sent["tok-citizen-1"]
@@ -236,7 +241,7 @@ def test_nothing_is_sent_when_the_sign_up_fails(pair, outbox, django_capture_on_
     with django_capture_on_commit_callbacks(execute=True):
         try:
             with transaction.atomic():
-                services.start_referral(friend, referrer)
+                held_referral(friend, referrer)
                 raise RuntimeError("the sign-up failed after the referral")
         except RuntimeError:
             pass
@@ -246,7 +251,7 @@ def test_nothing_is_sent_when_the_sign_up_fails(pair, outbox, django_capture_on_
 def test_the_inviter_hears_their_confirmed_points_in_their_language(pair, world, outbox, django_capture_on_commit_callbacks):
     """BVTGC-217: the friend's welcome bonus is confirmed at sign-up, so only the inviter's held reward is decided."""
     referrer, friend = pair
-    referral = services.start_referral(friend, referrer)
+    referral = held_referral(friend, referrer)
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(referral, confirm=True)
     sent = pushes(outbox)
@@ -254,23 +259,23 @@ def test_the_inviter_hears_their_confirmed_points_in_their_language(pair, world,
     assert sent["tok-citizen-1"][1] == {"type": "WALLET", "event": "points_confirmed", "referral_id": str(referral.id)}
     User.objects.filter(pk=referrer.user_id).update(preferred_language="en")
     outbox.clear()
-    other = services.start_referral(make_citizen(world, 5), referrer)
+    other = held_referral(make_citizen(world, 5), referrer)
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(other, confirm=True)
     assert list(pushes(outbox).values())[0][0] == "50 points are confirmed in your wallet."
     assert "tok-citizen-2" not in sent
 
 
-def test_not_confirmed_carries_the_reason_for_an_edited_text(pair, outbox, django_capture_on_commit_callbacks):
+def test_not_confirmed_carries_the_reason_for_an_edited_text(pair, world, outbox, django_capture_on_commit_callbacks):
     referrer, friend = pair
     NotificationTemplate.objects.filter(key="points_not_confirmed").update(text_en="{points} points: {reason}")
-    referral = services.start_referral(friend, referrer)
     User.objects.filter(pk=referrer.user_id).update(preferred_language="en")
-    Referral.objects.filter(pk=referral.pk).update(confirm_after=timezone.now() - timedelta(hours=1))
-    with django_capture_on_commit_callbacks(execute=True):
-        services.decide_due_referrals()
+    with override_settings(REFERRALS_PER_MONTH=1):
+        services.start_referral(make_citizen(world, 3, phone="c3"), referrer)  # this month's one, confirmed
+        with django_capture_on_commit_callbacks(execute=True):
+            services.start_referral(friend, referrer)
     sent = pushes(outbox)
-    assert sent["tok-citizen-1"][0] == "50 points: Not confirmed: the new citizen did not use the app on enough days."
+    assert sent["tok-citizen-1"][0] == "50 points: Not confirmed: the monthly limit of referrals was reached."
     assert sent["tok-citizen-1"][1]["event"] == "points_not_confirmed"
     assert "tok-citizen-2" not in sent  # the friend keeps the welcome bonus (BVTGC-217)
 
@@ -278,7 +283,7 @@ def test_not_confirmed_carries_the_reason_for_an_edited_text(pair, outbox, djang
 def test_a_super_admins_rejection_sends_the_comment(pair, world, outbox, django_capture_on_commit_callbacks):
     referrer, friend = pair
     NotificationTemplate.objects.filter(key="points_not_confirmed").update(text_en="{reason}")
-    referral = services.start_referral(friend, referrer)
+    referral = held_referral(friend, referrer)
     User.objects.filter(pk=referrer.user_id).update(preferred_language="en")
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(referral, confirm=False, reason_key="rejected", by=world.users["super"], comment="Same family")
@@ -287,7 +292,7 @@ def test_a_super_admins_rejection_sends_the_comment(pair, world, outbox, django_
 
 def test_a_deleted_or_blocked_account_hears_nothing(pair, world, outbox, django_capture_on_commit_callbacks):
     referrer, friend = pair
-    referral = services.start_referral(friend, referrer)
+    referral = held_referral(friend, referrer)
     with django_capture_on_commit_callbacks(execute=True):
         accounts.delete_account(friend, via="app")
     sent = pushes(outbox)
@@ -296,7 +301,7 @@ def test_a_deleted_or_blocked_account_hears_nothing(pair, world, outbox, django_
 
     blocked = make_citizen(world, 3)
     User.objects.filter(pk=blocked.user_id).update(is_active=False)
-    other = services.start_referral(make_citizen(world, 4), blocked)
+    other = held_referral(make_citizen(world, 4), blocked)
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(other, confirm=False, reason_key="blocked")
     # The blocked inviter hears nothing; the friend's welcome bonus was not held, so nothing is told (BVTGC-217).
@@ -307,7 +312,7 @@ def test_a_deleted_or_blocked_account_hears_nothing(pair, world, outbox, django_
 def test_one_phone_family_nothing_is_held_so_nobody_is_told(world, settings, outbox, django_capture_on_commit_callbacks):
     settings.WALLET_ENABLED = True
     referrer, friend = make_citizen(world, 1, phone="family"), make_citizen(world, 2, phone="family")
-    referral = services.start_referral(friend, referrer)  # the reward is CANCELLED at once (same_phone)
+    referral = held_referral(friend, referrer)  # the reward is CANCELLED at once (same_phone)
     with django_capture_on_commit_callbacks(execute=True):
         services.decide(referral, confirm=True)
     assert list(pushes(outbox)) == []  # the welcome bonus was confirmed at sign-up (BVTGC-217)

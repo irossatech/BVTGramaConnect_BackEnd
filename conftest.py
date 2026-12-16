@@ -40,15 +40,6 @@ def _fresh_login_throttle():
 
 
 @pytest.fixture(autouse=True)
-def _referral_hold(settings):
-    """The referral tests were written for a hold (7 days, 2 active), which the Super Admin may still set. Since
-    the lead's decision of 2026-12-16 a server starts with no hold (0): tests of that set both to 0 themselves
-    (apps/wallet/tests/test_referral_no_hold.py)."""
-    settings.REFERRAL_HOLD_DAYS = 7
-    settings.REFERRAL_ACTIVE_DAYS = 2
-
-
-@pytest.fixture(autouse=True)
 def _fresh_runtime_settings():
     """Every test reads runtime settings from its own database: a value cached by an earlier test
     (posts.services.runtime) is forgotten, because a test's rollback sends no delete signal."""

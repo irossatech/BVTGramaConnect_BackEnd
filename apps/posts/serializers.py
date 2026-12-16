@@ -456,8 +456,6 @@ class SettingsSerializer(serializers.Serializer):
     )
     referral_reward_points = serializers.IntegerField(min_value=0, max_value=10_000)
     welcome_bonus_points = serializers.IntegerField(min_value=0, max_value=10_000)
-    referral_hold_days = serializers.IntegerField(min_value=0, max_value=90, help_text="0 is no hold: decided at sign-up")
-    referral_active_days = serializers.IntegerField(min_value=0, max_value=90, help_text="At most referral_hold_days")
     referrals_per_month = serializers.IntegerField(min_value=0, max_value=1000, help_text="0 is no limit")
     #: Officials' own monthly limit (lead's decision of 2026-12-12).
     official_referrals_per_month = serializers.IntegerField(min_value=0, max_value=1000, help_text="0 is no limit")

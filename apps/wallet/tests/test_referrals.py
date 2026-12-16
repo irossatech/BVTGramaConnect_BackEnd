@@ -54,6 +54,19 @@ def make_citizen(world, n: int, *, phone: str = "", email: str | None = None, mo
     return account
 
 
+def held_referral(referee, referrer, *, now=None) -> Referral:
+    """A referral as one started before 2026-12-16 is now: PENDING on its 7-day hold, the inviter's reward HELD.
+    There is no hold since (lead's decision): a new referral is decided at sign-up (test_referral_no_hold.py)."""
+    from unittest import mock
+
+    now = now or timezone.now()
+    with mock.patch.object(services, "decide", return_value=True):
+        referral = services.start_referral(referee, referrer, now=now)
+    Referral.objects.filter(pk=referral.pk).update(confirm_after=now + timedelta(days=7))
+    referral.refresh_from_db()
+    return referral
+
+
 def entries(account) -> list[tuple]:
     return list(WalletEntry.objects.filter(wallet=account.wallet).values_list("kind", "points", "status", "reason_key"))
 
@@ -73,7 +86,9 @@ def make_due(referral, *, active_days: int = 2) -> None:
 
 # --- Starting a referral ---------------------------------------------------------------------------------
 
-def test_a_friend_signing_up_with_a_code_starts_a_held_referral(api, world, wallet_on, mailoutbox):
+def test_a_friend_signing_up_with_a_code_pays_both_at_once(api, world, wallet_on, mailoutbox):
+    """No hold (lead's decision of 2026-12-16): the referral is decided at sign-up; the inviter's reward and the
+    friend's welcome bonus are both confirmed at once."""
     referrer = make_citizen(world, 1, phone="phone-a")
     body = {
         "name": "లక్ష్మి", "mobile": "9876543210", "email": "lakshmi@gmail.com", "password": "Nela@4821",
@@ -84,23 +99,22 @@ def test_a_friend_signing_up_with_a_code_starts_a_held_referral(api, world, wall
     code = re.search(r"\b(\d{6})\b", mailoutbox[-1].subject).group(1)
     done = api().post("/api/v1/citizen/auth/signup/verify/", {"signup_token": token, "code": code}, format="json")
     assert done.status_code == 201
-    assert done.json()["account"]["referral"]["status"] == "PENDING"
-    # BVTGC-217: the friend's welcome bonus is confirmed at once; the inviter's reward is held.
+    assert done.json()["account"]["referral"]["status"] == "CONFIRMED"
     assert done.json()["account"]["wallet"]["confirmed_points"] == 20
     assert done.json()["account"]["wallet"]["held_points"] == 0
 
     referral = Referral.objects.get()
-    assert referral.referrer.citizen_account == referrer and referral.status == Referral.Status.PENDING
-    assert timedelta(days=6, hours=23) < referral.confirm_after - referral.pending_at <= timedelta(days=7)
-    assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]
+    assert referral.referrer.citizen_account == referrer and referral.status == Referral.Status.CONFIRMED
+    assert referral.confirm_after == referral.pending_at and referral.decided_by is None
+    assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.CONFIRMED, "")]
     assert entries(referral.referee) == [(K.WELCOME_BONUS, 20, S.CONFIRMED, "")]
-    assert cache(referrer) == (50, 0) and cache(referral.referee) == (0, 20)
+    assert cache(referrer) == (0, 50) and cache(referral.referee) == (0, 20)
     assert AuditLog.objects.filter(action="referral.created").exists()
+    assert AuditLog.objects.filter(action="referral.confirmed", via="system").exists()
 
 
-def test_the_sign_up_day_counts_for_the_active_rule(api, world, wallet_on, mailoutbox):
-    """BVTGC-154: a friend who signs up and opens the app once more on another day has the 2 active days.
-    Before, only opening the app (GET citizen/account/) counted, so the sign-up day was often lost."""
+def test_the_sign_up_day_is_recorded(api, world, wallet_on, mailoutbox):
+    """BVTGC-154: the sign-up day is a day of using the app (it counts for the stay-active bonus, BVTGC-217)."""
     referrer = make_citizen(world, 1, phone="phone-a")
     body = {
         "name": "లక్ష్మి", "mobile": "9876543210", "email": "lakshmi@gmail.com", "password": "Nela@4821",
@@ -110,21 +124,13 @@ def test_the_sign_up_day_counts_for_the_active_rule(api, world, wallet_on, mailo
     token = api().post("/api/v1/citizen/auth/signup/", body, format="json").json()["signup_token"]
     code = re.search(r"\b(\d{6})\b", mailoutbox[-1].subject).group(1)
     assert api().post("/api/v1/citizen/auth/signup/verify/", {"signup_token": token, "code": code}, format="json").status_code == 201
-    referral = Referral.objects.get()
-    friend = referral.referee
+    friend = Referral.objects.get().referee
     assert list(friend.active_days.values_list("day", flat=True)) == [timezone.localdate()]
-
-    # The same, two days back: the sign-up day, then one open of the app the next day; the hold is over.
-    now = timezone.now()
-    CitizenActiveDay.objects.filter(account=friend).update(day=timezone.localdate(now - timedelta(days=2)))
-    CitizenActiveDay.objects.create(account=friend, day=timezone.localdate(now - timedelta(days=1)))
-    Referral.objects.filter(pk=referral.pk).update(pending_at=now - timedelta(days=2), confirm_after=now - timedelta(hours=1))
-    assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 0}
 
 
 def test_two_accounts_of_one_phone_pay_only_the_welcome_bonus(world, wallet_on):
     referrer, friend = make_citizen(world, 1, phone="family"), make_citizen(world, 2, phone="family")
-    services.start_referral(friend, referrer)
+    held_referral(friend, referrer)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.CANCELLED, "same_phone")]
     assert cache(referrer) == (0, 0)
     assert entries(friend) == [(K.WELCOME_BONUS, 20, S.CONFIRMED, "")]
@@ -132,7 +138,7 @@ def test_two_accounts_of_one_phone_pay_only_the_welcome_bonus(world, wallet_on):
 
 def test_no_welcome_bonus_without_a_phone_id(world, wallet_on):
     referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="")
-    services.start_referral(friend, referrer)
+    held_referral(friend, referrer)
     assert entries(friend) == [(K.WELCOME_BONUS, 20, S.CANCELLED, "no_device")] and cache(friend) == (0, 0)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]
 
@@ -141,23 +147,23 @@ def test_at_most_three_welcome_bonuses_per_phone_deleted_accounts_included(world
     referrer = make_citizen(world, 1, phone="referrer-phone")
     earlier = [make_citizen(world, n, phone="shared") for n in (2, 3, 4)]
     for friend in earlier:
-        services.start_referral(friend, referrer)
+        held_referral(friend, referrer)
     CitizenAccount.objects.filter(pk=earlier[0].pk).update(deleted_at=timezone.now(), email_key=None, mobile_hash=None)
     fourth = make_citizen(world, 5, phone="shared")
-    services.start_referral(fourth, make_citizen(world, 6, phone="other"))
+    held_referral(fourth, make_citizen(world, 6, phone="other"))
     assert entries(fourth) == [(K.WELCOME_BONUS, 20, S.CANCELLED, "welcome_limit")]
 
 
 def test_no_second_welcome_bonus_after_deleting_the_account(world, wallet_on):
     referrer = make_citizen(world, 1, phone="a")
     first = make_citizen(world, 2, phone="b", mobile="9876543210", email="lakshmi@gmail.com")
-    services.start_referral(first, referrer)
+    held_referral(first, referrer)
     CitizenAccount.objects.filter(pk=first.pk).update(
         deleted_at=timezone.now(), deleted_mobile_hash=first.mobile_hash, mobile_hash=None,
         deleted_email_key=hash_deleted_email(first.email_key), email_key=None,
     )
     again = make_citizen(world, 3, phone="c", mobile="9876543210", email="other@gmail.com")
-    services.start_referral(again, make_citizen(world, 4, phone="d"))
+    held_referral(again, make_citizen(world, 4, phone="d"))
     assert entries(again) == [(K.WELCOME_BONUS, 20, S.CANCELLED, "welcome_limit")]
 
 
@@ -168,17 +174,17 @@ def test_the_deleted_email_alone_still_stops_a_second_welcome_bonus(world, walle
 
     referrer = make_citizen(world, 1, phone="a")
     first = make_citizen(world, 2, phone="b", mobile="9876543210", email="lakshmi.devi@gmail.com")
-    services.start_referral(first, referrer)
+    held_referral(first, referrer)
     delete_account(first, via="app")
     first.refresh_from_db()
     assert "@" not in first.deleted_email_key
 
     again = make_citizen(world, 3, phone="c", mobile="9123456780", email="Lakshmi.Devi+new@googlemail.com")
-    services.start_referral(again, make_citizen(world, 4, phone="d"))
+    held_referral(again, make_citizen(world, 4, phone="d"))
     assert entries(again) == [(K.WELCOME_BONUS, 20, S.CANCELLED, "welcome_limit")]
 
     stranger = make_citizen(world, 5, phone="e", mobile="9123456781", email="ravi@gmail.com")
-    services.start_referral(stranger, make_citizen(world, 6, phone="f"))
+    held_referral(stranger, make_citizen(world, 6, phone="f"))
     assert entries(stranger) == [(K.WELCOME_BONUS, 20, S.CONFIRMED, "")]
 
 
@@ -186,7 +192,7 @@ def test_zero_points_settings_write_no_entry(world, wallet_on):
     wallet_on.REFERRAL_REWARD_POINTS = 0
     wallet_on.WELCOME_BONUS_POINTS = 0
     referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
-    services.start_referral(friend, referrer)
+    held_referral(friend, referrer)
     assert entries(referrer) == [] and entries(friend) == []
 
 
@@ -202,7 +208,7 @@ def test_an_idempotency_key_pays_once(world, wallet_on):
 @pytest.fixture
 def pair(world, wallet_on):
     referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
-    return services.start_referral(friend, referrer)
+    return held_referral(friend, referrer)
 
 
 def test_an_active_friend_confirms_both_points(pair):
@@ -217,13 +223,12 @@ def test_an_active_friend_confirms_both_points(pair):
 
 
 @pytest.mark.parametrize("change, reason", [
-    (lambda pair: None, "not_active"),  # no app-use days
     (lambda pair: User.objects.filter(pk=pair.referrer_id).update(is_active=False), "referrer_blocked"),
     (lambda pair: User.objects.filter(pk=pair.referee.user_id).update(is_active=False), "referee_blocked"),
     (lambda pair: CitizenAccount.objects.filter(pk=pair.referee_id).update(deleted_at=timezone.now()), "deleted"),
 ])
 def test_a_referral_is_not_confirmed_with_its_reason(pair, change, reason):
-    make_due(pair, active_days=0 if reason == "not_active" else 2)
+    make_due(pair)
     change(pair)
     assert services.decide_due_referrals() == {"confirmed": 0, "rejected": 1}
     pair.refresh_from_db()
@@ -237,8 +242,8 @@ def test_a_referral_is_not_confirmed_with_its_reason(pair, change, reason):
 def test_the_monthly_limit_per_referrer(world, wallet_on):
     wallet_on.REFERRALS_PER_MONTH = 1
     referrer = make_citizen(world, 1, phone="a")
-    first = services.start_referral(make_citizen(world, 2, phone="b"), referrer)
-    second = services.start_referral(make_citizen(world, 3, phone="c"), referrer)
+    first = held_referral(make_citizen(world, 2, phone="b"), referrer)
+    second = held_referral(make_citizen(world, 3, phone="c"), referrer)
     make_due(first)
     make_due(second)
     Referral.objects.filter(pk=second.pk).update(confirm_after=timezone.now() - timedelta(minutes=30))  # decided after the first
@@ -252,7 +257,7 @@ def test_the_citizens_limit_ignores_the_officials_setting(world, wallet_on):
     wallet_on.OFFICIAL_REFERRALS_PER_MONTH = 0
     referrer = make_citizen(world, 1, phone="a")
     for n in (2, 3):
-        make_due(services.start_referral(make_citizen(world, n, phone=f"p{n}"), referrer))
+        make_due(held_referral(make_citizen(world, n, phone=f"p{n}"), referrer))
     assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 1}
 
 
@@ -260,14 +265,18 @@ def test_no_monthly_limit_when_zero(world, wallet_on):
     wallet_on.REFERRALS_PER_MONTH = 0
     referrer = make_citizen(world, 1, phone="a")
     for n in (2, 3):
-        make_due(services.start_referral(make_citizen(world, n, phone=f"p{n}"), referrer))
+        make_due(held_referral(make_citizen(world, n, phone=f"p{n}"), referrer))
     assert services.decide_due_referrals() == {"confirmed": 2, "rejected": 0}
 
 
-def test_a_referral_still_on_hold_is_left_alone(pair):
-    assert services.decide_due_referrals() == {"confirmed": 0, "rejected": 0}
+def test_a_referral_started_with_a_hold_is_decided_at_the_next_run(pair):
+    """There is no hold since 2026-12-16: one started before it is decided at the next hourly run, not at the end
+    of its old hold, and without the old active-days rule."""
+    assert pair.confirm_after > timezone.now()
+    assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 0}
     pair.refresh_from_db()
-    assert pair.status == Referral.Status.PENDING
+    assert pair.status == Referral.Status.CONFIRMED
+    assert cache(pair.referrer.citizen_account) == (0, 50)
 
 
 def test_the_first_decision_wins_and_the_job_runs_twice_safely(pair):
@@ -314,22 +323,22 @@ def test_the_wallet_is_hidden_while_off_and_needs_a_login(api, world, settings):
 
 def test_the_wallet_shows_the_balance_and_the_history_with_reasons(api, pair, english):
     inviter = pair.referrer.citizen_account
-    make_due(pair, active_days=0)
+    User.objects.filter(pk=pair.referee.user_id).update(is_active=False)
     services.decide_due_referrals()
     body = api(inviter.user).get(WALLET).json()
     assert (body["confirmed_points"], body["held_points"], body["next_release_at"]) == (0, 0, None)
     assert [(row["kind"], row["points"], row["status"], row["reason_key"]) for row in body["results"]] == [
-        ("REFERRAL_REWARD", 50, "CANCELLED", "not_active")
+        ("REFERRAL_REWARD", 50, "CANCELLED", "referee_blocked")
     ]
-    assert body["results"][0]["reason"] == "Not confirmed: the new citizen did not use the app on enough days."
+    assert body["results"][0]["reason"] == "Not confirmed: the new citizen's account was blocked."
 
 
 def test_each_held_row_has_its_own_release_date(api, world, wallet_on):
     """BVTGC-157: two friends who joined on different days. Each held row says when it is decided (its referral's
     end of hold); the summary's next_release_at is the earliest; a decided row has none."""
     referrer = make_citizen(world, 1, phone="a")
-    first = services.start_referral(make_citizen(world, 2, phone="b"), referrer)
-    second = services.start_referral(make_citizen(world, 3, phone="c"), referrer)
+    first = held_referral(make_citizen(world, 2, phone="b"), referrer)
+    second = held_referral(make_citizen(world, 3, phone="c"), referrer)
     now = timezone.now()
     Referral.objects.filter(pk=first.pk).update(confirm_after=now + timedelta(days=2))
     Referral.objects.filter(pk=second.pk).update(confirm_after=now + timedelta(days=5))
@@ -357,13 +366,13 @@ def test_each_held_row_has_its_own_release_date(api, world, wallet_on):
 def test_the_history_takes_the_same_queries_however_many_rows(api, world, wallet_on):
     """release_at reads each entry's referral: loaded with the entries, never one query per row (BVTGC-157)."""
     referrer = make_citizen(world, 1, phone="a")
-    services.start_referral(make_citizen(world, 2, phone="b"), referrer)
+    held_referral(make_citizen(world, 2, phone="b"), referrer)
     client = api(referrer.user)
     assert client.get(WALLET).status_code == 200  # warms the runtime settings' cache, as on a server
     with CaptureQueriesContext(connection) as few:
         assert client.get(WALLET).status_code == 200
     for n in range(3, 7):
-        services.start_referral(make_citizen(world, n, phone=f"p{n}"), referrer)
+        held_referral(make_citizen(world, n, phone=f"p{n}"), referrer)
     with CaptureQueriesContext(connection) as many:
         assert len(client.get(WALLET).json()["results"]) == 5
     assert len(many.captured_queries) == len(few.captured_queries)
@@ -371,7 +380,7 @@ def test_the_history_takes_the_same_queries_however_many_rows(api, world, wallet
 
 def test_the_reasons_are_telugu_by_default(api, world, wallet_on):
     referrer, friend = make_citizen(world, 1, phone="family"), make_citizen(world, 2, phone="family")
-    services.start_referral(friend, referrer)
+    held_referral(friend, referrer)
     row = api(referrer.user).get(WALLET).json()["results"][0]
     assert row["reason"] == "బహుమతి లేదు: రెండు ఖాతాలు ఒకే ఫోన్‌లో నమోదయ్యాయి."
 
@@ -400,14 +409,9 @@ def test_a_held_entry_says_how_many_active_days_so_far(api, pair, days):
     for back in range(days):
         CitizenActiveDay.objects.get_or_create(account=pair.referee, day=today - timedelta(days=back))
     (row,) = held_rows(api, pair.referrer.citizen_account)  # the inviter's reward; the friend's bonus is not held
-    assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (days, 2, "waiting_days")
+    # No active days are needed any more (no hold since 2026-12-16); the count is still shown.
+    assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (days, 0, "waiting_days")
     assert held_rows(api, pair.referee) == []
-
-
-def test_after_the_hold_without_enough_days_it_says_so(api, pair):
-    make_due(pair, active_days=1)
-    (row,) = held_rows(api, pair.referrer.citizen_account)
-    assert (row["active_days"], row["active_days_needed"], row["hold_key"]) == (1, 2, "waiting_active")
 
 
 def test_after_the_hold_with_enough_days_it_waits_for_nothing(api, pair):
@@ -424,12 +428,6 @@ def test_days_outside_the_hold_do_not_count_and_decided_entries_have_none(api, p
     services.decide_due_referrals()
     body = api(pair.referrer).get(WALLET).json()
     assert all((r["active_days"], r["active_days_needed"], r["hold_key"]) == (None, None, None) for r in body["results"])
-
-
-def test_the_needed_days_follow_the_setting(api, pair, wallet_on):
-    wallet_on.REFERRAL_ACTIVE_DAYS = 3
-    (row,) = held_rows(api, pair.referrer.citizen_account)
-    assert row["active_days_needed"] == 3
 
 
 # --- #20 (2026-12-12): My referrals ----------------------------------------------------------------------------
@@ -451,17 +449,17 @@ def test_an_inviter_sees_their_referrals_with_the_friend_masked(api, world, pair
     body = api(pair.referrer).get(MINE).json()
     (row,) = body["results"]
     assert row["id"] == str(pair.pk) and row["friend"] == "La***" and row["status"] == "PENDING"
-    assert (row["points"], row["active_days"], row["active_days_needed"], row["reason"]) == (50, 0, 2, None)
+    assert (row["points"], row["active_days"], row["active_days_needed"], row["reason"]) == (50, 0, 0, None)
     assert row["release_at"] and row["started_at"] and row["decided_at"] is None
     content = api(pair.referrer).get(MINE).content.decode()
     assert "Lakshmi" not in content and "citizen2@gmail.com" not in content and "000000002" not in content
 
 
 def test_decided_referrals_give_the_reason_and_no_progress(api, pair):
-    make_due(pair, active_days=0)
+    User.objects.filter(pk=pair.referee.user_id).update(is_active=False)
     services.decide_due_referrals()
     (row,) = api(pair.referrer).get(MINE).json()["results"]
-    assert (row["status"], row["reason_key"], row["release_at"], row["active_days"]) == ("REJECTED", "not_active", None, None)
+    assert (row["status"], row["reason_key"], row["release_at"], row["active_days"]) == ("REJECTED", "referee_blocked", None, None)
     assert row["reason"]
 
 
@@ -472,7 +470,7 @@ def test_a_deleted_friend_shows_no_name(api, pair):
 
 def test_only_ones_own_referrals_are_listed(api, world, pair):
     other = make_citizen(world, 3, phone="c")
-    services.start_referral(make_citizen(world, 4, phone="d"), other.user)
+    held_referral(make_citizen(world, 4, phone="d"), other.user)
     assert [row["id"] for row in api(pair.referrer).get(MINE).json()["results"]] == [str(pair.pk)]
     assert api(pair.referee.user).get(MINE).json()["results"] == []  # the friend invited nobody
 
@@ -482,7 +480,7 @@ def test_an_official_sees_their_own_with_twice_the_points(api, world, wallet_on)
     User.objects.filter(pk=official.pk).update(referral_code="OFFMINE1", wallet_android_id_hash=hash_android_id("off"))
     official.refresh_from_db()
     Wallet.objects.create(holder=official)
-    referral = services.start_referral(make_citizen(world, 5, phone="e"), official)
+    referral = held_referral(make_citizen(world, 5, phone="e"), official)
     (row,) = api(official).get(MINE).json()["results"]
     assert (row["id"], row["points"]) == (str(referral.pk), 100)
 
@@ -497,7 +495,7 @@ def test_an_official_without_an_open_wallet_is_refused(api, world, wallet_on):
 def test_it_pages_by_twenty_newest_first_in_a_fixed_number_of_queries(api, world, wallet_on, django_assert_max_num_queries):
     referrer = make_citizen(world, 1, phone="a")
     for n in range(2, 25):
-        services.start_referral(make_citizen(world, n, phone=f"p{n}"), referrer.user)
+        held_referral(make_citizen(world, n, phone=f"p{n}"), referrer.user)
     client = api(referrer.user)
     with django_assert_max_num_queries(12):
         first = client.get(MINE).json()

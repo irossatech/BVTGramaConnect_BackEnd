@@ -1,12 +1,13 @@
-"""No hold for the inviter (lead's decision of 2026-12-16): with referral_hold_days 0, the default, a referral is
-decided at sign-up and the inviter's reward, a citizen's or an official's, is confirmed at once, like the new
-citizen's welcome bonus. The checks that still mean something at sign-up apply: the monthly limit, a blocked
-inviter, the same-phone rule. Contract section 21, "Settings".
+"""No hold for the inviter (lead's decision of 2026-12-16): a referral is decided at sign-up and the inviter's
+reward, a citizen's or an official's, is confirmed at once, like the new citizen's welcome bonus. The checks that
+still mean something at sign-up apply: the monthly limit, a blocked inviter, the same-phone rule. The settings
+referral_hold_days and referral_active_days are gone. Contract section 21.
 """
 
 from __future__ import annotations
 
 import pytest
+from django.conf import settings as django_settings
 
 from apps.audit.models import AuditLog
 from apps.notifications.models import Device
@@ -15,7 +16,7 @@ from apps.wallet.models import Referral, Wallet, WalletEntry
 
 from .test_official_wallet import official, sign_up  # noqa: F401  (fixture)
 from .test_referrals import entries, make_citizen
-from .test_wallet_settings import SETTINGS, admin, outbox  # noqa: F401  (fixtures)
+from .test_wallet_settings import outbox  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
 
@@ -23,11 +24,9 @@ K, S = WalletEntry.Kind, WalletEntry.Status
 
 
 @pytest.fixture
-def no_hold(settings):
+def wallet_on(settings):
     settings.WALLET_ENABLED = True
     settings.WALLET_PILOT_MANDALS = []
-    settings.REFERRAL_HOLD_DAYS = 0
-    settings.REFERRAL_ACTIVE_DAYS = 0
     return settings
 
 
@@ -36,18 +35,12 @@ def cache(user) -> tuple[int, int]:
     return wallet.held_points, wallet.confirmed_points
 
 
-def test_the_default_is_no_hold():
-    import importlib.util
-
-    import grama.settings as base
-
-    source = importlib.util.find_spec("grama.settings").origin
-    text = open(source, encoding="utf-8").read()
-    assert 'env.int("REFERRAL_HOLD_DAYS", default=0)' in text and 'env.int("REFERRAL_ACTIVE_DAYS", default=0)' in text
-    assert base.REFERRAL_ACTIVE_DAYS <= base.REFERRAL_HOLD_DAYS
+def test_the_hold_settings_are_gone():
+    assert not hasattr(django_settings, "REFERRAL_HOLD_DAYS")
+    assert not hasattr(django_settings, "REFERRAL_ACTIVE_DAYS")
 
 
-def test_a_citizen_inviter_is_paid_at_once(world, no_hold):
+def test_a_citizen_inviter_is_paid_at_once(world, wallet_on):
     referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
     referral = services.start_referral(friend, referrer)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.CONFIRMED, "")]
@@ -58,7 +51,7 @@ def test_a_citizen_inviter_is_paid_at_once(world, no_hold):
     assert services.decide_due_referrals() == {"confirmed": 0, "rejected": 0}  # nothing left for the hourly job
 
 
-def test_an_official_inviter_is_paid_at_once_through_sign_up(api, world, no_hold, official, mailoutbox):
+def test_an_official_inviter_is_paid_at_once_through_sign_up(api, world, wallet_on, official, mailoutbox):
     done = sign_up(api, world, mailoutbox, "offcode2")
     assert done.status_code == 201, done.json()
     assert done.json()["account"]["wallet"]["confirmed_points"] == 20  # the friend's welcome bonus, as before
@@ -69,7 +62,7 @@ def test_an_official_inviter_is_paid_at_once_through_sign_up(api, world, no_hold
     assert Referral.objects.get().status == Referral.Status.CONFIRMED
 
 
-def test_the_inviter_gets_one_push(world, no_hold, outbox, django_capture_on_commit_callbacks):
+def test_the_inviter_gets_one_push(world, wallet_on, outbox, django_capture_on_commit_callbacks):
     referrer = make_citizen(world, 1, phone="a")
     Device.objects.create(user=referrer.user, fcm_token="inviter-phone", platform="android")
     with django_capture_on_commit_callbacks(execute=True):
@@ -79,9 +72,9 @@ def test_the_inviter_gets_one_push(world, no_hold, outbox, django_capture_on_com
 
 
 def test_past_the_monthly_limit_the_reward_is_not_paid_and_the_inviter_hears_why(
-    world, no_hold, outbox, django_capture_on_commit_callbacks
+    world, wallet_on, outbox, django_capture_on_commit_callbacks
 ):
-    no_hold.REFERRALS_PER_MONTH = 1
+    wallet_on.REFERRALS_PER_MONTH = 1
     referrer = make_citizen(world, 1, phone="a")
     Device.objects.create(user=referrer.user, fcm_token="inviter-phone", platform="android")
     services.start_referral(make_citizen(world, 2, phone="b"), referrer)
@@ -96,7 +89,7 @@ def test_past_the_monthly_limit_the_reward_is_not_paid_and_the_inviter_hears_why
     assert events == ["referral_joined", "points_not_confirmed"]
 
 
-def test_a_blocked_inviter_is_not_paid(world, no_hold, official):
+def test_a_blocked_inviter_is_not_paid(world, wallet_on, official):
     official.is_active = False
     official.save(update_fields=["is_active"])
     referral = services.start_referral(make_citizen(world, 2, phone="b"), official)
@@ -104,26 +97,8 @@ def test_a_blocked_inviter_is_not_paid(world, no_hold, official):
     assert cache(official) == (0, 0)
 
 
-def test_the_same_phone_rule_still_applies(world, no_hold):
+def test_the_same_phone_rule_still_applies(world, wallet_on):
     referrer, friend = make_citizen(world, 1, phone="same"), make_citizen(world, 2, phone="same")
     services.start_referral(friend, referrer)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.CANCELLED, "same_phone")]
     assert cache(referrer.user) == (0, 0)
-
-
-def test_a_hold_set_later_holds_again(world, no_hold):
-    no_hold.REFERRAL_HOLD_DAYS = 3
-    referrer = make_citizen(world, 1, phone="a")
-    referral = services.start_referral(make_citizen(world, 2, phone="b"), referrer)
-    assert referral.status == Referral.Status.PENDING
-    assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]
-
-
-def test_the_super_admin_may_set_no_hold(admin):
-    response = admin.patch(SETTINGS, {"referral_hold_days": 0, "referral_active_days": 0}, format="json")
-    assert response.status_code == 200, response.json()
-    body = admin.get(SETTINGS).json()
-    assert (body["referral_hold_days"], body["referral_active_days"]) == (0, 0)
-    # Active days need a hold to count in.
-    refused = admin.patch(SETTINGS, {"referral_active_days": 1}, format="json")
-    assert refused.status_code == 400

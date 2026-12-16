@@ -27,6 +27,7 @@ from apps.notifications.models import Device
 from apps.posts.models import CITIZEN_ROLE
 from apps.wallet import services as wallet
 from apps.wallet.models import Referral, Wallet, WalletEntry
+from apps.wallet.tests.test_referrals import held_referral
 from grama.housekeeping import run_housekeeping
 
 pytestmark = pytest.mark.django_db
@@ -165,10 +166,10 @@ def test_deleting_in_the_app_removes_the_personal_details(api, citizen, mailoutb
 
 def test_the_number_and_the_email_are_free_again_without_a_second_welcome_bonus(world, citizen):
     referrer = make_citizen(world, 2)
-    wallet.start_referral(citizen, referrer)
+    held_referral(citizen, referrer)
     accounts.delete_account(citizen, via="app")
     again = make_citizen(world, 3, email="lakshmi.devi@gmail.com", mobile="9876543210", phone="new-phone")
-    wallet.start_referral(again, make_citizen(world, 4))
+    held_referral(again, make_citizen(world, 4))
     assert entries(again) == [(K.WELCOME_BONUS, 20, S.CANCELLED, "welcome_limit")]
 
 
@@ -178,9 +179,9 @@ def test_confirmed_points_stay_and_waiting_referrals_end_on_both_sides(world, ci
     """The referrer deletes: the confirmed referral stays; the waiting one is not confirmed ("deleted"),
     which takes back the friend's welcome bonus on hold too (FR-24)."""
     done_friend, waiting_friend = make_citizen(world, 2), make_citizen(world, 3)
-    done = wallet.start_referral(done_friend, citizen)
+    done = held_referral(done_friend, citizen)
     wallet.decide(done, confirm=True)
-    waiting = wallet.start_referral(waiting_friend, citizen)
+    waiting = held_referral(waiting_friend, citizen)
     assert cache(citizen) == (50, 50)
 
     accounts.delete_account(citizen, via="app")
@@ -202,7 +203,7 @@ def test_confirmed_points_stay_and_waiting_referrals_end_on_both_sides(world, ci
 
 def test_the_new_citizen_deleting_ends_the_referrers_hold(world, citizen):
     referrer = make_citizen(world, 2)
-    referral = wallet.start_referral(citizen, referrer)
+    referral = held_referral(citizen, referrer)
     accounts.delete_account(citizen, via="app")
     referral.refresh_from_db()
     assert (referral.status, referral.reason_key) == (Referral.Status.REJECTED, "deleted")
@@ -221,7 +222,7 @@ def test_a_hold_without_a_referral_is_cancelled_too(citizen):
 def test_the_hourly_job_says_deleted_not_blocked(world, citizen):
     """A deleted account is inactive too; its reason is still "deleted"."""
     referrer = make_citizen(world, 2)
-    referral = wallet.start_referral(citizen, referrer)
+    referral = held_referral(citizen, referrer)
     now = timezone.now()
     Referral.objects.filter(pk=referral.pk).update(confirm_after=now - timedelta(hours=1))
     CitizenAccount.objects.filter(pk=citizen.pk).update(deleted_at=now)
@@ -405,7 +406,7 @@ def test_zero_keep_days_keep_the_fingerprints(world, citizen, settings):
 
 
 def test_housekeeping_keeps_the_wallet_and_open_accounts(world, citizen):
-    wallet.start_referral(make_citizen(world, 2), citizen)
+    held_referral(make_citizen(world, 2), citizen)
     run_housekeeping()
     citizen.refresh_from_db()
     assert citizen.email == "lakshmi.devi@gmail.com" and citizen.deleted_at is None
