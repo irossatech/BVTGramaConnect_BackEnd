@@ -193,13 +193,23 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
     # FR-30: the referrer hears that a friend joined, once the sign-up has committed.
     referrer_user, friend_name = referrer, referee.user.name
     transaction.on_commit(lambda: _tell("referral_joined", referral.id, [(referrer_user, {"name": friend_name})]))
+    if referral.confirm_after <= now:
+        # No hold (REFERRAL_HOLD_DAYS 0, lead's decision of 2026-12-16): decided now with the job's own checks
+        # (blocked or deleted, the monthly limit), so the inviter's reward is confirmed at once, like the welcome
+        # bonus. A rejection still tells the inviter why; a confirmation adds no second push.
+        reason = reject_reason(referral, now)
+        decide(referral, confirm=not reason, reason_key=reason, now=now, tell=bool(reason))
+        referral.refresh_from_db()
     return referral
 
 
 # --- Deciding a referral ----------------------------------------------------------------------------------
 
-def decide(referral: Referral, *, confirm: bool, reason_key: str = "", by=None, comment: str = "", now=None) -> bool:
-    """Confirm or reject a PENDING referral. False when it was already decided (the first decision wins)."""
+def decide(
+    referral: Referral, *, confirm: bool, reason_key: str = "", by=None, comment: str = "", now=None, tell: bool = True
+) -> bool:
+    """Confirm or reject a PENDING referral. False when it was already decided (the first decision wins).
+    `tell` False sends no points push (a referral confirmed at sign-up: the referrer hears "A friend joined")."""
     now = now or timezone.now()
     status = Referral.Status.CONFIRMED if confirm else Referral.Status.REJECTED
     with transaction.atomic():
@@ -229,7 +239,8 @@ def decide(referral: Referral, *, confirm: bool, reason_key: str = "", by=None, 
         )
         # FR-30: both citizens hear the outcome of their held points, once it has committed.
         comment_shown = comment if by is not None else ""
-        transaction.on_commit(lambda: _tell_decision(referral.id, paid, confirm, reason_key, comment_shown))
+        if tell:
+            transaction.on_commit(lambda: _tell_decision(referral.id, paid, confirm, reason_key, comment_shown))
     return True
 
 
