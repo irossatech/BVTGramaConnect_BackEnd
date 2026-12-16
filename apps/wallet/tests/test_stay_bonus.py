@@ -257,7 +257,9 @@ def test_two_opens_at_once_pay_once(invited):  # pragma: no cover - real databas
 @pytest.mark.skipif(connection.vendor == "sqlite", reason="needs MySQL, MariaDB or PostgreSQL: SQLite hides locking")
 @pytest.mark.django_db(transaction=True, serialized_rollback=True)
 def test_friends_joining_at_once_with_one_code(world, wallet_on):  # pragma: no cover - real databases in CI
-    """Each friend's reward goes into the same inviter's wallet at the same moment: no deadlock, all counted."""
+    """Each friend's reward goes into the same inviter's wallet at the same moment: no deadlock, all counted.
+    The real sign-up path (no hold since 2026-12-16: each reward is confirmed in the same transaction); never
+    held_referral() here, whose mock.patch is process-wide and is undone by one thread while another runs."""
     inviter = make_citizen(world, 1)
     friends = [make_citizen(world, n) for n in range(2, 6)]
     barrier = threading.Barrier(len(friends))
@@ -269,7 +271,7 @@ def test_friends_joining_at_once_with_one_code(world, wallet_on):  # pragma: no 
             referrer = User.objects.get(pk=inviter.pk)
             barrier.wait(timeout=30)
             with transaction.atomic():
-                held_referral(friend, referrer)
+                services.start_referral(friend, referrer)
         except Exception as exc:  # noqa: BLE001 - reported below
             errors.append(exc)
         finally:
@@ -281,7 +283,8 @@ def test_friends_joining_at_once_with_one_code(world, wallet_on):  # pragma: no 
     for thread in threads:
         thread.join(timeout=120)
     assert errors == []
-    assert balance(inviter) == (50 * len(friends), 0)
+    assert balance(inviter) == (0, 50 * len(friends))
+    assert set(Referral.objects.values_list("status", flat=True)) == {Referral.Status.CONFIRMED}
     assert services.check_wallets() == 0
 
 
