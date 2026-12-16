@@ -21,7 +21,7 @@ from apps.notifications.models import Device
 from apps.wallet import services
 from apps.wallet.models import Referral, Wallet, WalletEntry
 
-from .test_referrals import entries, make_citizen, make_due
+from .test_referrals import entries, held_referral, make_citizen, make_due
 from .test_wallet_settings import outbox  # noqa: F401  (fixture)
 
 pytestmark = pytest.mark.django_db
@@ -79,25 +79,25 @@ def test_a_citizen_with_an_officials_code_gives_the_official_twice_the_reward(ap
     assert done.json()["account"]["wallet"]["confirmed_points"] == 20
     referral = Referral.objects.get()
     assert (referral.referrer_id, referral.referrer_is_official, referral.reward_multiplier) == (official.pk, True, 2)
-    assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.HELD, "")]
-    assert held(official) == (100, 0)
+    # No hold since 2026-12-16: the official's reward is confirmed at sign-up too.
+    assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.CONFIRMED, "")]
+    assert held(official) == (0, 100)
 
 
 def test_a_citizens_code_still_pays_once(world, wallet_on):
     referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
-    referral = services.start_referral(friend, referrer)
+    referral = held_referral(friend, referrer)
     assert (referral.referrer_is_official, referral.reward_multiplier) == (False, 1)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]
 
 
 def test_the_reward_follows_the_setting_and_is_fixed_at_the_start(world, wallet_on, official):
     wallet_on.REFERRAL_REWARD_POINTS = 60
-    first = services.start_referral(make_citizen(world, 2, phone="b"), official)
+    first = held_referral(make_citizen(world, 2, phone="b"), official)
     wallet_on.REFERRAL_REWARD_POINTS = 10
-    services.start_referral(make_citizen(world, 3, phone="c"), official)
+    held_referral(make_citizen(world, 3, phone="c"), official)
     assert sorted(points for _k, points, _s, _r in official_entries(official)) == [20, 120]
-    make_due(first)
-    services.decide_due_referrals()
+    services.decide(first, confirm=True)
     assert held(official) == (20, 120)
 
 
@@ -105,7 +105,7 @@ def test_after_the_hold_the_officials_points_are_confirmed_and_pushed(
     world, wallet_on, official, outbox, django_capture_on_commit_callbacks
 ):
     Device.objects.create(user=official, fcm_token="official-phone", platform="android")
-    referral = services.start_referral(make_citizen(world, 2, phone="b"), official)
+    referral = held_referral(make_citizen(world, 2, phone="b"), official)
     make_due(referral)
     with django_capture_on_commit_callbacks(execute=True):
         assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 0}
@@ -116,7 +116,7 @@ def test_after_the_hold_the_officials_points_are_confirmed_and_pushed(
 
 
 def test_a_blocked_officials_referrals_are_not_confirmed(world, wallet_on, official):
-    referral = services.start_referral(make_citizen(world, 2, phone="b"), official)
+    referral = held_referral(make_citizen(world, 2, phone="b"), official)
     make_due(referral)
     User.objects.filter(pk=official.pk).update(is_active=False)
     services.decide_due_referrals()
@@ -127,8 +127,8 @@ def test_officials_have_their_own_monthly_limit(world, wallet_on, official):
     """Lead's decision of 2026-12-12: OFFICIAL_REFERRALS_PER_MONTH, not the citizens' REFERRALS_PER_MONTH."""
     wallet_on.REFERRALS_PER_MONTH = 0
     wallet_on.OFFICIAL_REFERRALS_PER_MONTH = 1
-    first = services.start_referral(make_citizen(world, 2, phone="b"), official)
-    second = services.start_referral(make_citizen(world, 3, phone="c"), official)
+    first = held_referral(make_citizen(world, 2, phone="b"), official)
+    second = held_referral(make_citizen(world, 3, phone="c"), official)
     make_due(first)
     make_due(second)
     Referral.objects.filter(pk=second.pk).update(confirm_after=timezone.now() - timedelta(minutes=30))
@@ -141,14 +141,14 @@ def test_the_officials_limit_does_not_follow_the_citizens_one(world, wallet_on, 
     wallet_on.REFERRALS_PER_MONTH = 1
     wallet_on.OFFICIAL_REFERRALS_PER_MONTH = 0
     for n, phone in ((2, "b"), (3, "c")):
-        make_due(services.start_referral(make_citizen(world, n, phone=phone), official))
+        make_due(held_referral(make_citizen(world, n, phone=phone), official))
     assert services.decide_due_referrals() == {"confirmed": 2, "rejected": 0}
 
 
 def test_the_same_phone_rule_applies_to_officials(world, wallet_on, official):
     User.objects.filter(pk=official.pk).update(wallet_android_id_hash=hash_android_id("family"))
     official.refresh_from_db()
-    services.start_referral(make_citizen(world, 2, phone="family"), official)
+    held_referral(make_citizen(world, 2, phone="family"), official)
     assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.CANCELLED, "same_phone")]
 
 
@@ -187,7 +187,7 @@ def test_a_citizen_accounts_email_still_says_log_in(api, world, wallet_on, mailo
 # --- The official's own wallet ------------------------------------------------------------------------------
 
 def test_an_official_reads_their_wallet(api, world, wallet_on, official):
-    services.start_referral(make_citizen(world, 2, phone="b"), official)
+    held_referral(make_citizen(world, 2, phone="b"), official)
     body = api(official).get("/api/v1/wallet/").json()
     assert (body["held_points"], body["confirmed_points"], [row["points"] for row in body["results"]]) == (100, 0, [100])
 
@@ -204,7 +204,7 @@ def test_app_config_names_the_multiplier(api):
 # --- The Super Admin ------------------------------------------------------------------------------------------
 
 def test_the_super_admin_lists_officials_wallets(api, world, wallet_on, official):
-    services.start_referral(make_citizen(world, 2, phone="b"), official)
+    held_referral(make_citizen(world, 2, phone="b"), official)
     body = api(world.users["super"]).get("/api/v1/admin/official-wallets/?q=OFFCODE2").json()
     assert body["count"] == 1
     row = body["results"][0]
@@ -236,8 +236,8 @@ def test_no_adjustment_before_the_officials_wallet_exists(api, world):
 
 
 def test_referrals_show_and_filter_the_official_referrer(api, world, wallet_on, official):
-    services.start_referral(make_citizen(world, 2, phone="b"), official)
-    services.start_referral(make_citizen(world, 4, phone="d"), make_citizen(world, 3, phone="c"))
+    held_referral(make_citizen(world, 2, phone="b"), official)
+    held_referral(make_citizen(world, 4, phone="d"), make_citizen(world, 3, phone="c"))
     admin = api(world.users["super"])
     officials = admin.get("/api/v1/admin/referrals/?referrer_type=official").json()["results"]
     assert len(officials) == 1
@@ -381,11 +381,11 @@ def test_an_old_build_does_not_reach_an_unconfirmed_wallet(api, world, wallet_on
 # --- The multiplier as a console setting (2026-12-12; was fixed at 2, OW7) --------------------------------------
 
 def test_the_super_admin_changes_the_multiplier_for_new_referrals_only(api, world, wallet_on, official):
-    before = services.start_referral(make_citizen(world, 2, phone="b"), official)
+    before = held_referral(make_citizen(world, 2, phone="b"), official)
     admin = api(world.users["super"])
     saved = admin.patch("/api/v1/admin/settings/", {"official_referral_multiplier": 3}, format="json")
     assert saved.status_code == 200 and saved.json()["official_referral_multiplier"] == 3
-    after = services.start_referral(make_citizen(world, 3, phone="c"), official)
+    after = held_referral(make_citizen(world, 3, phone="c"), official)
     before.refresh_from_db()
     assert (before.reward_multiplier, after.reward_multiplier) == (2, 3)
     assert sorted(points for _k, points, _s, _r in official_entries(official)) == [100, 150]  # 2 x 50 kept; 3 x 50
@@ -394,5 +394,5 @@ def test_the_super_admin_changes_the_multiplier_for_new_referrals_only(api, worl
 
 def test_one_makes_officials_earn_as_citizens(api, world, wallet_on, official):
     wallet_on.OFFICIAL_REFERRAL_MULTIPLIER = 1
-    services.start_referral(make_citizen(world, 2, phone="b"), official)
+    held_referral(make_citizen(world, 2, phone="b"), official)
     assert official_entries(official) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]

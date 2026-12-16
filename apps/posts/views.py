@@ -652,8 +652,6 @@ WALLET_SETTINGS = {
     "wallet_pilot_mandals": "WALLET_PILOT_MANDALS",
     "referral_reward_points": "REFERRAL_REWARD_POINTS",
     "welcome_bonus_points": "WELCOME_BONUS_POINTS",
-    "referral_hold_days": "REFERRAL_HOLD_DAYS",
-    "referral_active_days": "REFERRAL_ACTIVE_DAYS",
     "referrals_per_month": "REFERRALS_PER_MONTH",
     "official_referrals_per_month": "OFFICIAL_REFERRALS_PER_MONTH",
     "official_referral_multiplier": "OFFICIAL_REFERRAL_MULTIPLIER",
@@ -702,11 +700,6 @@ def _wallet_changes(validated: dict) -> dict:
             message = _("These are not active mandals: %(ids)s.") % {"ids": ", ".join(unknown)}
             raise ApiError("validation_error", message, fields={"wallet_pilot_mandals": [message]})
         changes["WALLET_PILOT_MANDALS"] = wanted
-    hold = changes.get("REFERRAL_HOLD_DAYS", wallet_setting("REFERRAL_HOLD_DAYS"))
-    active = changes.get("REFERRAL_ACTIVE_DAYS", wallet_setting("REFERRAL_ACTIVE_DAYS"))
-    if active > hold:
-        message = _("The active days cannot be more than the days points are held (%(n)d).") % {"n": hold}
-        raise ApiError("validation_error", message, fields={"referral_active_days": [message]})
     if "STAY_BONUS_STEPS" in changes:
         changes["STAY_BONUS_STEPS"] = stay_bonus.clean_steps(changes["STAY_BONUS_STEPS"])
     if "STAY_BONUS_MULTIPLIER" in changes:  # a Decimal is not JSON: kept as a number with three decimals at most

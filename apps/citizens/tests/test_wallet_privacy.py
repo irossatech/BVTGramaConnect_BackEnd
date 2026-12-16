@@ -153,8 +153,9 @@ def test_the_whole_wallet_leaves_no_secret_in_the_log_audit_or_jobs(
         assert admin.post(f"{V1}/admin/wallets/{a_id}/adjust/", {"points": 10, "reason": "Help-line fix"},
                           format="json").status_code == 200
         referral = Referral.objects.get()
+        # Decided at sign-up (no hold since 2026-12-16): the Super Admin's reject finds it decided.
         assert admin.post(f"{V1}/admin/referrals/{referral.id}/reject/", {"comment": "Same family"},
-                          format="json").status_code == 200
+                          format="json").status_code == 409
         for kind in ("referrals", "entries"):
             assert admin.get(f"{V1}/admin/wallet/export/?type={kind}&format=csv").status_code == 200
 

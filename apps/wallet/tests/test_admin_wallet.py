@@ -27,6 +27,8 @@ from apps.posts.models import CITIZEN_ROLE
 from apps.wallet import services, views_admin
 from apps.wallet.models import Referral, Wallet, WalletEntry
 
+from .test_referrals import held_referral
+
 pytestmark = pytest.mark.django_db
 
 K, S = WalletEntry.Kind, WalletEntry.Status
@@ -65,7 +67,7 @@ def make_citizen(world, n: int, *, name: str | None = None) -> CitizenAccount:
 def pair(world, wallet_on):
     """Lakshmi invited Ravi: a PENDING referral, 50 and 20 points on hold."""
     referrer, friend = make_citizen(world, 1, name="లక్ష్మి"), make_citizen(world, 2, name="Ravi")
-    return services.start_referral(friend, referrer)
+    return held_referral(friend, referrer)
 
 
 @pytest.fixture
@@ -134,7 +136,7 @@ def test_the_super_admin_may_call_each_one(admin, pair, index):
 # --- Referrals -------------------------------------------------------------------------------------------------------
 
 def test_the_list_counts_each_status_and_hides_full_details(admin, world, pair):
-    done = services.start_referral(make_citizen(world, 3), make_citizen(world, 4))
+    done = held_referral(make_citizen(world, 3), make_citizen(world, 4))
     services.decide(done, confirm=False, reason_key="not_active")
     body = admin.get(REFERRALS).json()
     assert body["status_counts"] == {"PENDING": 1, "CONFIRMED": 0, "REJECTED": 1} and body["count"] == 2
@@ -154,7 +156,7 @@ def test_the_list_counts_each_status_and_hides_full_details(admin, world, pair):
 
 @pytest.mark.parametrize("q", ["ravi", "లక్ష్మి", "0002", "wal00001"])
 def test_search_either_side(admin, world, pair, q):
-    services.start_referral(make_citizen(world, 3), make_citizen(world, 4))
+    held_referral(make_citizen(world, 3), make_citizen(world, 4))
     body = admin.get(REFERRALS + f"?q={q}").json()
     assert [row["id"] for row in body["results"]] == [str(pair.id)]
     assert body["status_counts"]["PENDING"] == 1
@@ -185,7 +187,8 @@ def test_rejecting_shows_the_comment_in_both_histories(admin, api, pair, english
 
 
 def test_a_second_decision_is_409_with_the_row(admin, pair):
-    services.decide_due_referrals(now=pair.confirm_after + timedelta(minutes=1))  # the hourly job first: not_active
+    User.objects.filter(pk=pair.referee.user_id).update(is_active=False)
+    services.decide_due_referrals()  # the hourly job first: referee_blocked
     response = admin.post(f"{REFERRALS}{pair.id}/confirm/", {"comment": "late"}, format="json")
     assert (response.status_code, err(response)) == (409, "already_decided")
     assert response.json()["error"]["referral"]["status"] == "REJECTED"
@@ -360,7 +363,7 @@ def test_a_bad_filter_is_400(admin, pair, query):
 
 def test_pages_and_a_fixed_number_of_queries(admin, world, pair, django_assert_max_num_queries):
     for n in range(3, 14):  # 11 more referrals: 22 more entries, 24 in all
-        services.start_referral(make_citizen(world, n + 20), make_citizen(world, n))
+        held_referral(make_citizen(world, n + 20), make_citizen(world, n))
     first = admin.get(ENTRIES + "?page_size=10").json()
     assert first["count"] == 24 and len(first["results"]) == 10 and first["next"]
     with django_assert_max_num_queries(12):

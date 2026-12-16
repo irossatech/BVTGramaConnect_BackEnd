@@ -11,8 +11,6 @@ the same transaction. A daily check compares each cache with the sum of its entr
 
 from __future__ import annotations
 
-from datetime import timedelta
-
 import uuid
 
 from django.db import IntegrityError, transaction
@@ -155,7 +153,7 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
     official = citizen_of(referrer) is None
     multiplier = setting("OFFICIAL_REFERRAL_MULTIPLIER") if official else 1
     referral = Referral.objects.create(
-        referrer=referrer, referee=referee, pending_at=now, confirm_after=now + timedelta(days=setting("REFERRAL_HOLD_DAYS")),
+        referrer=referrer, referee=referee, pending_at=now, confirm_after=now,
         created_at=now, referrer_is_official=official, reward_multiplier=multiplier,
     )
     reward, welcome = setting("REFERRAL_REWARD_POINTS") * multiplier, setting("WELCOME_BONUS_POINTS")
@@ -193,13 +191,12 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
     # FR-30: the referrer hears that a friend joined, once the sign-up has committed.
     referrer_user, friend_name = referrer, referee.user.name
     transaction.on_commit(lambda: _tell("referral_joined", referral.id, [(referrer_user, {"name": friend_name})]))
-    if referral.confirm_after <= now:
-        # No hold (REFERRAL_HOLD_DAYS 0, lead's decision of 2026-12-16): decided now with the job's own checks
-        # (blocked or deleted, the monthly limit), so the inviter's reward is confirmed at once, like the welcome
-        # bonus. A rejection still tells the inviter why; a confirmation adds no second push.
-        reason = reject_reason(referral, now)
-        decide(referral, confirm=not reason, reason_key=reason, now=now, tell=bool(reason))
-        referral.refresh_from_db()
+    # No hold (lead's decision of 2026-12-16): decided now with the job's checks (blocked or deleted, the monthly
+    # limit), so the inviter's reward is confirmed at once, like the welcome bonus. A rejection still tells the
+    # inviter why; a confirmation adds no second push.
+    reason = reject_reason(referral, now)
+    decide(referral, confirm=not reason, reason_key=reason, now=now, tell=bool(reason))
+    referral.refresh_from_db()
     return referral
 
 
@@ -292,18 +289,6 @@ def masked_name(name: str) -> str:
     return "".join(letters) + "***" if letters else "***"
 
 
-def active_days_in_hold(referral: Referral) -> int:
-    """The new citizen's days of using the app from the sign-up date to the end of the hold (India dates, both
-    included): what the hourly job counts against REFERRAL_ACTIVE_DAYS, and the progress the wallet shows (#21)."""
-    from apps.citizens.models import CitizenActiveDay
-
-    return CitizenActiveDay.objects.filter(
-        account_id=referral.referee_id,
-        day__gte=timezone.localtime(referral.pending_at).date(),
-        day__lte=timezone.localtime(referral.confirm_after).date(),
-    ).count()
-
-
 def hold_progress_many(referrals, now=None) -> dict:
     """hold_progress() for several referrals with one query: {referral id: progress}. A page of the history."""
     from apps.citizens.models import CitizenActiveDay
@@ -312,7 +297,7 @@ def hold_progress_many(referrals, now=None) -> dict:
     if not referrals:
         return {}
     now = now or timezone.now()
-    needed = setting("REFERRAL_ACTIVE_DAYS")
+    needed = 0  # no active-days rule since there is no hold (2026-12-16)
     windows = {
         r.pk: (timezone.localtime(r.pending_at).date(), timezone.localtime(r.confirm_after).date()) for r in referrals
     }
@@ -352,8 +337,6 @@ def reject_reason(referral: Referral, now=None) -> str:
         return "referrer_blocked"
     if not referee.user.is_active:
         return "referee_blocked"
-    if active_days_in_hold(referral) < setting("REFERRAL_ACTIVE_DAYS"):
-        return "not_active"
     # Officials have their own limit (lead's decision of 2026-12-12).
     limit = setting("OFFICIAL_REFERRALS_PER_MONTH" if referral.referrer_is_official else "REFERRALS_PER_MONTH")
     if limit:
@@ -366,10 +349,12 @@ def reject_reason(referral: Referral, now=None) -> str:
 
 
 def decide_due_referrals(now=None) -> dict:
-    """The hourly job: every PENDING referral past its hold, confirmed or rejected with a reason."""
+    """The hourly job: every PENDING referral (one started before 2026-12-16, with a hold), confirmed or rejected."""
     now = now or timezone.now()
     counts = {"confirmed": 0, "rejected": 0}
-    due = Referral.objects.filter(status=Referral.Status.PENDING, confirm_after__lte=now).select_related(
+    # Every PENDING referral is due: there is no hold since 2026-12-16, so those started with one are decided at the
+    # next run, not at the end of their old hold.
+    due = Referral.objects.filter(status=Referral.Status.PENDING).select_related(
         "referrer__citizen_account", "referee__user"
     ).order_by("confirm_after")
     for referral in due.iterator():
