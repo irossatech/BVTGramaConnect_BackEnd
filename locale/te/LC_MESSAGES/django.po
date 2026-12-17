@@ -36,7 +36,7 @@ msgstr "not_confirmed లేదా confirmed ఎంచుకోండి."
 msgid "Your email and mobile number are confirmed. To change them, ask your admin."
 msgstr "మీ ఈమెయిల్, మొబైల్ నంబర్ నిర్ధారించబడ్డాయి. వాటిని మార్చడానికి మీ అడ్మిన్‌ను అడగండి."
 
-#: apps/accounts/contact.py:189
+#: apps/accounts/contact.py:224
 msgid "Open the Grama Connect app on your Android phone once to open your wallet."
 msgstr "మీ వాలెట్ తెరవడానికి మీ ఆండ్రాయిడ్ ఫోన్‌లో గ్రామ కనెక్ట్ యాప్‌ను ఒకసారి తెరవండి."
 
@@ -48,7 +48,7 @@ msgstr "ఈమెయిల్ చిరునామా ఇవ్వండి."
 msgid "Enter a mobile number."
 msgstr "మొబైల్ నంబర్ ఇవ్వండి."
 
-#: apps/accounts/contact.py:202
+#: apps/accounts/contact.py:237
 msgid "Send the phone's ID."
 msgstr "ఫోన్ ఐడీని పంపండి."
 
@@ -904,30 +904,34 @@ msgid "found a wallet whose balance differs from its history"
 msgstr "చరిత్రతో సరిపోలని నిల్వ ఉన్న వాలెట్‌ను గుర్తించారు"
 
 #: apps/audit/labels.py:135
+msgid "opened the wallet (Distributor)"
+msgstr "వాలెట్ తెరిచారు (డిస్ట్రిబ్యూటర్)"
+
+#: apps/audit/labels.py:136
 msgid "corrected a citizen's points"
 msgstr "పౌరుని పాయింట్లను సరిచేశారు"
 
-#: apps/audit/labels.py:136
+#: apps/audit/labels.py:137
 msgid "paid a citizen stay-active bonus points"
 msgstr "పౌరునికి యాక్టివ్ బోనస్ పాయింట్లు చెల్లించింది"
 
-#: apps/audit/labels.py:138
+#: apps/audit/labels.py:139
 msgid "exported a report"
 msgstr "నివేదికను ఎగుమతి చేశారు"
 
-#: apps/audit/labels.py:139
+#: apps/audit/labels.py:140
 msgid "email not delivered"
 msgstr "ఈమెయిల్ చేరలేదు"
 
-#: apps/audit/labels.py:140
+#: apps/audit/labels.py:141
 msgid "email skipped"
 msgstr "ఈమెయిల్ పంపలేదు"
 
-#: apps/audit/labels.py:141
+#: apps/audit/labels.py:142
 msgid "notification not delivered"
 msgstr "నోటిఫికేషన్ చేరలేదు"
 
-#: apps/audit/labels.py:150
+#: apps/audit/labels.py:151
 #, python-format
 msgid "other action (%(code)s)"
 msgstr "ఇతర చర్య (%(code)s)"
@@ -1210,7 +1214,7 @@ msgstr "ఈ ఈమెయిల్ మరో పౌరుని ఖాతాక�
 msgid "No such citizen account."
 msgstr "అలాంటి పౌరుని ఖాతా లేదు."
 
-#: apps/citizens/services_admin.py:92 apps/wallet/services.py:413
+#: apps/citizens/services_admin.py:92 apps/wallet/services.py:457
 msgid "This account was deleted; it cannot be changed."
 msgstr "ఈ ఖాతా తొలగించబడింది; దీన్ని మార్చలేరు."
 
@@ -2412,7 +2416,7 @@ msgstr "సూపర్ అడ్మిన్ నిర్ధారించల�
 msgid "Give a number of points other than 0."
 msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ్య ఇవ్వండి."
 
-#: apps/wallet/services.py:425
+#: apps/wallet/services.py:469
 #, python-format
 msgid "Only %(n)d confirmed points: the balance cannot go below zero."
 msgstr "నిర్ధారించిన పాయింట్లు %(n)d మాత్రమే: బ్యాలెన్స్ సున్నా కంటే తగ్గకూడదు."

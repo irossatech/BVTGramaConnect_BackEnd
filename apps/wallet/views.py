@@ -23,9 +23,10 @@ def check_official_wallet(user) -> None:
     if services.citizen_of(user) is not None:
         return
     from apps.accounts.authentication import contact_details_required
-    from apps.accounts.contact import wallet_closed, wallet_open
+    from apps.accounts.contact import is_distributor, wallet_closed, wallet_open
 
-    if user.contact_required:
+    # A Distributor's wallet opens with the role (BVTGC-232): it does not wait for the email step.
+    if user.contact_required and not is_distributor(user):
         raise contact_details_required()
     if not wallet_open(user):
         raise wallet_closed()
