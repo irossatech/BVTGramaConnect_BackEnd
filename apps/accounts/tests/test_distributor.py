@@ -1,6 +1,6 @@
 """The Distributor role (owner's decisions of 2026-12-16; docs/distributor plan, section 1).
 
-One mandal per assignment; given only by the Super Admin; Home and Bills & Recharges only. Login, /me, the inbox
+One village per assignment (a mandal until the owner's change of 2026-12-17); given only by the Super Admin; Home and Bills & Recharges only. Login, /me, the inbox
 and the wallet as every official; posts, users, reviews and service requests answer 403.
 """
 
@@ -19,35 +19,36 @@ USERS = "/api/v1/users/"
 
 @pytest.fixture
 def distributor(world):
-    return make_official(world, "dist_tenali", "DISTRIBUTOR", "tenali", "9000088888")
+    return make_official(world, "dist_kolakaluru", "DISTRIBUTOR", "kolakaluru", "9000088888")
 
 
-def new_distributor(world, area_key: str = "tenali", username: str = "dist.new") -> dict:
+def new_distributor(world, area_key: str = "kolakaluru", username: str = "dist.new") -> dict:
     return {"name": "రమేష్", "username": username, **contact(username), "role": "DISTRIBUTOR",
             "area": world.area_json(area_key), "current_password": TEST_PASSWORD}
 
 
 def test_the_group_exists_with_its_level_and_telugu_name():
     row = RoleGroup.objects.select_related("group").get(key="DISTRIBUTOR")
-    assert (row.group.name, row.name_te, row.level, row.platform_wide) == ("Distributor", "డిస్ట్రిబ్యూటర్", "MANDAL", False)
+    assert (row.group.name, row.name_te, row.level, row.platform_wide) == ("Distributor", "డిస్ట్రిబ్యూటర్", "VILLAGE", False)
     assert row.manage_permission == "accounts.manage_distributor"
     assert Group.objects.filter(name="Distributor").exists()
 
 
-def test_the_super_admin_adds_a_distributor_for_a_mandal(api, world):
+def test_the_super_admin_adds_a_distributor_for_a_village(api, world):
     response = api(world.users["super"]).post(USERS, new_distributor(world), format="json")
     assert response.status_code == 201, response.json()
     user = User.objects.get(username="dist.new")
     (assignment,) = user.role_assignments.all()
     assert (assignment.group.role_group.key, assignment.area_level, assignment.area_id) == (
-        "DISTRIBUTOR", "MANDAL", world.ref("tenali").id,
+        "DISTRIBUTOR", "VILLAGE", world.ref("kolakaluru").id,
     )
 
 
-@pytest.mark.parametrize("area_key", ["kolakaluru", "guntur", "ap"])
-def test_a_distributor_is_for_one_mandal_only(api, world, area_key):
+@pytest.mark.parametrize("area_key", ["tenali", "guntur", "ap"])
+def test_a_distributor_is_for_one_village_only(api, world, area_key):
     response = api(world.users["super"]).post(USERS, new_distributor(world, area_key), format="json")
     assert response.status_code == 400
+    assert response.json()["error"]["code"] == "validation_error"
     assert not User.objects.filter(username="dist.new").exists()
 
 
@@ -62,7 +63,7 @@ def test_no_one_but_the_super_admin_adds_a_distributor(api, world, actor):
 def test_no_one_but_the_super_admin_gives_an_official_the_role(api, world, actor):
     """Add role on an existing official: the same rule."""
     target = world.users["va_kolakaluru"]
-    body = {"role": "DISTRIBUTOR", "area": world.area_json("tenali")}
+    body = {"role": "DISTRIBUTOR", "area": world.area_json("kolakaluru")}
     response = api(world.users[actor]).post(f"{USERS}{target.id}/role-assignments/", body, format="json")
     assert response.status_code in (403, 404)
     assert not target.role_assignments.filter(group__role_group__key="DISTRIBUTOR").exists()
@@ -88,10 +89,10 @@ def test_me_names_the_role(api, world, distributor):
 
 @pytest.mark.parametrize("url", [
     "/api/v1/me/", "/api/v1/notifications/", "/api/v1/bills/", "/api/v1/app-config/",
-    f"/api/v1/ads/?area_level=MANDAL&area_id={{tenali}}",
+    f"/api/v1/ads/?village_id={{kolakaluru}}",
 ])
 def test_home_and_bills_answer(api, world, distributor, url):
-    response = api(distributor).get(url.format(tenali=world.ref("tenali").id))
+    response = api(distributor).get(url.format(kolakaluru=world.ref("kolakaluru").id))
     assert response.status_code == 200, (url, response.content[:200])
 
 

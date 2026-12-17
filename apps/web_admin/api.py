@@ -50,6 +50,7 @@ from grama.renderers import JSONRenderer
 from apps.posts.models import Post, PostStatus, PostTarget, ReviewAction
 from apps.posts.services import runtime
 
+from .growth_reports import GROWTH_REPORTS
 from .permissions import client_via
 from .transliteration import MAX_LENGTH, to_telugu
 
@@ -485,7 +486,19 @@ class ReportView(SuperAdminView):
 
     @extend_schema(summary="Super Admin report", responses=OpenApiTypes.OBJECT)  # contract, section 11
     def get(self, request):
+        growth = GROWTH_REPORTS.get(self.report)
+        if growth is not None:
+            growth.check(request.user)
         days = days_param(request)
+        if growth is not None and growth.queryset is not None:
+            paginator = PageNumberPagination()
+            page = paginator.paginate_queryset(growth.queryset(days, request), request, view=self)
+            response = paginator.get_paginated_response(growth.rows(page))
+            response.data["days"] = days
+            return response
+        if growth is not None:
+            data = growth.data(days, request)
+            return Response(data if isinstance(data, list) else {"days": days, **data})
         if self.report == "admin-activity":
             paginator = PageNumberPagination()
             page = paginator.paginate_queryset(admin_activity_users(days), request, view=self)
@@ -547,12 +560,18 @@ class ReportExportView(SuperAdminView):
 
     @extend_schema(summary="Download a report as CSV", responses={(200, "text/csv"): bytes})
     def get(self, request, report):
-        if report not in REPORTS:
+        growth = GROWTH_REPORTS.get(report)
+        if report not in REPORTS and growth is None:
             raise ApiError("not_found", _("No such report."), status=404)
+        if growth is not None:
+            growth.check(request.user)
         if request.query_params.get("format", "csv") != "csv":
             raise ApiError("validation_error", _("Only CSV export is available."), fields={"format": [_("Use csv.")]})
         days = days_param(request)
-        header, rows = csv_rows(report, REPORTS[report](days))
+        if growth is not None:
+            header, rows = growth.csv(growth.everything(days, request))
+        else:
+            header, rows = csv_rows(report, REPORTS[report](days))
         buffer = io.StringIO()
         buffer.write("﻿")  # BOM: Excel then reads Telugu correctly
         writer = safe_writer(buffer)  # names and titles never run as spreadsheet formulas

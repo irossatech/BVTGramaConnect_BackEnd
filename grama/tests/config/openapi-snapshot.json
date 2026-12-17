@@ -406,7 +406,21 @@
    "200": {}
   }
  },
+ "GET /api/v1/admin/reports/banners/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {}
+  }
+ },
  "GET /api/v1/admin/reports/posts-by-area/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {}
+  }
+ },
+ "GET /api/v1/admin/reports/referrals-by-area/": {
   "request": {},
   "required": [],
   "responses": {
@@ -421,6 +435,20 @@
   }
  },
  "GET /api/v1/admin/reports/summary/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {}
+  }
+ },
+ "GET /api/v1/admin/reports/top-referrers/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {}
+  }
+ },
+ "GET /api/v1/admin/reports/wallet/": {
   "request": {},
   "required": [],
   "responses": {

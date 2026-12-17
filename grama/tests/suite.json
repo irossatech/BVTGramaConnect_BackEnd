@@ -210,6 +210,7 @@
         "apps/posts/tests/test_list_counts_once.py",
         "apps/service_requests/tests/test_list_queries.py",
         "apps/web_admin/tests/test_admin_activity_paging.py",
+        "apps/web_admin/tests/test_growth_reports.py",
         "apps/web_admin/tests/test_report_cost.py",
         "apps/web_admin/tests/test_report_queries.py",
         "grama/tests/test_perftest.py"

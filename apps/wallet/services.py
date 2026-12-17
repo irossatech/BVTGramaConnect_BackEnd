@@ -142,6 +142,15 @@ def _welcome_bonuses_given(*, android_id_hash: str, mobile_hash: str, email_key:
     return on_phone, deleted_had_one
 
 
+def referral_label(referral: Referral) -> str:
+    """The audit log's target of a referral entry: "inviter → new citizen", names only, never a number or email
+    (2026-12-17). A deleted account already carries the name "Deleted citizen"."""
+    from apps.audit.models import AuditLog
+
+    limit = AuditLog._meta.get_field("target_label").max_length
+    return f"{referral.referrer.name} → {referral.referee.user.name}"[:limit]
+
+
 def start_referral(referee, referrer, *, now=None) -> Referral:
     """A friend signed up with `referrer`'s code. Call inside the sign-up transaction, after the wallet exists.
 
@@ -185,7 +194,7 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
             reason_key=reason_key, referral=referral, key=f"ref:{referral.id}:welcome",
         )
     record(
-        "referral.created", target_label=holder_card(referrer)["referral_code"] or "", via="citizen",
+        "referral.created", target_label=referral_label(referral), via="citizen",
         data={"referral": str(referral.id), "same_phone": same_phone, "official": official},
     )
     # FR-30: the referrer hears that a friend joined, once the sign-up has committed.
@@ -231,7 +240,7 @@ def decide(
                 )
                 Wallet.objects.filter(pk=entry.wallet_id).update(held_points=F("held_points") - entry.points)
         record(
-            "referral.confirmed" if confirm else "referral.rejected", actor=by, target_label=str(referral.id)[:8],
+            "referral.confirmed" if confirm else "referral.rejected", actor=by, target_label=referral_label(referral),
             via="admin" if by is not None else "system", data={"referral": str(referral.id), "reason": reason_key or None},
         )
         # FR-30: both citizens hear the outcome of their held points, once it has committed.

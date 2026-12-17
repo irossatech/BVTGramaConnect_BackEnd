@@ -51,11 +51,11 @@ ACTOR = {
     # A citizen's wallet account (BVTGC-121), made in the test: it is not an official of the world fixture.
     "CITIZEN": "citizen_kolakaluru",
     # The Distributor (owner's decision of 2026-12-16), made in the test too.
-    "DISTRIBUTOR": "dist_tenali",
+    "DISTRIBUTOR": "dist_kolakaluru",
 }
 HOME = {
     "super": "ap", "da_guntur": "guntur", "ma_tenali": "tenali", "va_kolakaluru": "kolakaluru",
-    "pm_kolakaluru": "kolakaluru", "citizen_kolakaluru": "kolakaluru", "dist_tenali": "tenali",
+    "pm_kolakaluru": "kolakaluru", "citizen_kolakaluru": "kolakaluru", "dist_kolakaluru": "kolakaluru",
 }
 POSITIONS = {
     "ap": {"same": "ap", "below": "guntur"},

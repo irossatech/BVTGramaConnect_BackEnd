@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 from django.conf import settings as django_settings
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.notifications.models import Device
@@ -102,3 +103,36 @@ def test_the_same_phone_rule_still_applies(world, wallet_on):
     services.start_referral(friend, referrer)
     assert entries(referrer) == [(K.REFERRAL_REWARD, 50, S.CANCELLED, "same_phone")]
     assert cache(referrer.user) == (0, 0)
+
+
+# --- Audit entries name the people (2026-12-17) ----------------------------------------------------------------
+
+def test_referral_audit_entries_name_the_inviter_and_the_friend(world, wallet_on):
+    referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
+    services.start_referral(friend, referrer)
+    label = f"{referrer.user.name} → {friend.user.name}"
+    rows = dict(AuditLog.objects.filter(action__startswith="referral.").values_list("action", "target_label"))
+    assert rows == {"referral.created": label, "referral.confirmed": label}
+    for value in (referrer.email, friend.email, referrer.user.mobile or "", friend.referral_code or ""):
+        if value:
+            assert value not in label
+
+
+def test_a_deleted_friend_shows_as_deleted_in_the_label(world, wallet_on):
+    from apps.citizens.services_account import DELETED_NAME
+
+    referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
+    referral = Referral.objects.create(referrer=referrer.user, referee=friend, confirm_after=timezone.now())
+    friend.user.name = DELETED_NAME
+    friend.user.save(update_fields=["name"])
+    assert services.referral_label(referral) == f"{referrer.user.name} → {DELETED_NAME}"
+
+
+def test_a_long_label_is_cut_to_the_field(world, wallet_on):
+    referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
+    type(referrer.user).objects.filter(pk=referrer.user.pk).update(name="అ" * 200)
+    type(friend.user).objects.filter(pk=friend.user.pk).update(name="ఆ" * 200)
+    referrer.user.refresh_from_db()
+    friend.user.refresh_from_db()
+    services.start_referral(friend, referrer)
+    assert len(AuditLog.objects.get(action="referral.created").target_label) == 255
