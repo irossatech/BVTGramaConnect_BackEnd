@@ -174,8 +174,13 @@ def counts_for(user) -> dict:
 # --- Hooks for the users API (apps/accounts/views_users.py) -----------------------------------------------------
 
 def role_given(assignment, *, actor, via: str) -> None:
+    """A Distributor role given, moved to a village or switched on: the village's waiting citizens, and the
+    Distributor's wallet and referral code at once (BVTGC-232)."""
     if assignment.is_active and serves_citizens(assignment.group_id, assignment.area_level):
         take_waiting(assignment.user, assignment.area_id, actor=actor, via=via)
+        from apps.accounts.contact import open_distributor_wallet
+
+        open_distributor_wallet(assignment.user, actor=actor, via=via)
 
 
 def blocking(user, value, *, actor, via: str):
