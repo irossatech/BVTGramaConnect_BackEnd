@@ -39,6 +39,7 @@ ACTION_LABELS = {
     "user.reassigned": _("moved a user to another area"),
     "user.assignment_added": _("gave a user a role"),
     "user.assignment_removed": _("removed a role from a user"),
+    "distributor.citizens_moved": _("moved a Distributor’s citizens to another Distributor"),
     "user.assignment_changed": _("changed the area of a user’s role"),
     "user.password_reset": _("reset a user’s password"),
     "user.password_set": _("set a temporary password"),

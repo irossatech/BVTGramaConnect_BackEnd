@@ -142,6 +142,13 @@ class CitizenAccount(models.Model):
     #: address; the field keeps its first name and size so no schema change was needed.
     deleted_email_key = models.CharField(max_length=254, blank=True, db_index=True)
     created_at = models.DateTimeField(default=timezone.now, db_index=True)
+    #: The Distributor of the account's village who serves this citizen (owner, 2026-12-17, BVTGC-236): given
+    #: automatically by village, moved when the Distributor leaves the village. Null while the village has none.
+    #: Written only by apps/citizens/distributors.py.
+    distributor = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, editable=False,
+        related_name="distributor_citizens",
+    )
 
     def __str__(self):
         return f"citizen account {str(self.user_id)[:8]}"
