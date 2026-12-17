@@ -31,6 +31,7 @@ from rest_framework.response import Response
 
 from apps.audit.masking import changes
 from apps.audit.services import record
+from apps.citizens import distributors
 from apps.geography.areas import AreaRef, area_exists, within_q
 from apps.geography.models import AreaLevel
 from grama.exceptions import ApiError, out_of_area, permission_denied
@@ -181,6 +182,8 @@ class UserViewSet(
     def _data(self, users, *, many=False, hide_contact=False):
         rows = list(users) if many else [users]
         context = self.get_serializer_context()
+        if not many:
+            context["citizen_counts"] = distributors.counts_for(users)
         context[HIDE_CONTACT] = hide_contact
         prime_describer(context, rows)
         authz.prime(self.request.user, [ra.area for user in rows for ra in user.role_assignments.all()])
@@ -321,6 +324,7 @@ class UserViewSet(
                     user=user, group_id=role.group_id, area_level=area.level, area_id=area.id, assigned_by=request.user
                 )
                 peers.confirm(role, adding=True)
+                distributors.role_given(assignment, actor=request.user, via=via(request))
                 record(
                     "user.super_admin_created" if peers.is_peer_role(role) else "user.created",
                     actor=request.user, target=user, target_label=user.name,
@@ -389,10 +393,13 @@ class UserViewSet(
             held = peers.peer_roles_of(user)
             for role in held:
                 peers.check_not_last(role, user)
+            # A Distributor's citizens move on (BVTGC-236); a wrong pick answers 400 before anything changes.
+            hand_over = distributors.blocking(user, request.data.get(distributors.FIELD), actor=request.user, via=via(request))
             with transaction.atomic():
                 for role in held:
                     peers.lock(role)
                 block_user(user)
+                hand_over()
                 for role in held:
                     peers.confirm(role, adding=False)
                 record(
@@ -488,6 +495,7 @@ class RoleAssignmentViewSet(viewsets.GenericViewSet):
                     user=user, group_id=role.group_id, area_level=area.level, area_id=area.id, assigned_by=request.user
                 )
                 peers.confirm(role, adding=True)
+                distributors.role_given(assignment, actor=request.user, via=via(request))
                 record(
                     "user.super_admin_role_added" if peers.is_peer_role(role) else "user.assignment_added",
                     actor=request.user, target=user, target_label=user.name,
@@ -512,6 +520,13 @@ class RoleAssignmentViewSet(viewsets.GenericViewSet):
         fields = []
         audit = {"role": role.key}
         area = data.validated_data.get("area")
+        old_area, was_active = assignment.area, assignment.is_active
+        serves = distributors.serves_citizens(assignment.group_id, assignment.area_level)
+        leaves = serves and was_active and (
+            (area is not None and area != old_area) or data.validated_data.get("is_active") is False
+        )
+        # BVTGC-236: checked before any change, so a wrong pick changes nothing.
+        move_to = distributors.check_target(request.data.get(distributors.FIELD), old_area.id, user) if leaves else None
         if area is not None:
             check_assignment_allowed(request.user, role, area)
             require_action(request.user, "accounts.reassign_user", user, _("Your role cannot move this user."))
@@ -535,6 +550,10 @@ class RoleAssignmentViewSet(viewsets.GenericViewSet):
                     assignment.save(update_fields=fields)
                     if "is_active" in fields:
                         peers.confirm(role, adding=assignment.is_active)
+                    if leaves:
+                        distributors.hand_over(user, old_area.id, move_to, actor=request.user, via=via(request))
+                    if serves or distributors.serves_citizens(assignment.group_id, assignment.area_level):
+                        distributors.role_given(assignment, actor=request.user, via=via(request))
                     action_name = "user.reassigned" if "area_id" in fields else "user.assignment_changed"
                     if peers.is_peer_role(role) and "is_active" in fields:
                         action_name = "user.super_admin_role_added" if assignment.is_active else "user.super_admin_role_removed"
@@ -553,9 +572,14 @@ class RoleAssignmentViewSet(viewsets.GenericViewSet):
         role = authz.role_info(assignment.group.role_group)
         if assignment.is_active:
             peers.check_not_last(role, user)
+        leaves = assignment.is_active and distributors.serves_citizens(assignment.group_id, assignment.area_level)
+        # BVTGC-236: DELETE has no body, so the pick comes as a query parameter; checked before the removal.
+        move_to = distributors.check_target(request.query_params.get(distributors.FIELD), assignment.area_id, user) if leaves else None
         with transaction.atomic():
             peers.lock(role)
             assignment.delete()
+            if leaves:
+                distributors.hand_over(user, assignment.area_id, move_to, actor=request.user, via=via(request))
             peers.confirm(role, adding=False)
             record(
                 "user.super_admin_role_removed" if peers.is_peer_role(role) else "user.assignment_removed",

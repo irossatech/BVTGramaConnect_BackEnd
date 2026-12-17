@@ -339,6 +339,10 @@ def finish_signup(token: str, code: str, *, via: str = "app") -> CitizenAccount:
                 last_active_at=now,
                 created_at=now,
             )
+            # The village's Distributor serves the new citizen (BVTGC-236).
+            from . import distributors
+
+            distributors.assign(account)
             # The sign-up day is a day of using the app for the referral's active rule (BVTGC-154).
             CitizenActiveDay.objects.create(account=account, day=timezone.localdate(now))
             from apps.wallet import stay_bonus
@@ -544,6 +548,11 @@ def update_account(account: CitizenAccount, *, village_id=None, language=None, v
             RoleAssignment.objects.filter(user=user, group_id=citizen_group, is_active=True).update(
                 area_level=AreaLevel.VILLAGE, area_id=new_village
             )
+            # The new village's Distributor, or none yet (BVTGC-236).
+            from . import distributors
+
+            account.village_id = new_village
+            distributors.assign(account)
             record(
                 "citizen.village_changed", actor=user, target=user, target_label=user.name, via=via,
                 data={"from": old_village, "to": new_village},

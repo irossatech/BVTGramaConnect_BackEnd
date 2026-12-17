@@ -110,10 +110,15 @@ class RoleAssignmentSerializer(serializers.ModelSerializer):
     group = serializers.SerializerMethodField()
     area = serializers.SerializerMethodField()
     created_at = serializers.DateTimeField(source="assigned_at", read_only=True)
+    #: A Distributor assignment's citizens in that village, on GET /users/{id}/ only (BVTGC-236); else null.
+    citizens = serializers.SerializerMethodField()
 
     class Meta:
         model = RoleAssignment
-        fields = ["id", "role", "group", "area", "is_active", "assigned_at", "created_at"]
+        fields = ["id", "role", "group", "area", "is_active", "assigned_at", "created_at", "citizens"]
+
+    def get_citizens(self, obj) -> int | None:
+        return self.context.get("citizen_counts", {}).get(obj.pk)
 
     def get_role(self, obj) -> str:
         return obj.group.role_group.key

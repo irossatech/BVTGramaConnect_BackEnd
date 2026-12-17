@@ -31,6 +31,7 @@
       "files": [
         "apps/accounts/tests/test_authz.py",
         "apps/accounts/tests/test_distributor.py",
+        "apps/citizens/tests/test_distributor_citizens.py",
         "apps/accounts/tests/test_citizen_role.py",
         "grama/tests/test_citizen_token_scope.py",
         "grama/tests/test_rbac_matrix.py",
