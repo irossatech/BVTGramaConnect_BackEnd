@@ -130,8 +130,8 @@ def test_a_deleted_friend_shows_as_deleted_in_the_label(world, wallet_on):
 
 def test_a_long_label_is_cut_to_the_field(world, wallet_on):
     referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
-    type(referrer.user).objects.filter(pk=referrer.user.pk).update(name="అ" * 200)
-    type(friend.user).objects.filter(pk=friend.user.pk).update(name="ఆ" * 200)
+    type(referrer.user).objects.filter(pk=referrer.user.pk).update(name="అ" * 150)  # the column's limit; two make more than 255
+    type(friend.user).objects.filter(pk=friend.user.pk).update(name="ఆ" * 150)
     referrer.user.refresh_from_db()
     friend.user.refresh_from_db()
     services.start_referral(friend, referrer)
