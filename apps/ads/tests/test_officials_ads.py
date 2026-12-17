@@ -130,10 +130,17 @@ def test_the_super_admin_counts_for_any_banner(world):
     assert view(logged_in(world.users["super"]), make_ad(world, "nidamanuru")).json()["counted"] is True
 
 
-def test_a_distributor_counts_for_its_mandal(world):
-    distributor = make_official(world, "dist_tenali", "DISTRIBUTOR", "tenali", "9000077777")
-    assert view(logged_in(distributor), make_ad(world, "kolakaluru")).json()["counted"] is True
-    assert view(logged_in(distributor), make_ad(world, "gannavaram", title="far")).status_code == 404
+@pytest.mark.parametrize("area_key", ["kolakaluru", "tenali", "guntur", "ap"])
+def test_a_distributor_counts_for_its_village_and_the_areas_above(world, area_key):
+    distributor = make_official(world, "dist_kolakaluru", "DISTRIBUTOR", "kolakaluru", "9000077777")
+    assert view(logged_in(distributor), make_ad(world, area_key)).json()["counted"] is True
+
+
+@pytest.mark.parametrize("area_key", ["nandivelugu", "gannavaram"])
+def test_a_distributor_does_not_count_for_another_village(world, area_key):
+    """A sibling village in the same mandal, and a mandal in the other district (owner, 2026-12-17)."""
+    distributor = make_official(world, "dist_kolakaluru", "DISTRIBUTOR", "kolakaluru", "9000077777")
+    assert view(logged_in(distributor), make_ad(world, area_key, title="far")).status_code == 404
 
 
 def test_a_video_needs_the_seconds_for_officials_too(world):

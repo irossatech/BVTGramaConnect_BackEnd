@@ -210,13 +210,13 @@ ROLE_GROUPS: dict[str, dict] = {
         ],
     },
     "DISTRIBUTOR": {
-        # Owner's decisions of 2026-12-16: one mandal per assignment; Home and Bills & Recharges only: no posting,
+        # Owner's decisions of 2026-12-16, one village per assignment since 2026-12-17 (owner); Home and Bills & Recharges only: no posting,
         # reviewing, users, service requests or important numbers. Login, /me, the inbox, the email and mobile step
         # and the wallet as every official (OFFICIAL). Only the Super Admin holds manage_distributor, so only the
         # Super Admin gives the role, blocks, resets or unlocks a Distributor, whatever the rank.
         "name": "Distributor",
         "name_te": "డిస్ట్రిబ్యూటర్",
-        "level": "MANDAL",
+        "level": "VILLAGE",
         "rank": 5,
         "platform_wide": False,
         "manage_permission": "accounts.manage_distributor",

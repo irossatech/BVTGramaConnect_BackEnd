@@ -197,7 +197,7 @@ Roles are Django groups (`django.contrib.auth.models.Group`). A small table, `Ro
 | `MANDAL_ADMIN` | Mandal Admin | మండల అడ్మిన్ | Mandal | 2 | `accounts.manage_mandal_admin` |
 | `VILLAGE_ADMIN` | Village Admin | గ్రామ అడ్మిన్ | Village | 3 | `accounts.manage_village_admin` |
 | `PANCHAYAT_MEMBER` | Panchayat Member | పంచాయతీ సభ్యుడు | Village | 4 | `accounts.manage_panchayat_member` |
-| `DISTRIBUTOR` | Distributor | డిస్ట్రిబ్యూటర్ | Mandal, one per assignment | 5 | `accounts.manage_distributor`: only the Super Admin (owner's decision of 2026-12-16) |
+| `DISTRIBUTOR` | Distributor | డిస్ట్రిబ్యూటర్ | Village, one per assignment (a mandal until 2026-12-17) | 5 | `accounts.manage_distributor`: only the Super Admin (owner's decision of 2026-12-16) |
 | `CITIZEN` | Citizen | పౌరుడు | Village | 6 | Nobody: given at sign-up to a citizen's wallet account (BVTGC-106) |
 
 Rank 0 is the highest.
@@ -213,7 +213,7 @@ The citizen's own endpoints (`citizen/auth/`, `citizen/account/`, `wallet/`) nee
 
 Code asks `authz.is_citizen_account(user)`, which looks for the account's `CitizenAccount` row, never the group's key. The groups, their levels, ranks and permissions are written in one place: `ROLE_GROUPS` in `apps/accounts/role_matrix.py`.
 
-**Distributor (owner's decisions of 2026-12-16).** One mandal per assignment, given only by the Super Admin (only the Super Admin group holds `accounts.manage_distributor`, so only the Super Admin adds one, gives the role to an existing official, blocks, resets or unlocks one). Home and Bills & Recharges only: it holds the officials' `accounts.use_official_api` and `wallet.use_wallet` (login, `/me`, the inbox, the email and mobile step, the wallet) and `bills.make_recharge` (recharges are not built yet). It holds no post, review, user, service-request or important-number permission, so those endpoints answer `403 permission_denied`; `/posts/` too (`WorksWithPosts`: only roles that post, review or take down). Banners: `GET /ads/?area_level=MANDAL&area_id=…` (contract section 17).
+**Distributor (owner's decisions of 2026-12-16 and 2026-12-17).** One village per assignment (a mandal until the owner's change of 2026-12-17), given only by the Super Admin (only the Super Admin group holds `accounts.manage_distributor`, so only the Super Admin adds one, gives the role to an existing official, blocks, resets or unlocks one). Home and Bills & Recharges only: it holds the officials' `accounts.use_official_api` and `wallet.use_wallet` (login, `/me`, the inbox, the email and mobile step, the wallet) and `bills.make_recharge` (recharges are not built yet). It holds no post, review, user, service-request or important-number permission, so those endpoints answer `403 permission_denied`; `/posts/` too (`WorksWithPosts`: only roles that post, review or take down). Banners: `GET /ads/?village_id=…`, as for a Village Admin (contract section 17); a banner view counts for banners of the village and the areas above it.
 
 **Role assignments.** An official holds one or more `RoleAssignment` rows: `user`, `group`, `area_level`, `area_id`, `is_active`, `assigned_by`, `assigned_at`. Each gives the group's permissions in that one area and the areas below it. Adding an assignment adds the user to the group; removing or deactivating the last one for that group takes them out of it.
 

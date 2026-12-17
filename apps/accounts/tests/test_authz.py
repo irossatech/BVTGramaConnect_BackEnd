@@ -118,7 +118,7 @@ def test_role_groups_carry_level_rank_and_manage_permission(db):
         "MANDAL_ADMIN": ("Mandal Admin", "MANDAL", 2, False),
         "VILLAGE_ADMIN": ("Village Admin", "VILLAGE", 3, False),
         "PANCHAYAT_MEMBER": ("Panchayat Member", "VILLAGE", 4, False),
-        "DISTRIBUTOR": ("Distributor", "MANDAL", 5, False),  # owner's decision of 2026-12-16
+        "DISTRIBUTOR": ("Distributor", "VILLAGE", 5, False),  # owner: 2026-12-16; a village since 2026-12-17
         "CITIZEN": ("Citizen", "VILLAGE", 6, False),  # citizens' wallet accounts (BVTGC-121)
     }
     assert {key: rows[key].manage_permission for key in MANAGE_PERMISSION} == MANAGE_PERMISSION

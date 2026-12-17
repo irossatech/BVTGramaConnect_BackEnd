@@ -475,7 +475,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:160 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:189 apps/posts/views.py:734 apps/service_requests/views.py:228 apps/web_admin/api.py:217 apps/web_admin/api.py:221 apps/web_public/api.py:186
+#: apps/ads/views.py:160 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:189 apps/posts/views.py:734 apps/service_requests/views.py:228 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -985,7 +985,7 @@ msgstr "ఆడిట్ లాగ్‌ను సూపర్ అడ్మిన
 msgid "Only Super Admins can download the audit log."
 msgstr "ఆడిట్ లాగ్‌ను సూపర్ అడ్మిన్లు మాత్రమే డౌన్‌లోడ్ చేయగలరు."
 
-#: apps/audit/views.py:237 apps/wallet/views_admin.py:460 apps/web_admin/api.py:553
+#: apps/audit/views.py:237 apps/wallet/views_admin.py:460 apps/web_admin/api.py:569
 msgid "Only CSV export is available."
 msgstr "CSV ఎగుమతి మాత్రమే అందుబాటులో ఉంది."
 
@@ -1198,7 +1198,7 @@ msgstr "ఈ ఈమెయిల్ మరో పౌరుని ఖాతాక�
 msgid "No such citizen account."
 msgstr "అలాంటి పౌరుని ఖాతా లేదు."
 
-#: apps/citizens/services_admin.py:92 apps/wallet/services.py:404
+#: apps/citizens/services_admin.py:92 apps/wallet/services.py:413
 msgid "This account was deleted; it cannot be changed."
 msgstr "ఈ ఖాతా తొలగించబడింది; దీన్ని మార్చలేరు."
 
@@ -2400,7 +2400,7 @@ msgstr "సూపర్ అడ్మిన్ నిర్ధారించల�
 msgid "Give a number of points other than 0."
 msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ్య ఇవ్వండి."
 
-#: apps/wallet/services.py:416
+#: apps/wallet/services.py:425
 #, python-format
 msgid "Only %(n)d confirmed points: the balance cannot go below zero."
 msgstr "నిర్ధారించిన పాయింట్లు %(n)d మాత్రమే: బ్యాలెన్స్ సున్నా కంటే తగ్గకూడదు."
@@ -2501,21 +2501,29 @@ msgstr "missing ఎంచుకోండి."
 msgid "More than %(n)d rows match. Narrow the filters."
 msgstr "%(n)d కంటే ఎక్కువ వరుసలు సరిపోలుతున్నాయి. ఫిల్టర్లను మరింత కుదించండి."
 
-#: apps/web_admin/api.py:120
+#: apps/web_admin/api.py:121
 msgid "days must be between 1 and 366."
 msgstr "days విలువ 1 నుండి 366 మధ్య ఉండాలి."
 
-#: apps/web_admin/api.py:551
+#: apps/web_admin/api.py:565
 msgid "No such report."
 msgstr "ఈ నివేదిక లేదు."
 
-#: apps/web_admin/api.py:120
+#: apps/web_admin/api.py:121
 msgid "1 to 366."
 msgstr "1 నుండి 366."
 
-#: apps/web_admin/api.py:553
+#: apps/web_admin/api.py:569
 msgid "Use csv."
 msgstr "csv వాడండి."
+
+#: apps/web_admin/growth_reports.py:163
+msgid "type must be citizen or official."
+msgstr "type citizen లేదా official అయి ఉండాలి."
+
+#: apps/web_admin/growth_reports.py:163
+msgid "citizen or official."
+msgstr "citizen లేదా official."
 
 #: apps/web_public/api.py:60
 msgid "Enter your name."
