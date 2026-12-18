@@ -430,5 +430,6 @@ def tell_wallets(event: str, referral_id, recipients: list[tuple]) -> int:
         for user, values in recipients
         if user.is_active
     ]
-    queue_pushes(messages, "", {"type": NotificationKind.WALLET, "event": event, "referral_id": str(referral_id)})
+    queue_pushes(messages, "", {"type": NotificationKind.WALLET, "event": event,
+                            "referral_id": "" if referral_id is None else str(referral_id)})
     return len(messages)
