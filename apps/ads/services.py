@@ -266,17 +266,19 @@ def official_areas(user) -> list[AreaRef]:
     return sorted({grant.area for grant in authz.official_grants(user)})
 
 
-def count_view(device, ad_id: int, watched_s, *, user=None) -> dict:
+def count_view(device, ad_id: int, watched_s, *, user=None, account=None) -> dict:
     """POST /ads/<id>/view/: count this install once for a live ad of its village, or an official (`user`, 2026-12-16)
-    once per user for a live ad of one of their areas. {"views", "counted"}; counted is false when already counted,
-    so the app may retry. 404 for an unknown, switched-off or ended ad, or one not shown there (or beyond the banner
-    limit); 400 when a video was watched for too short a time."""
+    once per user for a live ad of one of their areas. With a citizen wallet login (`account`, 2026-12-18) the citizen
+    counts once per ad whatever the phone; a phone already counted before the citizen signed in is not counted again
+    for the account. {"views", "counted"}; counted is false when already counted, so the app may retry. 404 for an
+    unknown, switched-off or ended ad, or one not shown there (or beyond the banner limit); 400 when a video was
+    watched for too short a time."""
     if user is not None:
         live = {pk for area in official_areas(user) for pk in for_area(area).values_list("pk", flat=True)}
         who = {"user": user}
     else:
         live = set(for_village(device.village_id).values_list("pk", flat=True))
-        who = {"device": device}
+        who = {"citizen_account": account} if account is not None else {"device": device}
     if ad_id not in live:
         raise ApiError("not_found", _("This ad is not shown here."), status=404)
     ad = Ad.objects.get(pk=ad_id)
@@ -285,7 +287,10 @@ def count_view(device, ad_id: int, watched_s, *, user=None) -> dict:
         if watched_s is None or watched_s < needed:
             message = _("Watch at least %(n)d seconds of the video.") % {"n": needed}
             raise ApiError("validation_error", message, fields={"watched_s": [message]})
-    if AdView.objects.filter(ad=ad, **who).exists():
+    seen = AdView.objects.filter(ad=ad, **who).exists()
+    if not seen and account is not None:
+        seen = AdView.objects.filter(ad=ad, device=device).exists()  # this phone counted before the sign-in
+    if seen:
         counted = False  # a repeat: no lock taken
     else:
         # The ad row is updated BEFORE the view is inserted, in one savepoint. Inserting the view takes a shared lock

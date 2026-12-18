@@ -288,6 +288,7 @@ the scripts; the settings go by `DEBUG`), which the first production deploy writ
 |---|---|---|
 | Settings | `DEBUG=False`, plus `SERVE_FILES`, `API_DOCS_PUBLIC` and integrity off for test builds | `DEBUG=False`: secure cookies, HSTS, the key and host checks |
 | Web server | `runserver` on `0.0.0.0:PORT`, or `127.0.0.1:PORT` with `QA_BIND` ("Only through the domain") | Gunicorn on `127.0.0.1:PORT` (3 workers, `WEB_WORKERS`; `--timeout` 120 s, `GUNICORN_TIMEOUT`), no access log |
+| Request log | `runserver` writes each request line without its query string (`grama/logfilters.py`) | none from Gunicorn |
 | Branch | `dev` | `main` (`BRANCH=dev` to override) |
 | Deploy also runs | | `check --deploy` before migrating, `collectstatic` |
 | Refused | | `SEED=1`, `QA_SQLITE=1` |
@@ -361,3 +362,11 @@ Its own panel site and Unix user, its own MySQL database, its own port: nothing 
 
 `bash BVT-stop.sh --disable` stops both processes and removes the keep-alive line;
 `bash BVT-backup.sh --uninstall` removes the nightly backup.
+
+## Query strings in the panel's access log
+
+Officials search by a citizen's mobile number (`GET /api/v1/service-requests/?q=98…`, also `/users/`, `/admin/contacts/`
+and `/admin/contact-messages/`). Our side never logs the query string (Gunicorn has no access log; `runserver` drops it).
+The hosting panel's own nginx keeps an access log we do not configure: in the panel, turn the site's access log off, or
+give it a log format with `$uri` instead of `$request_uri` / `$request` (as `deploy/templates/nginx-site-https.conf`,
+`gc_noquery`). Check after a search: `grep -c 98 <the site's access log>` should not grow.

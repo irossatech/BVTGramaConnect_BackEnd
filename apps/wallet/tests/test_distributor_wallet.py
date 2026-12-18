@@ -1,9 +1,8 @@
-"""A Distributor's wallet opens when the role is given; their referrals wait for the phone (owner, 2026-12-17,
-BVTGC-232, option 2).
+"""A Distributor's wallet opens when the role is given (owner, 2026-12-17, BVTGC-232), and every referral is paid
+at sign-up (owner, 2026-12-18): nothing waits for the Distributor's phone.
 
-Until the Distributor's first Android login records the phone ID, the same-phone rule cannot run, so a referral made
-with their code stays PENDING and the reward HELD. When the phone is recorded: the same phone as the new citizen's
-sign-up phone cancels the reward (same_phone), as at sign-up; otherwise the usual checks decide it.
+The same-phone rule runs only when the inviter's phone ID is known; without it the reward is confirmed at once and the
+audit entry says `same_phone_checked: false`. Referrals left PENDING by the earlier rule are decided by the hourly job.
 """
 
 from __future__ import annotations
@@ -120,10 +119,10 @@ def test_the_official_wallets_list_shows_the_new_distributor(api, world, wallet_
     assert d.referral_code in str(row)
 
 
-# --- Referrals wait for the phone ---------------------------------------------------------------------------------
+# --- Referrals are paid at once ----------------------------------------------------------------------------------
 
 @pytest.fixture
-def waiting(api, world, wallet_on, mailoutbox):
+def paid(api, world, wallet_on, mailoutbox):
     """A Distributor without a phone ID; a citizen signs up with their code on phone-b."""
     d = add_distributor(api, world)
     done = sign_up(api, world, mailoutbox, d.referral_code)
@@ -132,63 +131,78 @@ def waiting(api, world, wallet_on, mailoutbox):
     return d
 
 
-def test_the_reward_is_held_and_the_referral_pending(waiting):
-    referral = Referral.objects.get(referrer=waiting)
-    assert referral.status == Referral.Status.PENDING
-    assert reward(waiting) == ((100, S.HELD, ""),)  # 50 x the officials' multiplier 2
-    assert cache(waiting) == (100, 0)
+def test_no_phone_id_still_pays_at_sign_up(paid):
+    referral = Referral.objects.get(referrer=paid)
+    assert referral.status == Referral.Status.CONFIRMED
+    assert reward(paid) == ((100, S.CONFIRMED, ""),)  # 50 x the officials' multiplier 2
+    assert cache(paid) == (0, 100)
 
 
-def test_the_hourly_job_leaves_it(waiting):
-    assert services.decide_due_referrals() == {"confirmed": 0, "rejected": 0}
-    assert Referral.objects.get(referrer=waiting).status == Referral.Status.PENDING
+def test_the_audit_says_the_same_phone_rule_did_not_run(paid):
+    entry = AuditLog.objects.get(action="referral.created")
+    assert entry.data["same_phone_checked"] is False and entry.data["same_phone"] is False
 
 
-def test_another_phone_pays_at_the_first_android_login(waiting):
-    contact.record_phone(waiting, "distributors-own-phone")
-    assert Referral.objects.get(referrer=waiting).status == Referral.Status.CONFIRMED
-    assert reward(waiting) == ((100, S.CONFIRMED, ""),)
-    assert cache(waiting) == (0, 100)
+def test_a_later_phone_changes_nothing(paid):
+    contact.record_phone(paid, "phone-b")  # even the phone the friend signed up on: already paid
+    assert reward(paid) == ((100, S.CONFIRMED, ""),)
+    assert cache(paid) == (0, 100)
 
 
-def test_the_same_phone_pays_nothing(waiting):
-    contact.record_phone(waiting, "phone-b")  # the phone the friend signed up on
-    assert reward(waiting) == ((100, S.CANCELLED, "same_phone"),)
-    assert cache(waiting) == (0, 0)
-    # The friend keeps the welcome bonus, as with a same-phone referral at sign-up.
-    friend = CitizenAccount.objects.get(referral__referrer=waiting)
-    assert cache(friend.user) == (0, 20)
+def test_a_known_same_phone_still_cancels(api, world, wallet_on, mailoutbox):
+    d = add_distributor(api, world)
+    contact.record_phone(d, "phone-b")  # the phone the friend will sign up on
+    assert sign_up(api, world, mailoutbox, d.referral_code).status_code == 201
+    assert reward(d) == ((100, S.CANCELLED, "same_phone"),)
+    assert cache(d) == (0, 0)
+    assert AuditLog.objects.get(action="referral.created").data["same_phone_checked"] is True
 
 
-def test_a_blocked_distributor_is_rejected_when_the_phone_arrives(waiting):
-    User.objects.filter(pk=waiting.pk).update(is_active=False)
-    waiting.refresh_from_db()
-    contact.record_phone(waiting, "distributors-own-phone")
-    referral = Referral.objects.get(referrer=waiting)
-    assert (referral.status, referral.reason_key) == (Referral.Status.REJECTED, "referrer_blocked")
-    assert cache(waiting) == (0, 0)
-
-
-def test_a_second_phone_changes_nothing_more(waiting):
-    contact.record_phone(waiting, "distributors-own-phone")
-    contact.record_phone(waiting, "phone-b")  # a later phone: already decided
-    assert reward(waiting) == ((100, S.CONFIRMED, ""),)
-
-
-def test_the_phone_endpoint_decides_them(api, waiting):
-    User.objects.filter(pk=waiting.pk).update(must_change_password=False)  # changed at first login, as in the app
-    waiting.refresh_from_db()
-    response =api(waiting).post("/api/v1/me/device-id/", {"android_id": "distributors-own-phone"}, format="json")
-    assert response.status_code in (200, 204), response.content[:200]
-    assert Referral.objects.get(referrer=waiting).status == Referral.Status.CONFIRMED
-
-
-def test_a_distributor_with_a_phone_is_decided_at_sign_up(api, world, wallet_on, mailoutbox):
+def test_a_known_other_phone_pays(api, world, wallet_on, mailoutbox):
     d = add_distributor(api, world)
     contact.record_phone(d, "distributors-own-phone")
     assert sign_up(api, world, mailoutbox, d.referral_code).status_code == 201
     assert Referral.objects.get(referrer=d).status == Referral.Status.CONFIRMED
     assert cache(d) == (0, 100)
+
+
+def test_a_blocked_distributor_is_still_rejected_at_sign_up(api, world, wallet_on):
+    # The sign-up form refuses a blocked official's code; a block between the code check and the referral is
+    # still rejected by start_referral itself.
+    d = add_distributor(api, world)
+    friend = make_citizen(world, 2, phone="b")
+    User.objects.filter(pk=d.pk).update(is_active=False)
+    d.refresh_from_db()
+    referral = services.start_referral(friend, d)
+    assert (referral.status, referral.reason_key) == (Referral.Status.REJECTED, "referrer_blocked")
+    assert cache(d) == (0, 0)
+
+
+def test_the_monthly_limit_still_rejects_at_sign_up(api, world, wallet_on, mailoutbox):
+    wallet_on.OFFICIAL_REFERRALS_PER_MONTH = 1
+    d = add_distributor(api, world)
+    assert sign_up(api, world, mailoutbox, d.referral_code).status_code == 201
+    assert sign_up(api, world, mailoutbox, d.referral_code, mobile="9876543211", email="sita@gmail.com", android_id="phone-c").status_code == 201
+    statuses = sorted(Referral.objects.filter(referrer=d).values_list("status", "reason_key"))
+    assert statuses == [(Referral.Status.CONFIRMED, ""), (Referral.Status.REJECTED, "monthly_limit")]
+
+
+def test_the_hourly_job_decides_referrals_left_waiting(paid, world):
+    """A referral left PENDING with the reward HELD by the 2026-12-17 rule is decided at the job's next run; no
+    HELD entry stays and every wallet's held_points is 0."""
+    referral = Referral.objects.get(referrer=paid)
+    entry = WalletEntry.objects.get(referral=referral, kind=K.REFERRAL_REWARD)
+    # Put it back as the earlier rule left it.
+    Referral.objects.filter(pk=referral.pk).update(status=Referral.Status.PENDING, decided_at=None)
+    WalletEntry.objects.filter(pk=entry.pk).update(status=S.HELD, decided_at=None)
+    Wallet.objects.filter(holder=paid).update(held_points=100, confirmed_points=0)
+
+    assert services.decide_due_referrals() == {"confirmed": 1, "rejected": 0}
+    assert not Referral.objects.filter(status=Referral.Status.PENDING).exists()
+    assert not WalletEntry.objects.filter(status=S.HELD).exists()
+    assert not Wallet.objects.exclude(held_points=0).exists()
+    assert cache(paid) == (0, 100)
+    assert services.check_wallets() == 0
 
 
 def test_citizen_inviters_are_unchanged(world, wallet_on):

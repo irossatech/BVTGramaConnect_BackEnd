@@ -452,7 +452,7 @@ msgstr "ముగింపు తేదీ ప్రారంభ తేదీక
 msgid "Choose a banner image or video."
 msgstr "బ్యానర్ చిత్రం లేదా వీడియో ఎంచుకోండి."
 
-#: apps/ads/services.py:281
+#: apps/ads/services.py:283
 msgid "This ad is not shown here."
 msgstr "ఈ ప్రకటన ఇక్కడ చూపబడదు."
 
@@ -466,7 +466,7 @@ msgstr "చిత్రం గరిష్టం %(mb)d MB ఉండవచ్చ
 msgid "The image must be at least %(px)d pixels wide."
 msgstr "చిత్రం వెడల్పు కనీసం %(px)d పిక్సెల్స్ ఉండాలి."
 
-#: apps/ads/services.py:286
+#: apps/ads/services.py:288
 #, python-format
 msgid "Watch at least %(n)d seconds of the video."
 msgstr "వీడియోను కనీసం %(n)d సెకన్లు చూడండి."
@@ -475,7 +475,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:160 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:189 apps/posts/views.py:734 apps/service_requests/views.py:228 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
+#: apps/ads/views.py:176 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:189 apps/posts/views.py:767 apps/service_requests/views.py:228 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -1214,7 +1214,7 @@ msgstr "ఈ ఈమెయిల్ మరో పౌరుని ఖాతాక�
 msgid "No such citizen account."
 msgstr "అలాంటి పౌరుని ఖాతా లేదు."
 
-#: apps/citizens/services_admin.py:92 apps/wallet/services.py:457
+#: apps/citizens/services_admin.py:92 apps/wallet/services.py:418
 msgid "This account was deleted; it cannot be changed."
 msgstr "ఈ ఖాతా తొలగించబడింది; దీన్ని మార్చలేరు."
 
@@ -2088,7 +2088,7 @@ msgstr "శీర్షిక ఇవ్వండి."
 msgid "Enter the post text."
 msgstr "పోస్ట్ వివరాలు రాయండి."
 
-#: apps/posts/serializers.py:486
+#: apps/posts/serializers.py:489
 #, python-format
 msgid "From %(a)d to %(b)d seconds."
 msgstr "%(a)d నుండి %(b)d సెకన్ల వరకు."
@@ -2223,6 +2223,10 @@ msgstr "%(s)s లో ఒకటి, ప్రస్తుతది కాకు�
 msgid "Another reviewer already acted on this post."
 msgstr "ఈ పోస్ట్‌పై మరో సమీక్షకులు ఇప్పటికే నిర్ణయం తీసుకున్నారు."
 
+#: apps/posts/views.py:739
+msgid "Someone else changed Settings. Check and save again."
+msgstr "సెట్టింగ్‌లను వేరొకరు మార్చారు. చూసి మళ్ళీ సేవ్ చేయండి."
+
 #: apps/posts/views.py:172
 #, python-format
 msgid "%(count)d posts use this category, and posts are never deleted. Switch the category off instead."
@@ -2245,7 +2249,7 @@ msgstr "పౌరుడి ఐడి ఇవ్వండి."
 msgid "These are not active mandals: %(ids)s."
 msgstr "ఇవి యాక్టివ్ మండలాలు కావు: %(ids)s."
 
-#: apps/posts/views.py:762
+#: apps/posts/views.py:795
 msgid "Telugu cannot be switched off."
 msgstr "తెలుగును ఆపివేయలేరు."
 
@@ -2257,7 +2261,7 @@ msgstr "official లేదా citizen"
 msgid "Not a citizen id."
 msgstr "ఇది పౌరుడి ఐడి కాదు."
 
-#: apps/posts/views.py:762
+#: apps/posts/views.py:795
 msgid "Telugu is required."
 msgstr "తెలుగు తప్పనిసరి."
 
@@ -2416,7 +2420,7 @@ msgstr "సూపర్ అడ్మిన్ నిర్ధారించల�
 msgid "Give a number of points other than 0."
 msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ్య ఇవ్వండి."
 
-#: apps/wallet/services.py:469
+#: apps/wallet/services.py:430
 #, python-format
 msgid "Only %(n)d confirmed points: the balance cannot go below zero."
 msgstr "నిర్ధారించిన పాయింట్లు %(n)d మాత్రమే: బ్యాలెన్స్ సున్నా కంటే తగ్గకూడదు."

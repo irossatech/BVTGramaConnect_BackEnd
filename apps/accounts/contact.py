@@ -192,8 +192,8 @@ def wallet_needs_app(user: User) -> bool:
 
 def wallet_open(user: User) -> bool:
     """An official's wallet and referral code work: details confirmed and the phone ID recorded. A Distributor's
-    from the moment the role is given (owner, 2026-12-17, BVTGC-232); their referrals made before the phone ID is
-    known wait for it (apps.wallet.services.phone_now_known)."""
+    from the moment the role is given (owner, 2026-12-17, BVTGC-232); their referrals are paid at once, the
+    same-phone rule running only once the phone ID is known (owner, 2026-12-18)."""
     if not user.referral_code:
         return False
     if not user.contact_required and user.wallet_android_id_hash:
@@ -244,10 +244,6 @@ def record_phone(user: User, android_id: str, *, via: str = "app") -> User:
         if wallet_open(user):
             ensure_wallet(user)
         record("user.phone_recorded", actor=user, target=user, target_label=user.name, via=via, data={"first": first})
-        if first:
-            from apps.wallet.services import phone_now_known
-
-            phone_now_known(user)  # referrals that waited for this phone (a Distributor's, BVTGC-232)
     return user
 
 
@@ -275,7 +271,6 @@ def confirm(user: User, code: str, *, via: str = "app") -> User:
                 "email": email, "email_key": canonical_email(email), "mobile": mobile, "email_verified_at": now,
                 "contact_due_at": None,  # confirmed: a later admin change starts a new grace (#19)
             }
-            first_phone = bool(row.android_id_hash) and not user.wallet_android_id_hash
             if row.android_id_hash:
                 fields["wallet_android_id_hash"] = row.android_id_hash
             if not user.referral_code:
@@ -285,10 +280,6 @@ def confirm(user: User, code: str, *, via: str = "app") -> User:
             user.refresh_from_db()
             if wallet_open(user):  # confirmed in the console: the wallet waits for the app's phone ID (#23)
                 ensure_wallet(user)
-            if first_phone:
-                from apps.wallet.services import phone_now_known
-
-                phone_now_known(user)  # referrals that waited for this phone (a Distributor's, BVTGC-232)
             record(
                 "user.contact_confirmed", actor=user, target=user, target_label=user.name, via=via,
                 data={"email": mask_email(user.email), "mobile": (user.mobile or "")[-4:]},

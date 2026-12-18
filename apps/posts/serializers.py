@@ -475,6 +475,9 @@ class SettingsSerializer(serializers.Serializer):
     stay_bonus_max_points = serializers.IntegerField(min_value=0, max_value=100_000, help_text="0 is no cap")
     #: true after the Super Admin agreed to a 409 stay_bonus_payout.
     confirm_stay_payout = serializers.BooleanField(write_only=True, required=False)
+    #: Raised on every save (2026-12-18). A PATCH that sends the version it read and finds a newer one answers
+    #: 409 conflict with the current settings and saves nothing; without it a PATCH saves as before.
+    version = serializers.IntegerField(min_value=0, required=False)
     admin_posts_auto_publish = serializers.BooleanField(read_only=True)
     review_first_decision_wins = serializers.BooleanField(read_only=True)
     super_admin_can_post = serializers.BooleanField(read_only=True)
