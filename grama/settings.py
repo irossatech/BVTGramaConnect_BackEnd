@@ -12,7 +12,7 @@ from __future__ import annotations
 import os
 import re
 import sys
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
  
 import environ
@@ -881,13 +881,7 @@ STAY_BONUS_STEPS = [
 ]
 STAY_BONUS_MULTIPLIER = env.float("STAY_BONUS_MULTIPLIER", default=2)  # 1 to 5, up to three decimals
 STAY_BONUS_MAX_POINTS = env.int("STAY_BONUS_MAX_POINTS", default=2000)
-# The launch date (India date, YYYY-MM-DD): active days before it are not counted, so nobody is paid several steps
-# on launch day. Empty: counting starts when this code is deployed (every count starts at 0, no backfill).
-_stay_start = env.str("STAY_BONUS_START", default="").strip()
-try:
-    STAY_BONUS_START = date.fromisoformat(_stay_start) if _stay_start else None
-except ValueError:
-    raise ImproperlyConfigured("STAY_BONUS_START must be a date, YYYY-MM-DD.") from None
+# Each citizen counts from their own sign-up day; there is no launch date (STAY_BONUS_START is gone, BVTGC-217).
 # The consent notice a sign-up must name; change it with the privacy policy and terms (C5).
 CITIZEN_CONSENT_VERSION = env.str("CITIZEN_CONSENT_VERSION", default="2026-11-25")
  

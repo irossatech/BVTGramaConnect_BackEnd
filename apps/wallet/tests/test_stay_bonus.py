@@ -48,7 +48,6 @@ def outbox():
 def wallet_on(settings):
     settings.WALLET_ENABLED = True
     settings.WALLET_PILOT_MANDALS = []
-    settings.STAY_BONUS_START = None
     return settings
 
 
@@ -147,15 +146,62 @@ def test_one_more_day_for_each_new_day_only(invited):
     assert total(invited) == 4
 
 
-def test_not_counted_before_the_launch_date(invited, wallet_on):
-    wallet_on.STAY_BONUS_START = timezone.localdate() + timedelta(days=1)
-    at_days(invited, 0)
-    record_active_day(invited)
-    assert total(invited) == 0
-    wallet_on.STAY_BONUS_START = timezone.localdate()
-    CitizenActiveDay.objects.filter(account=invited).delete()
-    record_active_day(invited)
-    assert total(invited) == 1
+def test_there_is_no_launch_date(settings):
+    """Each citizen counts from their own sign-up day: no STAY_BONUS_START setting cuts days off."""
+    assert not hasattr(settings, "STAY_BONUS_START")
+
+
+def run_count_from_signup():
+    import importlib
+
+    from django.apps import apps as django_apps
+
+    importlib.import_module("apps.citizens.migrations.0012_count_active_days_from_signup").forwards(django_apps, None)
+
+
+def saved_days(account, days_ago: list[int]) -> None:
+    today = timezone.localdate()
+    CitizenActiveDay.objects.filter(account=account).delete()
+    CitizenActiveDay.objects.bulk_create(
+        CitizenActiveDay(account=account, day=today - timedelta(days=d)) for d in days_ago
+    )
+
+
+def test_existing_accounts_count_their_saved_days_from_sign_up(world, wallet_on):
+    used_ten = make_citizen(world, 11)  # signed up 16 days ago, opened the app on 10 of the days since
+    saved_days(used_ten, [16, 15, 13, 12, 9, 7, 5, 3, 2, 1])
+    used_two = make_citizen(world, 12)
+    saved_days(used_two, [3, 2])
+    never_opened = make_citizen(world, 13)
+    saved_days(never_opened, [])
+    run_count_from_signup()
+    assert (total(used_ten), total(used_two), total(never_opened)) == (10, 2, 0)
+    # Run again: the same counts, nothing doubled.
+    run_count_from_signup()
+    assert (total(used_ten), total(used_two)) == (10, 2)
+
+
+def test_the_count_is_never_lowered_and_deleted_accounts_are_left(world, wallet_on):
+    counted_more = make_citizen(world, 14)
+    saved_days(counted_more, [2, 1])
+    CitizenAccount.objects.filter(pk=counted_more.pk).update(active_days_total=5)
+    deleted = make_citizen(world, 15)
+    saved_days(deleted, [3, 2, 1])
+    CitizenAccount.objects.filter(pk=deleted.pk).update(deleted_at=timezone.now())
+    run_count_from_signup()
+    assert (total(counted_more), total(deleted)) == (5, 0)
+
+
+def test_steps_reached_before_the_deploy_are_paid_on_the_next_open(invited, outbox, django_capture_on_commit_callbacks):
+    saved_days(invited, [10, 9, 8, 7, 6, 5, 4, 3, 2, 1])  # 10 days used, none of them today
+    with django_capture_on_commit_callbacks(execute=True):
+        run_count_from_signup()
+    assert total(invited) == 10
+    assert stay_entries(invited) == []  # the deploy itself pays nothing
+    with django_capture_on_commit_callbacks(execute=True):
+        record_active_day(invited)  # the next app open: day 11, and the 7-day step
+    assert total(invited) == 11
+    assert stay_entries(invited) == [(40, S.CONFIRMED, "stay_7")]
 
 
 def test_not_counted_while_the_phone_is_blocked(invited):
@@ -169,7 +215,7 @@ def test_not_counted_while_the_phone_is_blocked(invited):
     assert total(invited) == 3
 
 
-def test_the_migration_starts_everyone_at_zero(world):
+def test_a_new_account_row_starts_at_zero(world):
     assert CitizenAccount._meta.get_field("active_days_total").default == 0
     assert make_citizen(world, 9).active_days_total == 0
 
@@ -189,7 +235,7 @@ def test_a_new_sign_up_day_counts(api, world, wallet_on, mailoutbox):
     assert done.status_code == 201
     assert done.json()["account"]["wallet"]["confirmed_points"] == 20
     friend = Referral.objects.get().referee
-    assert friend.active_days_total == 1
+    assert friend.active_days_total == 1  # the wallet sign-up day is day 1
 
 
 # --- Paying the steps -------------------------------------------------------------------------------------

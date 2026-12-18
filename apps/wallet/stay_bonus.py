@@ -2,8 +2,9 @@
 
 An invited citizen (the referee of a referral that is not rejected, whose welcome bonus was granted) earns each
 step's points once their lifetime count of active days reaches the step's days. The count is
-CitizenAccount.active_days_total: one more for each new CitizenActiveDay row from STAY_BONUS_START on, not while the
-account or its phone is blocked. Steps are paid on an app open (record_active_day), each once: the entry's
+CitizenAccount.active_days_total: one more for each new CitizenActiveDay row from the account's own sign-up day (day 1),
+not while the account or its phone is blocked; accounts made before the bonus got their saved days counted once
+(citizens migration 0012). Steps are paid on an app open (record_active_day), each once: the entry's
 idempotency key is "stay:<account id>:<days>", so a retry or two opens at once still pay once.
 
 The Super Admin's steps are stored as days and points (STAY_BONUS_STEPS). The multiplier and the cap are only
@@ -140,14 +141,8 @@ def _shown_referral(account) -> Referral | None:
 # --- Counting and paying ---------------------------------------------------------------------------------
 
 def counts_today(account, now=None) -> bool:
-    """A new day of using the app adds to the lifetime count: on or after STAY_BONUS_START, and not blocked."""
-    from django.conf import settings
-
-    now = now or timezone.now()
-    start = settings.STAY_BONUS_START
-    if start is not None and timezone.localdate(now) < start:
-        return False
-    return not blocked(account, now)
+    """A new day of using the app adds to the lifetime count, unless the account or its phone is blocked."""
+    return not blocked(account, now or timezone.now())
 
 
 def add_day(account, now=None) -> None:
