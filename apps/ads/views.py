@@ -99,9 +99,21 @@ def official_or_none(request):
             return None  # a citizen app's stale wallet login next to its install token: the install counts
         raise
     user = found[0] if found else None
+    request._ad_citizen_user = user if user is not None and authz.is_citizen_account(user) else None
     if user is None or authz.is_citizen_account(user) or not authz.official_grants(user):
         return None
     return user
+
+
+def citizen_account_or_none(request):
+    """The citizen wallet account whose login came with the call (found by official_or_none), or None. A deleted
+    or blocked account counts as the install."""
+    from apps.citizens.models import CitizenAccount
+
+    user = getattr(request, "_ad_citizen_user", None)
+    if user is None or not user.is_active:
+        return None
+    return CitizenAccount.objects.filter(user=user, deleted_at__isnull=True).first()
 
 
 class AdViewThrottle(SimpleRateThrottle):
@@ -122,8 +134,9 @@ class AdViewThrottle(SimpleRateThrottle):
 
 class AdViewView(APIView):
     """The app tells the server that this install, or this official, saw an ad: a picture once shown on Home, a video
-    after view_after_s seconds. Each install counts once per ad, each official once per ad (2026-12-16); a repeat
-    answers counted false. With an official's login and a citizen token, the official's login wins."""
+    after view_after_s seconds. Each install counts once per ad, each official once per ad (2026-12-16), and a
+    citizen signed in to the wallet once per ad whatever the phone (2026-12-18); a repeat answers counted false. With
+    an official's login and a citizen token, the official's login wins."""
 
     permission_classes = [AllowAny]
     authentication_classes: list = []
@@ -149,9 +162,12 @@ class AdViewView(APIView):
 
         official = request._ad_official
         device = None if official is not None else device_from_request(request)  # 401 citizen_token_invalid
+        account = None if official is not None else citizen_account_or_none(request)  # once per account (2026-12-18)
         data = AdViewSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        return Response(services.count_view(device, int(pk), data.validated_data.get("watched_s"), user=official))
+        return Response(
+            services.count_view(device, int(pk), data.validated_data.get("watched_s"), user=official, account=account)
+        )
 
 
 class AdminAdViewSet(

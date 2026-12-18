@@ -167,10 +167,10 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
     )
     reward, welcome = setting("REFERRAL_REWARD_POINTS") * multiplier, setting("WELCOME_BONUS_POINTS")
     referrer_phone = holder_phone(referrer)
-    same_phone = bool(referee.signup_android_id_hash) and referee.signup_android_id_hash == referrer_phone
-    # An official whose phone the server does not know yet (a Distributor, whose wallet opens with the role,
-    # BVTGC-232): the same-phone rule cannot run, so the reward is held and the referral waits for the phone.
-    waits_for_phone = official and not referrer_phone
+    # The same-phone rule runs only when the inviter's phone ID is known. An official without one (a Distributor
+    # before their first Android login, or on an iPhone) is paid at once without it (owner, 2026-12-18).
+    same_phone_checked = bool(referrer_phone)
+    same_phone = same_phone_checked and referee.signup_android_id_hash == referrer_phone
 
     if reward > 0:
         # D10, FR-20: no referrer reward between accounts that signed up on one phone; kept as a note.
@@ -199,58 +199,18 @@ def start_referral(referee, referrer, *, now=None) -> Referral:
     record(
         "referral.created", target_label=referral_label(referral), via="citizen",
         data={"referral": str(referral.id), "same_phone": same_phone, "official": official,
-              "waits_for_phone": waits_for_phone},
+              "same_phone_checked": same_phone_checked},
     )
     # FR-30: the referrer hears that a friend joined, once the sign-up has committed.
     referrer_user, friend_name = referrer, referee.user.name
     transaction.on_commit(lambda: _tell("referral_joined", referral.id, [(referrer_user, {"name": friend_name})]))
-    # No hold (lead's decision of 2026-12-16): decided now with the job's checks (blocked or deleted, the monthly
-    # limit), so the inviter's reward is confirmed at once, like the welcome bonus. A rejection still tells the
-    # inviter why; a confirmation adds no second push.
-    if waits_for_phone:
-        return referral  # PENDING, reward HELD: decided by phone_now_known() at the official's first Android login
+    # No hold (lead's decision of 2026-12-16; every inviter, owner's rule of 2026-12-18): decided now with the job's
+    # checks (blocked or deleted, the monthly limit), so the inviter's reward is confirmed at once, like the welcome
+    # bonus. A rejection still tells the inviter why; a confirmation adds no second push.
     reason = reject_reason(referral, now)
     decide(referral, confirm=not reason, reason_key=reason, now=now, tell=bool(reason))
     referral.refresh_from_db()
     return referral
-
-
-def waiting_for_phone() -> Q:
-    """Referrals whose official inviter has no phone ID yet: the hourly job leaves them to phone_now_known()."""
-    return Q(status=Referral.Status.PENDING, referrer_is_official=True, referrer__wallet_android_id_hash="")
-
-
-def phone_now_known(user, now=None) -> dict:
-    """The official's phone ID was just recorded (first Android login, or an email confirmation that carried it):
-    decide the referrals that waited for it (BVTGC-232). The same phone as the new citizen's sign-up phone: the
-    inviter's reward is cancelled (same_phone), as at sign-up; then the usual checks decide the referral.
-    Inside the caller's transaction."""
-    now = now or timezone.now()
-    phone = holder_phone(user)
-    counts = {"confirmed": 0, "rejected": 0, "same_phone": 0}
-    if not phone:
-        return counts
-    waiting = (
-        Referral.objects.filter(referrer=user, status=Referral.Status.PENDING)
-        .select_related("referee__user").order_by("created_at", "pk")
-    )
-    for referral in waiting:
-        if referral.referee.signup_android_id_hash and referral.referee.signup_android_id_hash == phone:
-            for entry in WalletEntry.objects.filter(
-                referral=referral, wallet_id=user.pk, kind=WalletEntry.Kind.REFERRAL_REWARD,
-                status=WalletEntry.Status.HELD,
-            ):
-                Wallet.objects.filter(pk=entry.wallet_id).update(
-                    held_points=F("held_points") - entry.points, updated_at=now
-                )
-                WalletEntry.objects.filter(pk=entry.pk).update(
-                    status=WalletEntry.Status.CANCELLED, reason_key="same_phone", decided_at=now
-                )
-            counts["same_phone"] += 1
-        reason = reject_reason(referral, now)
-        if decide(referral, confirm=not reason, reason_key=reason, now=now):
-            counts["rejected" if reason else "confirmed"] += 1
-    return counts
 
 
 # --- Deciding a referral ----------------------------------------------------------------------------------
@@ -402,12 +362,13 @@ def reject_reason(referral: Referral, now=None) -> str:
 
 
 def decide_due_referrals(now=None) -> dict:
-    """The hourly job: every PENDING referral (one started before 2026-12-16, with a hold), confirmed or rejected."""
+    """The hourly job: every PENDING referral (one started before 2026-12-16 with a hold, or before 2026-12-18 waiting
+    for a Distributor's phone), confirmed or rejected. Its first run after the deploy leaves none PENDING."""
     now = now or timezone.now()
     counts = {"confirmed": 0, "rejected": 0}
     # Every PENDING referral is due: there is no hold since 2026-12-16, so those started with one are decided at the
     # next run, not at the end of their old hold.
-    due = Referral.objects.filter(status=Referral.Status.PENDING).exclude(waiting_for_phone()).select_related(
+    due = Referral.objects.filter(status=Referral.Status.PENDING).select_related(
         "referrer__citizen_account", "referee__user"
     ).order_by("confirm_after")
     for referral in due.iterator():

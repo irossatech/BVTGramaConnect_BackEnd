@@ -69,23 +69,32 @@ class Ad(models.Model):
 
 
 class AdView(models.Model):
-    """One citizen app install, or one official (2026-12-16), that saw an ad (BVTGC-220): a picture once shown on
-    Home, a video after AD_VIDEO_VIEW_SECONDS of watching. Each install counts once per ad, and each official once per
-    ad whatever the phone (the unique pairs; an empty column never clashes, on every database). Exactly one of
-    `device` and `user` is set. Written only by apps.ads.services.count_view."""
+    """One citizen app install, one citizen wallet account (2026-12-18), or one official (2026-12-16), that saw an ad
+    (BVTGC-220): a picture once shown on Home, a video after AD_VIDEO_VIEW_SECONDS of watching. An install without a
+    wallet login counts once per ad, a signed-in citizen once per ad whatever the phone, an official once per ad
+    (the unique pairs; an empty column never clashes, on every database). Exactly one of `device`, `citizen_account`
+    and `user` is set. Written only by apps.ads.services.count_view."""
 
     ad = models.ForeignKey(Ad, on_delete=models.CASCADE, related_name="seen_by")
     device = models.ForeignKey("citizens.CitizenDevice", on_delete=models.CASCADE, related_name="+", null=True, blank=True)
     user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="+", null=True, blank=True)
+    citizen_account = models.ForeignKey(
+        "citizens.CitizenAccount", on_delete=models.CASCADE, related_name="+", null=True, blank=True
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(fields=["ad", "device"], name="ad_view_once_per_device"),
             models.UniqueConstraint(fields=["ad", "user"], name="ad_view_once_per_user"),
+            models.UniqueConstraint(fields=["ad", "citizen_account"], name="ad_view_once_per_citizen_account"),
             models.CheckConstraint(
-                condition=(models.Q(device__isnull=False, user__isnull=True) | models.Q(device__isnull=True, user__isnull=False)),
-                name="ad_view_device_or_user",
+                condition=(
+                    models.Q(device__isnull=False, user__isnull=True, citizen_account__isnull=True)
+                    | models.Q(device__isnull=True, user__isnull=False, citizen_account__isnull=True)
+                    | models.Q(device__isnull=True, user__isnull=True, citizen_account__isnull=False)
+                ),
+                name="ad_view_device_user_or_account",
             ),
         ]
 

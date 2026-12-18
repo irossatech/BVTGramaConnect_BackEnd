@@ -903,6 +903,8 @@ LOGGING = {
     # sends in X-Request-ID: search the log for it (grama/request_id.py).
     "filters": {
         "request_id": {"()": "grama.request_id.RequestIdFilter"},
+        # runserver's request lines (qa) without the query string: searches carry mobile numbers (grama/logfilters.py).
+        "no_query_string": {"()": "grama.logfilters.NoQueryString"},
     },
     "formatters": {
         "simple": {"format": "{asctime} {levelname} [{request_id}] {name}: {message}", "style": "{"},
@@ -914,6 +916,7 @@ LOGGING = {
     "loggers": {
         "django.request": {"handlers": ["console"], "level": "WARNING", "propagate": False},
         "axes": {"handlers": ["console"], "level": "WARNING", "propagate": False},
+        "django.server": {"handlers": ["console"], "level": "INFO", "filters": ["no_query_string"], "propagate": False},
     },
 }
  

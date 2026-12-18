@@ -709,12 +709,45 @@ def _wallet_changes(validated: dict) -> dict:
     return changes
 
 
+#: The SettingOverride row holding the settings' version (2026-12-18): raised on every save, so two Super Admins
+#: changing Settings at once do not overwrite each other without knowing.
+SETTINGS_VERSION_KEY = "SETTINGS_VERSION"
+
+
+def settings_version() -> int:
+    value = SettingOverride.objects.filter(key=SETTINGS_VERSION_KEY).values_list("value", flat=True).first()
+    return int(value or 0)
+
+
+def _raise_version(expected: int, user) -> bool:
+    """Compare and set, inside the caller's transaction: True when the version was `expected` and is now one more.
+    One conditional UPDATE (or the first row's INSERT, whose unique key is the guard), so the first save wins on
+    every database."""
+    if expected == 0 and not SettingOverride.objects.filter(key=SETTINGS_VERSION_KEY).exists():
+        try:
+            with transaction.atomic():
+                SettingOverride.objects.create(key=SETTINGS_VERSION_KEY, value=1, updated_by=user)
+            return True
+        except IntegrityError:
+            return False
+    rows = SettingOverride.objects.filter(key=SETTINGS_VERSION_KEY, value=expected)
+    return rows.update(value=expected + 1, updated_by=user, updated_at=timezone.now()) == 1
+
+
+def settings_conflict() -> ApiError:
+    return ApiError(
+        "conflict", _("Someone else changed Settings. Check and save again."), status=status.HTTP_409_CONFLICT,
+        settings=current_settings(),
+    )
+
+
 def current_settings() -> dict:
     from django.conf import settings
 
     from apps.ads.services import view_after_s  # ads builds on posts
 
     return {
+        "version": settings_version(),
         "review_escalation_hours": int(services.runtime("REVIEW_ESCALATION_HOURS")),
         "languages": {"te": True, "en": bool(services.runtime("LANGUAGE_EN_ENABLED"))},
         "citizen_posts_per_day": int(services.runtime("CITIZEN_POSTS_PER_DAY")),
@@ -762,8 +795,19 @@ class AdminSettingsView(APIView):
                 raise ApiError("validation_error", _("Telugu cannot be switched off."), fields={"languages": [_("Telugu is required.")]})
             if "en" in languages:
                 changes["LANGUAGE_EN_ENABLED"] = languages["en"]
-        # The settings and their audit entry are saved together or not at all.
+        sent_version = data.validated_data.get("version")
+        if sent_version is not None and sent_version != settings_version():
+            raise settings_conflict()
+        # The settings, the version and their audit entry are saved together or not at all.
         with transaction.atomic():
+            if changes:
+                if sent_version is not None:
+                    if not _raise_version(sent_version, request.user):
+                        raise settings_conflict()  # another save came first, between the check above and here
+                else:
+                    for _attempt in range(5):  # no version sent: saves as before, still raising it
+                        if _raise_version(settings_version(), request.user):
+                            break
             for key, value in changes.items():
                 SettingOverride.objects.update_or_create(key=key, defaults={"value": value, "updated_by": request.user})
             after = current_settings()
