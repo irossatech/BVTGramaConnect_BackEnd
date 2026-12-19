@@ -303,7 +303,7 @@ msgstr "మీ పాత్ర యూజర్లను నిర్వహిం
 msgid "Only Super Admins can read the API documentation here."
 msgstr "ఇక్కడ API డాక్యుమెంటేషన్‌ను సూపర్ అడ్మిన్లు మాత్రమే చదవగలరు."
 
-#: apps/accounts/serializers.py:44 apps/accounts/views_users.py:234 apps/accounts/views_users.py:234
+#: apps/accounts/serializers.py:44 apps/accounts/views_users.py:233 apps/accounts/views_users.py:233
 msgid "Unknown role."
 msgstr "తెలియని పాత్ర."
 
@@ -382,19 +382,19 @@ msgstr "ఇలాంటి యాక్టివ్ ప్రాంతం లే
 msgid "Your role cannot give this role."
 msgstr "మీ పాత్ర ఈ పాత్రను ఇవ్వలేదు."
 
-#: apps/accounts/views_users.py:389
+#: apps/accounts/views_users.py:396
 msgid "Your role cannot block this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను బ్లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:415
+#: apps/accounts/views_users.py:422
 msgid "Your role cannot unblock this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌బ్లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:437
+#: apps/accounts/views_users.py:444
 msgid "Your role cannot reset this password."
 msgstr "మీ పాత్ర ఈ పాస్‌వర్డ్‌ను రీసెట్ చేయలేదు."
 
-#: apps/accounts/views_users.py:456
+#: apps/accounts/views_users.py:463
 msgid "Your role cannot unlock this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌లాక్ చేయలేదు."
 
@@ -403,11 +403,11 @@ msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌లా�
 msgid "This role is assigned to a %(level)s."
 msgstr "ఈ పాత్రను %(level)s స్థాయిలో మాత్రమే ఇస్తారు."
 
-#: apps/accounts/views_users.py:302 apps/accounts/views_users.py:352 apps/accounts/views_users.py:124 apps/accounts/views_users.py:338
+#: apps/accounts/views_users.py:309 apps/accounts/views_users.py:359 apps/accounts/views_users.py:124 apps/accounts/views_users.py:345
 msgid "This username is taken."
 msgstr "ఈ యూజర్ పేరు ఇప్పటికే వాడుకలో ఉంది."
 
-#: apps/accounts/views_users.py:532
+#: apps/accounts/views_users.py:539
 msgid "Your role cannot move this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్రాంతానికి మార్చలేదు."
 
@@ -415,11 +415,11 @@ msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్�
 msgid "Give both level and area_id."
 msgstr "level, area_id రెండూ ఇవ్వండి."
 
-#: apps/accounts/views_users.py:239 apps/accounts/views_users.py:239 apps/posts/views.py:388 apps/service_requests/views.py:169
+#: apps/accounts/views_users.py:242 apps/accounts/views_users.py:242 apps/posts/views.py:388 apps/service_requests/views.py:169
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
-#: apps/accounts/views_users.py:506 apps/accounts/views_users.py:565
+#: apps/accounts/views_users.py:513 apps/accounts/views_users.py:572
 msgid "The user already has this role in this area."
 msgstr "ఈ యూజర్‌కు ఈ ప్రాంతంలో ఇప్పటికే ఈ పాత్ర ఉంది."
 
@@ -471,7 +471,7 @@ msgstr "చిత్రం వెడల్పు కనీసం %(px)d పి�
 msgid "Watch at least %(n)d seconds of the video."
 msgstr "వీడియోను కనీసం %(n)d సెకన్లు చూడండి."
 
-#: apps/ads/views.py:42 apps/ads/views.py:42 apps/citizens/views_admin.py:168 apps/contacts/views_public.py:37 apps/contacts/views_public.py:37 apps/feed/views.py:90
+#: apps/ads/views.py:42 apps/ads/views.py:42 apps/citizens/views_admin.py:169 apps/contacts/views_public.py:37 apps/contacts/views_public.py:37 apps/feed/views.py:90
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
@@ -872,66 +872,70 @@ msgid "looked up a citizen wallet account by number or email"
 msgstr "నంబర్ లేదా ఈమెయిల్‌తో పౌరుని వాలెట్ ఖాతాను వెతికారు"
 
 #: apps/audit/labels.py:126
+msgid "opened a citizen wallet account with its full email"
+msgstr "పౌరుని వాలెట్ ఖాతాను పూర్తి ఈమెయిల్‌తో తెరిచారు"
+
+#: apps/audit/labels.py:127
 msgid "set a new email for a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాకు కొత్త ఈమెయిల్ పెట్టారు"
 
-#: apps/audit/labels.py:127
+#: apps/audit/labels.py:128
 msgid "removed the mobile number from a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతా నుండి మొబైల్ నంబర్ తొలగించారు"
 
-#: apps/audit/labels.py:128
+#: apps/audit/labels.py:129
 msgid "blocked a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాను బ్లాక్ చేశారు"
 
-#: apps/audit/labels.py:129
+#: apps/audit/labels.py:130
 msgid "unblocked a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాను అన్‌బ్లాక్ చేశారు"
 
-#: apps/audit/labels.py:131
+#: apps/audit/labels.py:132
 msgid "started a referral (a friend signed up with a code)"
 msgstr "రిఫరల్ ప్రారంభమైంది (స్నేహితుడు కోడ్‌తో నమోదయ్యారు)"
 
-#: apps/audit/labels.py:132
+#: apps/audit/labels.py:133
 msgid "confirmed a referral"
 msgstr "రిఫరల్‌ను నిర్ధారించారు"
 
-#: apps/audit/labels.py:133
+#: apps/audit/labels.py:134
 msgid "did not confirm a referral"
 msgstr "రిఫరల్‌ను నిర్ధారించలేదు"
 
-#: apps/audit/labels.py:134
+#: apps/audit/labels.py:135
 msgid "found a wallet whose balance differs from its history"
 msgstr "చరిత్రతో సరిపోలని నిల్వ ఉన్న వాలెట్‌ను గుర్తించారు"
 
-#: apps/audit/labels.py:135
+#: apps/audit/labels.py:136
 msgid "opened the wallet (Distributor)"
 msgstr "వాలెట్ తెరిచారు (డిస్ట్రిబ్యూటర్)"
 
-#: apps/audit/labels.py:136
+#: apps/audit/labels.py:137
 msgid "corrected a citizen's points"
 msgstr "పౌరుని పాయింట్లను సరిచేశారు"
 
-#: apps/audit/labels.py:137
+#: apps/audit/labels.py:138
 msgid "paid a citizen stay-active bonus points"
 msgstr "పౌరునికి యాక్టివ్ బోనస్ పాయింట్లు చెల్లించింది"
 
-#: apps/audit/labels.py:139
+#: apps/audit/labels.py:140
 msgid "exported a report"
 msgstr "నివేదికను ఎగుమతి చేశారు"
 
-#: apps/audit/labels.py:140
+#: apps/audit/labels.py:141
 msgid "email not delivered"
 msgstr "ఈమెయిల్ చేరలేదు"
 
-#: apps/audit/labels.py:141
+#: apps/audit/labels.py:142
 msgid "email skipped"
 msgstr "ఈమెయిల్ పంపలేదు"
 
-#: apps/audit/labels.py:142
+#: apps/audit/labels.py:143
 msgid "notification not delivered"
 msgstr "నోటిఫికేషన్ చేరలేదు"
 
-#: apps/audit/labels.py:151
+#: apps/audit/labels.py:152
 #, python-format
 msgid "other action (%(code)s)"
 msgstr "ఇతర చర్య (%(code)s)"
@@ -1108,7 +1112,7 @@ msgstr "వీడియో పోస్టులు ఆపివేయబడ్�
 msgid "This is not a citizen post."
 msgstr "ఇది పౌరుడి పోస్ట్ కాదు."
 
-#: apps/citizens/services.py:462 apps/citizens/services.py:558 apps/citizens/views_admin.py:49
+#: apps/citizens/services.py:462 apps/citizens/services.py:558 apps/citizens/views_admin.py:50
 msgid "Only the Super Admin can block citizens or discard all their posts."
 msgstr "పౌరులను బ్లాక్ చేయడం లేదా వారి పోస్టులన్నీ తిరస్కరించడం సూపర్ అడ్మిన్ మాత్రమే చేయగలరు."
 
@@ -1202,11 +1206,11 @@ msgstr "తాజా సమ్మతి ప్రకటనకు అంగీక
 msgid "Wrong password."
 msgstr "పాస్‌వర్డ్ తప్పు."
 
-#: apps/citizens/services_admin.py:127
+#: apps/citizens/services_admin.py:133
 msgid "This is already the account's email."
 msgstr "ఇది ఇప్పటికే ఈ ఖాతా ఈమెయిల్."
 
-#: apps/citizens/services_admin.py:130
+#: apps/citizens/services_admin.py:136
 msgid "This email belongs to another citizen account."
 msgstr "ఈ ఈమెయిల్ మరో పౌరుని ఖాతాకు చెందినది."
 
@@ -1218,39 +1222,39 @@ msgstr "అలాంటి పౌరుని ఖాతా లేదు."
 msgid "This account was deleted; it cannot be changed."
 msgstr "ఈ ఖాతా తొలగించబడింది; దీన్ని మార్చలేరు."
 
-#: apps/citizens/services_admin.py:135
+#: apps/citizens/services_admin.py:141
 msgid "This email belongs to an official."
 msgstr "ఈ ఈమెయిల్ ఒక అధికారిది."
 
-#: apps/citizens/services_admin.py:163
+#: apps/citizens/services_admin.py:169
 msgid "This account has no mobile number."
 msgstr "ఈ ఖాతాకు మొబైల్ నంబర్ లేదు."
 
-#: apps/citizens/views_admin.py:138
+#: apps/citizens/views_admin.py:139
 msgid "Only the Super Admin can manage citizen wallet accounts."
 msgstr "పౌరుల వాలెట్ ఖాతాలను సూపర్ అడ్మిన్ మాత్రమే నిర్వహించగలరు."
 
-#: apps/citizens/views_admin.py:75
+#: apps/citizens/views_admin.py:76
 msgid "active is 1 or 0."
 msgstr "active విలువ 1 లేదా 0."
 
-#: apps/citizens/views_admin.py:173
+#: apps/citizens/views_admin.py:174
 msgid "status is active, blocked or deleted."
 msgstr "status విలువ active, blocked లేదా deleted."
 
-#: apps/citizens/views_admin.py:81
+#: apps/citizens/views_admin.py:82
 msgid "Give a district id."
 msgstr "జిల్లా ఐడి ఇవ్వండి."
 
-#: apps/citizens/views_admin.py:75
+#: apps/citizens/views_admin.py:76
 msgid "1 or 0"
 msgstr "1 లేదా 0"
 
-#: apps/citizens/views_admin.py:81
+#: apps/citizens/views_admin.py:82
 msgid "Not a district id."
 msgstr "ఇది జిల్లా ఐడి కాదు."
 
-#: apps/citizens/views_admin.py:168
+#: apps/citizens/views_admin.py:169
 msgid "Not a village id."
 msgstr "ఇది గ్రామం ఐడి కాదు."
 
@@ -2425,36 +2429,36 @@ msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ�
 msgid "Only %(n)d confirmed points: the balance cannot go below zero."
 msgstr "నిర్ధారించిన పాయింట్లు %(n)d మాత్రమే: బ్యాలెన్స్ సున్నా కంటే తగ్గకూడదు."
 
-#: apps/wallet/stay_bonus.py:59
+#: apps/wallet/stay_bonus.py:62
 msgid "Give a list of steps, each with days and points."
 msgstr "రోజులు, పాయింట్లతో దశల జాబితా ఇవ్వండి."
 
-#: apps/wallet/stay_bonus.py:61
+#: apps/wallet/stay_bonus.py:64
 #, python-format
 msgid "At most %(n)d steps."
 msgstr "గరిష్టంగా %(n)d దశలు."
 
-#: apps/wallet/stay_bonus.py:302
+#: apps/wallet/stay_bonus.py:288
 #, python-format
 msgid "This pays %(citizens)d citizens %(points)d points now, on their next app open. Save anyway?"
 msgstr "దీనివల్ల %(citizens)d మంది పౌరులకు వారు తదుపరి యాప్ తెరిచినప్పుడు %(points)d పాయింట్లు చెల్లించబడతాయి. అయినా సేవ్ చేయాలా?"
 
-#: apps/wallet/stay_bonus.py:67
+#: apps/wallet/stay_bonus.py:70
 #, python-format
 msgid "Step %(n)d: give whole numbers for days and points."
 msgstr "దశ %(n)d: రోజులు, పాయింట్లకు పూర్ణ సంఖ్యలు ఇవ్వండి."
 
-#: apps/wallet/stay_bonus.py:69
+#: apps/wallet/stay_bonus.py:72
 #, python-format
 msgid "Step %(n)d: days must be 1 to 3,650."
 msgstr "దశ %(n)d: రోజులు 1 నుండి 3,650 మధ్య ఉండాలి."
 
-#: apps/wallet/stay_bonus.py:71
+#: apps/wallet/stay_bonus.py:74
 #, python-format
 msgid "Step %(n)d: points must be 1 to 100,000."
 msgstr "దశ %(n)d: పాయింట్లు 1 నుండి 1,00,000 మధ్య ఉండాలి."
 
-#: apps/wallet/stay_bonus.py:73
+#: apps/wallet/stay_bonus.py:76
 #, python-format
 msgid "Step %(n)d: %(days)d days is already a step."
 msgstr "దశ %(n)d: %(days)d రోజులు ఇప్పటికే ఒక దశగా ఉంది."

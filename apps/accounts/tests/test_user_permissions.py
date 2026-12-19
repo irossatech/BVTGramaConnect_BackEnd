@@ -434,10 +434,21 @@ def test_list_filters_and_counts(api, world):
 
     members = listed(api, world, "da_guntur", "&role=PANCHAYAT_MEMBER")
     assert {row["name"] for row in members["results"]} == {"pm_kolakaluru", "pm_nandivelugu", "pm_kaza"}
-    assert members["counts"]["total"] == 8  # counts ignore the role and status filters
+    # Counts follow the role filter (since 19 Dec 2026); by_role keeps every role.
+    assert members["counts"] == {
+        "total": 3,
+        "active": 2,
+        "blocked": 1,
+        "by_role": {"MANDAL_ADMIN": 2, "VILLAGE_ADMIN": 3, "PANCHAYAT_MEMBER": 3},
+        "contact_not_confirmed": 0,
+    }
 
     blocked = listed(api, world, "da_guntur", "&status=blocked")
     assert [row["name"] for row in blocked["results"]] == ["pm_kaza"]
+    assert blocked["counts"]["total"] == 8  # counts ignore the status filter, the pills themselves
+    blocked_members = listed(api, world, "da_guntur", "&role=PANCHAYAT_MEMBER&status=blocked")
+    assert [row["name"] for row in blocked_members["results"]] == ["pm_kaza"]
+    assert (blocked_members["counts"]["total"], blocked_members["counts"]["active"]) == (3, 2)
 
     tenali = listed(api, world, "super", f"&level=MANDAL&area_id={world.areas['tenali'].id}")
     assert {row["name"] for row in tenali["results"]} == {

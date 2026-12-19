@@ -226,13 +226,16 @@ class UserViewSet(
             )
         return queryset
 
-    def _role_and_status_filters(self, queryset):
-        params = self.request.query_params
-        role = (params.get("role") or "").strip().upper()
+    def _role_filter(self, queryset):
+        role = (self.request.query_params.get("role") or "").strip().upper()
         if role:
             if role not in authz.roles():
                 raise ApiError("validation_error", _("Unknown role."), fields={"role": [_("Unknown role.")]})
             queryset = queryset.filter(id__in=RoleAssignment.objects.of_role(role).values("user_id"))
+        return queryset
+
+    def _status_filters(self, queryset):
+        params = self.request.query_params
         user_status = (params.get("status") or "").upper()
         if user_status:
             if user_status not in ("ACTIVE", "BLOCKED"):
@@ -241,9 +244,11 @@ class UserViewSet(
         return contact.contact_details_filter(queryset, params)
 
     @staticmethod
-    def _counts(queryset) -> dict:
+    def _counts(queryset, without_role) -> dict:
+        """The pills' counts over `queryset` (every filter but status and contact_details, which are the pills
+        themselves); by_role over `without_role`, so every role's number stays visible while one is picked."""
         by_role = (
-            RoleAssignment.objects.filter(user__in=queryset.values("id"))
+            RoleAssignment.objects.filter(user__in=without_role.values("id"))
             .values("group__role_group__key")
             .annotate(users=Count("user", distinct=True))
         )
@@ -271,8 +276,10 @@ class UserViewSet(
     )
     def list(self, request, *args, **kwargs):
         base = self._area_and_text_filters(self.get_queryset())
-        counts = self._counts(base.order_by())
-        page = self.paginate_queryset(self._role_and_status_filters(base))
+        with_role = self._role_filter(base)
+        # Counts follow the role filter too, not status or contact_details (the pills themselves).
+        counts = self._counts(with_role.order_by(), base.order_by())
+        page = self.paginate_queryset(self._status_filters(with_role))
         # contact=0 (BVTGC-75): rows without the full mobile and email; GET /users/{id}/ has them.
         hide_contact = request.query_params.get("contact") == "0"
         response = self.get_paginated_response(self._data(page, many=True, hide_contact=hide_contact))

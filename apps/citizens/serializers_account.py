@@ -230,3 +230,15 @@ class CitizenAccountRowSerializer(serializers.Serializer):
             "deleted_at": account.deleted_at,
             "allowed_actions": allowed_actions(account, can_adjust=self.context.get("can_adjust", False)),
         }
+
+
+class CitizenAccountDetailSerializer(CitizenAccountRowSerializer):
+    """One account opened by the Super Admin (GET admin/citizen-accounts/{id}/, 2026-12-19): the list's row plus the
+    full email, "" for a deleted account or one without an email. Lists, find and exports keep email_hint only."""
+
+    email = serializers.CharField()
+
+    def to_representation(self, account: CitizenAccount) -> dict:
+        row = super().to_representation(account)
+        row["email"] = "" if account.deleted_at is not None else (account.email or "")
+        return row
