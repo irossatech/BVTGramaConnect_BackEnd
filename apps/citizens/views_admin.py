@@ -40,6 +40,7 @@ from .models import CitizenBlock
 from .serializers import BlockedCitizenSerializer, CitizenBlockSerializer, CitizenDeviceSerializer
 from .serializers_account import (
     CalledBackSerializer,
+    CitizenAccountDetailSerializer,
     CitizenAccountRowSerializer,
     FindAccountSerializer,
     ReasonSerializer,
@@ -194,6 +195,18 @@ class FindCitizenAccountView(AdminAccountsView):
             via=client_via(request),
         )
         return Response({"results": self.rows(found)})
+
+
+class CitizenAccountView(AdminAccountsView):
+    @extend_schema(
+        summary="Super Admin: one citizen wallet account, with the full email (audited citizen.account_viewed)",
+        responses=CitizenAccountDetailSerializer,
+    )
+    def get(self, request, pk):
+        account = services_admin.viewed(services_admin.account_or_404(pk), by=request.user, via=client_via(request))
+        context = {"can_adjust": authz.can(request.user, "wallet.adjust_points", PLATFORM)}
+        CitizenAccountDetailSerializer.prime([account], context)
+        return Response(CitizenAccountDetailSerializer(account, context=context).data)
 
 
 class SetAccountEmailView(AdminAccountsView):

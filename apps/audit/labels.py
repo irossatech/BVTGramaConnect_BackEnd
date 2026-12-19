@@ -123,6 +123,7 @@ ACTION_LABELS = {
     "citizen.village_changed": _("moved their wallet account to another village"),
     "citizen.account_deleted": _("deleted a citizen wallet account"),
     "citizen.account_found": _("looked up a citizen wallet account by number or email"),
+    "citizen.account_viewed": _("opened a citizen wallet account with its full email"),
     "citizen.email_set_by_admin": _("set a new email for a citizen wallet account"),
     "citizen.mobile_released": _("removed the mobile number from a citizen wallet account"),
     "citizen.account_blocked": _("blocked a citizen wallet account"),

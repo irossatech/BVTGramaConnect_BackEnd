@@ -89,6 +89,7 @@ def routes(account_id: int) -> list[tuple[str, str, dict | None]]:
         ("post", one + "block/", {"reason": "Fraud"}),
         ("post", one + "unblock/", {"reason": "Cleared"}),
         ("post", one + "delete/", {"reason": "Legal request"}),
+        ("get", one, None),
     ]
 
 
@@ -98,7 +99,7 @@ def call(client, method, url, body):
 
 # --- Who may call -----------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("index", range(7))
+@pytest.mark.parametrize("index", range(8))
 @pytest.mark.parametrize("name", OFFICIALS)
 def test_no_other_official_may_call(api, world, citizen, name, index):
     """Even the Village Admin and Panchayat member of the citizen's own village: D11."""
@@ -109,7 +110,7 @@ def test_no_other_official_may_call(api, world, citizen, name, index):
     assert citizen.deleted_at is None and citizen.email == "lakshmi.devi@gmail.com"
 
 
-@pytest.mark.parametrize("index", range(7))
+@pytest.mark.parametrize("index", range(8))
 def test_a_citizen_and_an_anonymous_caller_are_refused(api, world, citizen, index):
     other = make_citizen(world, 2)
     method, url, body = routes(citizen.pk)[index]
@@ -118,7 +119,7 @@ def test_a_citizen_and_an_anonymous_caller_are_refused(api, world, citizen, inde
     assert not AuditLog.objects.filter(action__startswith="citizen.account_").exists()
 
 
-@pytest.mark.parametrize("index", range(7))
+@pytest.mark.parametrize("index", range(8))
 def test_the_super_admin_may_call_each_one(admin, citizen, index):
     if index == 5:  # unblock needs a blocked account to change anything; it answers 200 either way
         User.objects.filter(pk=citizen.user_id).update(is_active=False)
@@ -342,3 +343,47 @@ def test_nothing_changes_a_deleted_account(admin, citizen, index):
     assert (response.status_code, err(response)) == (409, "invalid_transition")
     user = User.objects.get(pk=citizen.user_id)
     assert user.is_active is False and user.name == accounts.DELETED_NAME
+
+
+# --- One account, with the full email (2026-12-19) -------------------------------------------------------------
+
+def test_one_account_shows_the_full_email_and_is_audited(admin, world, citizen):
+    response = admin.get(f"{BASE}{citizen.pk}/")
+    assert response.status_code == 200
+    row = response.json()
+    assert (row["id"], row["email"], row["email_hint"]) == (str(citizen.pk), "lakshmi.devi@gmail.com", "l***@gmail.com")
+    listed = admin.get(BASE).json()["results"][0]
+    assert {key for key in row if key != "email"} == set(listed)  # the list's row plus email
+    entry = AuditLog.objects.get(action="citizen.account_viewed")
+    assert (entry.actor_id, str(entry.target_id)) == (world.users["super"].pk, str(citizen.user_id))
+    assert "lakshmi" not in str(entry.data) and "lakshmi" not in entry.target_label
+
+
+def test_one_account_without_an_email_or_deleted_gives_an_empty_email(admin, world, citizen):
+    no_email = make_citizen(world, 2)
+    CitizenAccount.objects.filter(pk=no_email.pk).update(email="")
+    assert admin.get(f"{BASE}{no_email.pk}/").json()["email"] == ""
+    accounts.delete_account(citizen, via="app")
+    row = admin.get(f"{BASE}{citizen.pk}/").json()
+    assert (row["status"], row["email"], row["email_hint"]) == ("deleted", "", "")
+
+
+def test_one_unknown_account_is_404(admin, citizen):
+    response = admin.get(f"{BASE}{uuid.uuid4()}/")
+    assert (response.status_code, err(response)) == (404, "not_found")
+    assert not AuditLog.objects.filter(action="citizen.account_viewed").exists()
+
+
+def test_the_list_find_and_export_still_mask_the_email(admin, citizen):
+    admin.get(f"{BASE}{citizen.pk}/")
+    for response in (
+        admin.get(BASE),
+        admin.post(FIND, {"email": "lakshmi.devi@gmail.com"}, format="json"),
+        admin.get("/api/v1/admin/wallet/export/?type=entries&format=csv"),
+        admin.get("/api/v1/admin/wallet/export/?type=referrals&format=csv"),
+    ):
+        assert response.status_code == 200
+        body = response.content.decode() if not hasattr(response, "streaming_content") else b"".join(
+            response.streaming_content
+        ).decode()
+        assert "lakshmi.devi" not in body

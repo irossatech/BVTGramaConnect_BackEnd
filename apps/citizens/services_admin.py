@@ -115,6 +115,12 @@ def find(*, mobile: str = "", email: str = "", by, via: str) -> list[CitizenAcco
     return found
 
 
+def viewed(account: CitizenAccount, *, by, via: str) -> CitizenAccount:
+    """The Super Admin opened one account, whose answer carries the full email: audited, without the email."""
+    record("citizen.account_viewed", actor=by, target=account.user, target_label=account.user.name, via=via)
+    return account
+
+
 # --- Help after a call-back (D16, FR-16) --------------------------------------------------------------------
 
 def set_email(account: CitizenAccount, email: str, *, reason: str, by, via: str) -> CitizenAccount:

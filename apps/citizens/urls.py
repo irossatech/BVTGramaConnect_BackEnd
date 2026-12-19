@@ -31,6 +31,7 @@ urlpatterns = [
     # The Super Admin's citizen wallet accounts (BVTGC-128, contract section 21).
     path("admin/citizen-accounts/", views_admin.CitizenAccountsView.as_view(), name="admin-accounts"),
     path("admin/citizen-accounts/find/", views_admin.FindCitizenAccountView.as_view(), name="admin-account-find"),
+    path("admin/citizen-accounts/<uuid:pk>/", views_admin.CitizenAccountView.as_view(), name="admin-account"),
     path("admin/citizen-accounts/<uuid:pk>/email/", views_admin.SetAccountEmailView.as_view(), name="admin-account-email"),
     path(
         "admin/citizen-accounts/<uuid:pk>/release-mobile/", views_admin.ReleaseAccountMobileView.as_view(),
