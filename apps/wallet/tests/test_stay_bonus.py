@@ -353,35 +353,28 @@ def test_paid_without_an_invite_too(world, wallet_on, outbox, django_capture_on_
     assert len(outbox) == 1 and outbox[0].data["event"] == "stay_bonus" and outbox[0].data["referral_id"] == ""
 
 
-def test_without_an_invite_a_recognised_phone_is_needed(world, wallet_on):
-    no_phone = make_citizen(world, 5, phone="")
-    at_days(no_phone, 7)
-    assert stay_bonus.pay_due(no_phone) == [] and total(no_phone) == 7  # still counted
-
-
 def pay_seven(account):
     at_days(account, 7)
     return stay_bonus.pay_due(account)
 
 
-def test_without_an_invite_at_most_three_accounts_per_phone(world, wallet_on):
+# Since 2026-12-19 every citizen account earns the steps; the welcome bonus's limits decide the welcome bonus only.
+
+def test_paid_without_a_saved_phone(api, world, wallet_on):
+    no_phone = make_citizen(world, 5, phone="")
+    assert api(no_phone.user).get("/api/v1/wallet/").json()["stay_bonus"] is not None
+    assert [step["days"] for step in pay_seven(no_phone)] == [7]
+
+
+def test_paid_on_a_phone_that_already_has_three_bonus_accounts(api, world, wallet_on):
     first, second, third, fourth = (make_citizen(world, n, phone="shared") for n in (21, 22, 23, 24))
-    assert all(pay_seven(account) for account in (first, second, third))
-    assert pay_seven(fourth) == []  # the phone's places are used up
-    # An account already paid keeps earning, even with the phone full.
-    at_days(first, 15)
-    assert [step["days"] for step in stay_bonus.pay_due(first)] == [15]
+    for n, account in enumerate((first, second, third)):
+        held_referral(account, make_citizen(world, 25 + n))  # three welcome bonuses granted on the phone
+    assert api(fourth.user).get("/api/v1/wallet/").json()["stay_bonus"] is not None
+    assert all(pay_seven(account) for account in (first, second, third, fourth))
 
 
-def test_an_invited_welcome_bonus_uses_one_of_the_phone_places(world, wallet_on):
-    wallet_on.WELCOME_BONUSES_PER_PHONE = 1
-    invited_here = make_citizen(world, 31, phone="family")
-    held_referral(invited_here, make_citizen(world, 32))
-    alone_here = make_citizen(world, 33, phone="family")
-    assert pay_seven(alone_here) == []
-
-
-def test_without_an_invite_not_after_a_deleted_account_with_the_same_number(world, wallet_on):
+def test_paid_after_a_deleted_account_with_the_same_number(world, wallet_on):
     gone = make_citizen(world, 41)
     assert pay_seven(gone)
     number = hash_mobile("7000000041")
@@ -391,21 +384,49 @@ def test_without_an_invite_not_after_a_deleted_account_with_the_same_number(worl
     again = make_citizen(world, 42)
     CitizenAccount.objects.filter(pk=again.pk).update(mobile_hash=number)
     again.refresh_from_db()
-    assert pay_seven(again) == []
+    assert pay_seven(again)
 
 
-def test_not_paid_after_a_rejected_referral(invited, world):
-    services.decide(Referral.objects.get(referee=invited), confirm=False, reason_key="not_active")
+def test_paid_after_a_rejected_referral(api, invited, world):
+    referral = Referral.objects.get(referee=invited)
+    services.decide(referral, confirm=False, reason_key="not_active")
+    assert api(invited.user).get("/api/v1/wallet/").json()["stay_bonus"] is not None
     at_days(invited, 6)
     record_active_day(invited)
-    assert stay_entries(invited) == []
+    assert stay_entries(invited) == [(40, S.CONFIRMED, "stay_7")]
+    assert WalletEntry.objects.get(wallet_id=invited.pk, kind=K.STAY_BONUS).referral_id == referral.id
 
 
-def test_not_paid_when_the_welcome_bonus_was_refused(world, wallet_on):
-    no_phone = make_citizen(world, 2, phone="")
-    held_referral(no_phone, make_citizen(world, 1))
-    at_days(no_phone, 7)
-    assert stay_bonus.pay_due(no_phone) == []
+@pytest.mark.parametrize("why", ["no_device", "welcome_limit"])
+def test_paid_when_the_welcome_bonus_was_cancelled(api, world, wallet_on, why):
+    if why == "welcome_limit":
+        wallet_on.WELCOME_BONUSES_PER_PHONE = 0
+    friend = make_citizen(world, 2, phone="" if why == "no_device" else None)
+    held_referral(friend, make_citizen(world, 1))
+    welcome = WalletEntry.objects.get(wallet_id=friend.pk, kind=K.WELCOME_BONUS)
+    assert (welcome.status, welcome.reason_key) == (S.CANCELLED, why)
+    assert api(friend.user).get("/api/v1/wallet/").json()["stay_bonus"] is not None
+    assert [step["days"] for step in pay_seven(friend)] == [7]
+
+
+def test_the_welcome_bonus_still_stops_at_three_per_phone(world, wallet_on):
+    accounts = [make_citizen(world, n, phone="shared") for n in (51, 52, 53, 54)]
+    for n, account in enumerate(accounts):
+        held_referral(account, make_citizen(world, 60 + n))
+    statuses = [
+        WalletEntry.objects.get(wallet_id=a.pk, kind=K.WELCOME_BONUS).reason_key for a in accounts
+    ]
+    assert statuses == ["", "", "", "welcome_limit"]
+
+
+def test_stay_steps_use_up_no_welcome_places(world, wallet_on):
+    wallet_on.WELCOME_BONUSES_PER_PHONE = 1
+    alone = make_citizen(world, 71, phone="family")
+    assert pay_seven(alone)  # a stay step on the phone
+    invited_here = make_citizen(world, 72, phone="family")
+    held_referral(invited_here, make_citizen(world, 73))
+    welcome = WalletEntry.objects.get(wallet_id=invited_here.pk, kind=K.WELCOME_BONUS)
+    assert (welcome.status, welcome.reason_key) == (S.CONFIRMED, "")
 
 
 def test_not_paid_to_a_deleted_or_blocked_account(invited):
@@ -472,9 +493,10 @@ def test_the_card_is_shown_without_an_invite(api, world, wallet_on):
     assert card["active_days"] == 4 and card["next"] == {"days": 7, "points": 40, "days_left": 3}
 
 
-def test_the_card_is_null_when_the_account_does_not_earn(api, world, wallet_on):
-    no_phone = make_citizen(world, 5, phone="")
-    assert api(no_phone.user).get("/api/v1/wallet/").json()["stay_bonus"] is None
+def test_the_card_is_null_for_a_deleted_account(world, wallet_on):
+    gone = make_citizen(world, 5)
+    CitizenAccount.objects.filter(pk=gone.pk).update(deleted_at=timezone.now())
+    assert stay_bonus.card(User.objects.get(pk=gone.pk)) is None
 
 
 def test_the_card_says_paused(api, invited, wallet_on):
@@ -564,6 +586,21 @@ def test_a_change_that_pays_at_once_asks_first(admin, invited, world):
 
     saved = admin.patch(SETTINGS, {"stay_bonus_steps": steps, "confirm_stay_payout": True}, format="json")
     assert saved.status_code == 200 and {"days": 2, "points": 5} in saved.json()["stay_bonus_steps"]
+
+
+def test_the_payout_check_counts_every_account_but_blocked_and_deleted(admin, world, wallet_on):
+    no_phone = make_citizen(world, 81, phone="")
+    rejected = make_citizen(world, 82)
+    held_referral(rejected, make_citizen(world, 83))
+    services.decide(Referral.objects.get(referee=rejected), confirm=False, reason_key="not_active")
+    blocked_one, deleted_one = make_citizen(world, 84), make_citizen(world, 85)
+    User.objects.filter(pk=blocked_one.pk).update(is_active=False)
+    CitizenAccount.objects.filter(pk=deleted_one.pk).update(deleted_at=timezone.now())
+    for account in (no_phone, rejected, blocked_one, deleted_one):
+        at_days(account, 3)
+    response = admin.patch(SETTINGS, {"stay_bonus_steps": DEFAULT_STEPS + [{"days": 2, "points": 5}]}, format="json")
+    error = response.json()["error"]
+    assert (error["code"], error["citizens"], error["points"]) == ("stay_bonus_payout", 2, 10)
 
 
 def test_switching_the_bonus_on_asks_first(admin, invited, wallet_on):
