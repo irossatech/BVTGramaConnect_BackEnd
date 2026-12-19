@@ -1,10 +1,9 @@
 """The stay-active bonus (BVTGC-217; docs/api-contract.md, section 21, "Stay-active bonus").
 
 A citizen earns each step's points once their lifetime count of active days reaches the step's days (earning()):
-an invited citizen (the referee of a referral that is not rejected, whose welcome bonus was granted), and since
-2026-12-18 a citizen who joined without an invite code, under the welcome bonus's limits (a recognised phone, at most
-WELCOME_BONUSES_PER_PHONE accounts with a bonus per phone, no deleted account with the same number or email). The
-count is
+since 2026-12-19 every citizen wallet account that is not deleted, with or without an invite code, whatever became of
+its referral or welcome bonus (the welcome bonus keeps its own limits: WELCOME_BONUSES_PER_PHONE, the same phone,
+deleted accounts). The count is
 CitizenAccount.active_days_total: one more for each new CitizenActiveDay row from the account's own sign-up day (day 1),
 not while the account or its phone is blocked; accounts made before the bonus got their saved days counted once
 (citizens migration 0012). Steps are paid on an app open (record_active_day), each once: the entry's
@@ -116,86 +115,23 @@ def blocked(account, now=None) -> bool:
     return not account.user.is_active or _phone_blocked(account, now or timezone.now())
 
 
-def invited_referral(account) -> Referral | None:
-    """The account's own referral when it earns steps: not rejected, and its welcome bonus granted (CONFIRMED)."""
-    referral = Referral.objects.filter(referee=account).exclude(status=Referral.Status.REJECTED).first()
-    if referral is None:
-        return None
-    granted = WalletEntry.objects.filter(
-        referral=referral, kind=WalletEntry.Kind.WELCOME_BONUS, status=WalletEntry.Status.CONFIRMED,
-        wallet_id=account.user_id,
-    ).exists()
-    return referral if granted else None
-
-
-def _shown_referral(account) -> Referral | None:
-    """The referral whose card the wallet shows: not rejected, and the welcome bonus not refused (it may still be
-    held on a referral that started before BVTGC-217)."""
-    referral = Referral.objects.filter(referee=account).exclude(status=Referral.Status.REJECTED).first()
-    if referral is None:
-        return None
-    refused = WalletEntry.objects.filter(
-        referral=referral, kind=WalletEntry.Kind.WELCOME_BONUS, wallet_id=account.user_id,
-        status=WalletEntry.Status.CANCELLED,
-    ).exists()
-    return None if refused else referral
-
-
-def _has_referral(account) -> bool:
-    """The account joined with an invite code (any status, a rejected one included)."""
-    return Referral.objects.filter(referee=account).exists()
-
-
-def _bonus_entries():
-    """Entries that use up one of a phone's bonus places: a granted welcome bonus, or any stay-active step."""
-    from .services import NOT_GRANTED
-
-    welcome = Q(kind=WalletEntry.Kind.WELCOME_BONUS) & ~Q(reason_key__in=NOT_GRANTED)
-    return WalletEntry.objects.filter(welcome | Q(kind=WalletEntry.Kind.STAY_BONUS))
-
-
-def _uninvited_earns(account) -> bool:
-    """A citizen who joined without an invite code earns steps under the welcome bonus's limits (2026-12-18): a
-    recognised sign-up phone, at most WELCOME_BONUSES_PER_PHONE accounts of that phone with a bonus (a welcome bonus
-    or a step; deleted accounts included), and no deleted account with the same number or email had one. An account
-    already paid a step keeps earning."""
-    if WalletEntry.objects.filter(wallet_id=account.user_id, kind=WalletEntry.Kind.STAY_BONUS).exists():
-        return True
-    if not account.signup_android_id_hash:
-        return False
-    holder = "wallet__holder__citizen_account__"
-    others = _bonus_entries().exclude(wallet_id=account.user_id)
-    on_phone = (
-        others.filter(**{f"{holder}signup_android_id_hash": account.signup_android_id_hash})
-        .values("wallet_id").distinct().count()
-    )
-    if on_phone >= runtime("WELCOME_BONUSES_PER_PHONE"):
-        return False
-    before = Q()
-    if account.mobile_hash:
-        before |= Q(**{f"{holder}deleted_mobile_hash": account.mobile_hash})
-    if account.email_key:
-        from apps.citizens.services import hash_deleted_email
-
-        before |= Q(**{f"{holder}deleted_email_key": hash_deleted_email(account.email_key)})
-    return not (bool(before) and others.filter(before).exists())
+def referral_of(account) -> Referral | None:
+    """The account's own referral (it joined with an invite code), whatever its status; None without one."""
+    return Referral.objects.filter(referee=account).first()
 
 
 def earning(account) -> tuple[bool, Referral | None]:
-    """(whether the account earns steps now, the referral its entries name). Invited: the referral is not rejected
-    and its welcome bonus was granted. Not invited: _uninvited_earns()."""
-    if _has_referral(account):
-        referral = invited_referral(account)
-        return referral is not None, referral
-    return _uninvited_earns(account), None
+    """(whether the account earns steps, the referral its entries name). Every citizen account that is not deleted
+    earns (lead's decision of 2026-12-19), with or without an invite code, whatever became of the referral or of the
+    welcome bonus; the welcome bonus keeps its own limits. Blocked accounts and phones are stopped by pay_due()."""
+    if account.deleted_at is not None:
+        return False, None
+    return True, referral_of(account)
 
 
 def shows_card(account) -> bool:
-    """The wallet shows the stay-active card: invited, with the welcome bonus not refused (it may still be held on a
-    referral that started before BVTGC-217); or not invited and earning."""
-    if _has_referral(account):
-        return _shown_referral(account) is not None
-    return _uninvited_earns(account)
+    """The wallet shows the stay-active card: every citizen account that is not deleted (2026-12-19)."""
+    return account.deleted_at is None
 
 
 # --- Counting and paying ---------------------------------------------------------------------------------
@@ -297,19 +233,13 @@ def card(user) -> dict | None:
 # --- The Super Admin -------------------------------------------------------------------------------------
 
 def _qualifying_accounts():
-    """Accounts that earn steps (the payout check), not deleted or blocked, inside the pilot: invited with the
-    welcome bonus granted, or not invited with a recognised sign-up phone. The per-phone limit and a blocked phone
-    are not looked at here (the figure is at most this); pay_due() still applies them."""
+    """Accounts that earn steps (the payout check and the summary): every citizen account that is not deleted or
+    blocked, inside the pilot (2026-12-19). A blocked phone is not looked at here (the figure is at most this);
+    pay_due() still stops it."""
     from apps.citizens.models import CitizenAccount
     from apps.citizens.services_account import pilot_mandals
 
-    granted = WalletEntry.objects.filter(
-        wallet_id=OuterRef("user_id"), kind=WalletEntry.Kind.WELCOME_BONUS, status=WalletEntry.Status.CONFIRMED,
-        referral__isnull=False,
-    )
-    invited = Q(referral__status__in=[Referral.Status.PENDING, Referral.Status.CONFIRMED]) & Q(Exists(granted))
-    uninvited = Q(referral__isnull=True) & ~Q(signup_android_id_hash="")
-    rows = CitizenAccount.objects.filter(deleted_at__isnull=True, user__is_active=True).filter(invited | uninvited)
+    rows = CitizenAccount.objects.filter(deleted_at__isnull=True, user__is_active=True)
     mandals = pilot_mandals()
     if mandals:
         from apps.geography.models import Village
