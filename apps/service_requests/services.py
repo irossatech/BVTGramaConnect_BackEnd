@@ -33,7 +33,6 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
-from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Max, ProtectedError
 from django.utils import timezone
@@ -46,6 +45,7 @@ from apps.audit.services import record
 from apps.citizens import services as citizens
 from apps.geography.areas import AreaRef
 from apps.geography.models import AreaLevel, Village
+from apps.posts import services as post_services
 from grama import logos
 from grama.exceptions import ApiError, permission_denied, switch_off_first
 
@@ -330,7 +330,7 @@ def _create_request(device, *, service, name, phone, address, email, details, cl
     chosen = Service.objects.filter(key=service, is_active=True).first()
     if chosen is None:
         raise _validation("service", _("This service is not available."))
-    limit = settings.SERVICE_REQUESTS_PER_DAY
+    limit = int(post_services.runtime("SERVICE_REQUESTS_PER_DAY"))  # the Super Admin's value, else the setting
     if limit:
         _within_daily_limit(device, limit, now)
     if not Village.objects.active().filter(id=device.village_id).exists():

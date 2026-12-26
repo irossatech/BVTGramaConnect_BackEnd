@@ -751,6 +751,7 @@ def current_settings() -> dict:
         "review_escalation_hours": int(services.runtime("REVIEW_ESCALATION_HOURS")),
         "languages": {"te": True, "en": bool(services.runtime("LANGUAGE_EN_ENABLED"))},
         "citizen_posts_per_day": int(services.runtime("CITIZEN_POSTS_PER_DAY")),
+        "service_requests_per_day": int(services.runtime("SERVICE_REQUESTS_PER_DAY")),
         "ads_banner_limit": int(services.runtime("ADS_PUBLIC_LIMIT")),  # 0 = no limit (BVTGC-92)
         "ad_video_view_seconds": view_after_s(),  # BVTGC-220, kept within the range below
         "ad_video_view_seconds_min": settings.AD_VIDEO_VIEW_SECONDS_MIN,
@@ -771,7 +772,7 @@ class AdminSettingsView(APIView):
         return Response(current_settings())
 
     @extend_schema(
-        summary="Change escalation hours, switch English, the citizen posts per day, the banners per Home or the wallet",
+        summary="Change escalation hours, switch English, the citizen posts or service requests per day, the banners per Home or the wallet",
         request=SettingsSerializer,
         responses=SettingsSerializer,
     )
@@ -784,6 +785,8 @@ class AdminSettingsView(APIView):
             changes["REVIEW_ESCALATION_HOURS"] = data.validated_data["review_escalation_hours"]
         if "citizen_posts_per_day" in data.validated_data:
             changes["CITIZEN_POSTS_PER_DAY"] = data.validated_data["citizen_posts_per_day"]
+        if "service_requests_per_day" in data.validated_data:
+            changes["SERVICE_REQUESTS_PER_DAY"] = data.validated_data["service_requests_per_day"]
         if "ads_banner_limit" in data.validated_data:
             changes["ADS_PUBLIC_LIMIT"] = data.validated_data["ads_banner_limit"]
         if "ad_video_view_seconds" in data.validated_data:
