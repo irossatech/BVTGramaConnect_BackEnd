@@ -682,6 +682,7 @@ What `POST /posts` does:
   "review_escalation_hours": 24,
   "languages": {"te": true, "en": true},
   "citizen_posts_per_day": 5,
+  "service_requests_per_day": 10,
   "ads_banner_limit": 0,
   "ad_video_view_seconds": 3, "ad_video_view_seconds_min": 1, "ad_video_view_seconds_max": 60,
   "wallet_enabled": false, "wallet_pilot_mandals": [], "referral_reward_points": 50, "welcome_bonus_points": 20,
@@ -694,7 +695,7 @@ What `POST /posts` does:
 ```
 - Values start from Django settings and environment variables, as CLAUDE.md defines. A value saved here overrides the default and is audited as `setting.changed`.
 - **`version`** (2026-12-18): raised by one on every `PATCH` that saves something (0 before the first save). Send the `version` you read with the `PATCH`: when another Super Admin saved since, the answer is `409 conflict` with the current settings in `error.settings`, and nothing is saved (show "Someone else changed Settings. Check and save again." and reload). A `PATCH` without `version` saves as before (older clients), and still raises it.
-- Editable: `review_escalation_hours` (6 to 168), `languages.en`, `citizen_posts_per_day` (0 to 1000, 0 is no limit; section 15), and `ads_banner_limit` (0 to 1000): the banners a citizen's Home shows, newest first; **0 is no limit, the default** (owner's decision of 2026-11-24, BVTGC-92; section 17). Also `ad_video_view_seconds` (default 3; BVTGC-220, section 17): seconds of a video ad watched before it counts as a view, from `ad_video_view_seconds_min` to `ad_video_view_seconds_max` (1 to 60 by default, the server's `AD_VIDEO_VIEW_SECONDS_MIN` and `_MAX`; owner's request of 2026-12-15). Those two are read-only and returned so the console and the app show the range; outside it, `400 validation_error` on the field. Phones follow a change within about 5 minutes (`ads/` and `app-config/` are cached 300 s). Telugu cannot be switched off. The other three are read-only here. The citizen wallet's eight settings (BVTGC-129) are in section 21, "Settings".
+- Editable: `review_escalation_hours` (6 to 168), `languages.en`, `citizen_posts_per_day` (0 to 1000, 0 is no limit; section 15), `service_requests_per_day` (0 to 1000, 0 is no limit; section 16; added 2026-12-26, the console shows it under Post rules), and `ads_banner_limit` (0 to 1000): the banners a citizen's Home shows, newest first; **0 is no limit, the default** (owner's decision of 2026-11-24, BVTGC-92; section 17). Also `ad_video_view_seconds` (default 3; BVTGC-220, section 17): seconds of a video ad watched before it counts as a view, from `ad_video_view_seconds_min` to `ad_video_view_seconds_max` (1 to 60 by default, the server's `AD_VIDEO_VIEW_SECONDS_MIN` and `_MAX`; owner's request of 2026-12-15). Those two are read-only and returned so the console and the app show the range; outside it, `400 validation_error` on the field. Phones follow a change within about 5 minutes (`ads/` and `app-config/` are cached 300 s). Telugu cannot be switched off. The other three are read-only here. The citizen wallet's eight settings (BVTGC-129) are in section 21, "Settings".
 
 What the apps read before login:
 
@@ -1068,7 +1069,7 @@ Kept on purpose (backend team's decision on audit CROSS-API-108): each checks it
 | Page size | feed 20, admin lists 100 |
 | Important numbers | 200 active per area (`CONTACTS_MAX_PER_AREA`); name 150, custom type 40 characters; CSV import 2 MB and 5,000 rows |
 | Home banner ads | Image at most 5 MB and at least 800 px wide, stored at most 1600 px; title 80, link 500 characters; at most 10 per village's Home |
-| Service requests | 10 per phone in 24 hours (`SERVICE_REQUESTS_PER_DAY`, 0 is no limit); name 100, address 5–300, details 500 characters |
+| Service requests | 10 per phone in 24 hours (`SERVICE_REQUESTS_PER_DAY`, 0 is no limit; the Super Admin changes it in Settings); name 100, address 5–300, details 500 characters |
 | Services | name 2–60 characters (unique, any case); `icon` and `color` from the lists in section 16; logo JPEG, PNG or WebP, at most 2 MB, at least 64 px a side, stored at most 256 px |
 | Citizen posts | 5 posts per phone in 24 hours (the Super Admin changes it in Settings; 0 is no limit); up to 3 photos (`MAX_PHOTOS_PER_POST`) or one video per post, never both; each photo at most `MAX_IMAGE_UPLOAD_MB` (10), the video at most `MAX_VIDEO_UPLOAD_MB` (60) and `VIDEO_MAX_SECONDS` (60 s); no limit on new phones (switchable: `CITIZEN_REGISTRATIONS_PER_IP_PER_DAY`) |
 | Citizen wallet accounts (section 21) | Codes: valid 10 minutes, 5 tries, one a minute, 5 a day per account or email and 10 a day per phone; 5 wrong passwords per account and IP address lock it for 15 minutes; an unfinished sign-up is kept 24 hours |
@@ -1435,7 +1436,7 @@ Permission `service_requests.manage_services` (Super Admin only); everyone else 
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `SERVICE_REQUESTS_PER_DAY` | 10 | Requests per phone, all its installs, in 24 hours; 0 is no limit |
+| `SERVICE_REQUESTS_PER_DAY` | 10 | Requests per phone, all its installs, in 24 hours; 0 is no limit. The Super Admin changes it at runtime (2026-12-26): `PATCH /admin/settings/` `{"service_requests_per_day"}` (0 to 1000), stored over this default; a change applies within about 30 seconds. |
 | `SERVICES_PUBLIC_MAX_AGE` | 300 | Seconds phones may reuse `GET /services/` |
 | `SERVICE_LOGO_MAX_UPLOAD_MB` | 2 | Largest logo upload |
 | `SERVICE_LOGO_MIN_PX` | 64 | Smallest logo side |

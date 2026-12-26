@@ -440,6 +440,8 @@ class SettingsSerializer(serializers.Serializer):
     languages = serializers.DictField(child=serializers.BooleanField())
     #: Posts one citizen phone may send in 24 hours; 0 is no limit (contract section 15).
     citizen_posts_per_day = serializers.IntegerField(min_value=0, max_value=1000)
+    #: Service requests one citizen phone may send in 24 hours; 0 is no limit (contract section 16).
+    service_requests_per_day = serializers.IntegerField(min_value=0, max_value=1000)
     #: Banners a citizen's Home shows, newest first; 0 is no limit (BVTGC-92).
     ads_banner_limit = serializers.IntegerField(min_value=0, max_value=1000)
     #: Seconds of a video ad a person must watch to be counted as a view (BVTGC-220), within

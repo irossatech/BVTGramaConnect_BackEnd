@@ -141,6 +141,35 @@ def test_ten_requests_a_day_per_phone(world, phone, settings):
     assert ask(citizen).status_code == 201
 
 
+def test_the_super_admin_sets_the_daily_limit_in_settings(english, api, world, phone, settings):
+    """Console Settings, Post rules (2026-12-26): the saved value wins over SERVICE_REQUESTS_PER_DAY."""
+    settings.SERVICE_REQUESTS_PER_DAY = 10
+    admin = api(world.users["super"])
+    assert admin.get("/api/v1/admin/settings/").json()["service_requests_per_day"] == 10
+    saved = admin.patch("/api/v1/admin/settings/", {"service_requests_per_day": 2}, format="json")
+    assert saved.status_code == 200 and saved.json()["service_requests_per_day"] == 2
+    entry = AuditLog.objects.get(action="setting.changed")
+    assert entry.data["before"]["service_requests_per_day"] == 10 and entry.data["after"]["service_requests_per_day"] == 2
+    citizen = phone()
+    assert ask(citizen).status_code == 201 and ask(citizen).status_code == 201
+    third = ask(citizen)
+    assert third.status_code == 429 and code(third) == "throttled"
+    assert third.json()["error"]["message"] == "You can send at most 2 service requests a day."
+    admin.patch("/api/v1/admin/settings/", {"service_requests_per_day": 0}, format="json")  # 0 is no limit
+    assert ask(citizen).status_code == 201
+
+
+@pytest.mark.parametrize("value", [-1, 1001, "many"])
+def test_the_daily_limit_setting_is_checked(api, world, value):
+    response = api(world.users["super"]).patch("/api/v1/admin/settings/", {"service_requests_per_day": value}, format="json")
+    assert response.status_code == 400 and "service_requests_per_day" in response.json()["error"]["fields"]
+
+
+def test_only_super_admins_change_the_daily_limit(api, world):
+    response = api(world.users["da_guntur"]).patch("/api/v1/admin/settings/", {"service_requests_per_day": 1}, format="json")
+    assert response.status_code == 403
+
+
 def test_creation_is_audited_without_personal_data(world, phone):
     citizen = phone()
     ask(citizen)
