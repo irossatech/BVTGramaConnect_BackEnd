@@ -66,7 +66,8 @@ def test_page_total_matches_the_entries(api, world, log, query, total):
 
 
 def test_counts_by_type_ignore_the_tab_and_follow_the_other_filters(api, world, log):
-    expected = {"logins": 12, "users": 7, "posts": 4, "areas": 0, "settings": 0, "system": 2}
+    expected = {"logins": 12, "users": 7, "posts": 4, "areas": 0, "settings": 0, "system": 2,
+                "wallet": 0, "citizens": 0, "services": 0}
     assert get(api, world)["counts_by_type"] == expected
     assert get(api, world, "?type=users")["counts_by_type"] == expected
     today = timezone.localdate().isoformat()
