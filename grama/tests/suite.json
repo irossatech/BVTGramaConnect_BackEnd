@@ -130,6 +130,7 @@
         "apps/wallet/tests/test_post_points.py",
         "apps/wallet/tests/test_referral_no_hold.py",
         "apps/wallet/tests/test_distributor_wallet.py",
+        "apps/wallet/tests/test_distributor_referrals.py",
         "apps/wallet/tests/test_referrals.py",
         "apps/wallet/tests/test_stay_bonus.py",
         "apps/wallet/tests/test_wallet_settings.py"

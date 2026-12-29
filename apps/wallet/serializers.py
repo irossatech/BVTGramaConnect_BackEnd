@@ -248,7 +248,9 @@ class ReferralRowSerializer(serializers.Serializer):
     confirm_after = serializers.DateTimeField()
     decided_at = serializers.DateTimeField(allow_null=True)
     decided_by = serializers.DictField(allow_null=True)
-    reward_multiplier = serializers.IntegerField(help_text="2 when the referrer is an official, else 1")
+    reward_multiplier = serializers.IntegerField(
+        help_text="official_referral_multiplier for a Distributor, 0 for any other official (BVTGC-258), 1 for a citizen"
+    )
     allowed_actions = serializers.ListField(child=serializers.CharField())
 
     def to_representation(self, referral) -> dict:
