@@ -218,6 +218,26 @@ class SuperAdminView(APIView):
     permission_classes = [IsAuthenticated, HasPerm("web_admin.view_reports", PLATFORM, gettext_lazy("Only Super Admins can do this."))]
 
 
+#: The Dashboard's "Needs attention" risk counts (console review item 3, 2026-12-29): key -> audit action.
+RISK_ACTIONS = {
+    "wallet_mismatch": "wallet.mismatch",
+    "push_failed": "push.failed",
+    "email_failed": "email.failed",
+    "locked_out": "auth.locked_out",
+}
+RISK_DAYS = 7
+
+
+def risk_counts(now) -> dict[str, int]:
+    """How many of each RISK_ACTIONS entry the audit log holds for the last RISK_DAYS days, in one grouped query."""
+    rows = (
+        AuditLog.objects.filter(created_at__gte=now - timedelta(days=RISK_DAYS), action__in=RISK_ACTIONS.values())
+        .order_by().values("action").annotate(n=Count("id"))
+    )
+    found = {row["action"]: row["n"] for row in rows}
+    return {key: found.get(action, 0) for key, action in RISK_ACTIONS.items()}
+
+
 class DashboardView(SuperAdminView):
     permission_classes = [IsAuthenticated, HasPerm("web_admin.view_dashboard", PLATFORM, gettext_lazy("Only Super Admins can do this."))]
 
@@ -300,6 +320,7 @@ class DashboardView(SuperAdminView):
                 "pending_by_district": pending_by_district,
                 "recent_activity": recent,
                 "app_versions": app_versions(now),
+                "risk": risk_counts(now),
             }
         )
 
