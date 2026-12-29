@@ -41,6 +41,7 @@
         "apps/accounts/tests/test_super_admin_peers.py",
         "apps/accounts/tests/test_sync_admin.py",
         "apps/accounts/tests/test_user_permissions.py",
+        "apps/accounts/tests/test_users_activity_filters.py",
         "apps/accounts/tests/test_users_role_filter.py",
         "apps/contacts/tests/test_access.py",
         "apps/posts/tests/test_access.py",

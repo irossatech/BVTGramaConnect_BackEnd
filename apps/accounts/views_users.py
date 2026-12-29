@@ -19,8 +19,11 @@ password, never to the point of more than MAX_SUPER_ADMINS, and never takes the 
 import functools
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Prefetch, Q
+from datetime import timedelta
+
+from django.db.models import Count, F, Prefetch, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import OpenApiParameter, extend_schema, inline_serializer
@@ -137,6 +140,15 @@ def assignments_prefetch() -> Prefetch:
     return Prefetch("role_assignments", queryset=RoleAssignment.objects.select_related("group__role_group"))
 
 
+#: ?ordering= of the users list (console review item 5, 2026-12-29).
+ORDERINGS = {
+    "last_login_at": (F("last_login").asc(nulls_first=True), "name", "id"),
+    "-last_login_at": (F("last_login").desc(nulls_last=True), "name", "id"),
+}
+
+#: The largest ?inactive_days= (about ten years), so the date stays in range on every database.
+MAX_INACTIVE_DAYS = 3650
+
 LIST_PARAMETERS = [
     OpenApiParameter("role", OpenApiTypes.STR, description="Role key, for example VILLAGE_ADMIN."),
     OpenApiParameter("status", OpenApiTypes.STR, enum=["ACTIVE", "BLOCKED"]),
@@ -151,6 +163,14 @@ LIST_PARAMETERS = [
     OpenApiParameter(
         "contact", OpenApiTypes.STR, enum=["0"],
         description="0: rows without the full mobile and email (mobile_last4 and email_masked only)",
+    ),
+    OpenApiParameter("signed_in", OpenApiTypes.STR, enum=["never"], description="never: officials who never signed in"),
+    OpenApiParameter("inactive_days", OpenApiTypes.INT,
+                     description="No sign-in in the last n days, people who never signed in included"),
+    OpenApiParameter("locked", OpenApiTypes.STR, enum=["1"], description="1: officials locked out right now"),
+    OpenApiParameter(
+        "ordering", OpenApiTypes.STR, enum=list(ORDERINGS),
+        description="By last sign-in. Never signed in: last for -last_login_at, first for last_login_at. Default: name",
     ),
 ]
 
@@ -226,6 +246,44 @@ class UserViewSet(
             )
         return queryset
 
+    def _activity_filters(self, queryset):
+        """?signed_in=never, ?inactive_days=n and ?locked=1 (console review item 5, 2026-12-29)."""
+        params = self.request.query_params
+        signed_in = params.get("signed_in", "").strip().lower()
+        if signed_in:
+            if signed_in != "never":
+                message = _("Use signed_in=never.")
+                raise ApiError("validation_error", message, fields={"signed_in": [message]})
+            queryset = queryset.filter(last_login__isnull=True)
+        days = params.get("inactive_days", "").strip()
+        if days:
+            if not is_number(days) or not 1 <= int(days) <= MAX_INACTIVE_DAYS:
+                message = _("Give a number of days from 1 to %(n)d.") % {"n": MAX_INACTIVE_DAYS}
+                raise ApiError("validation_error", message, fields={"inactive_days": [message]})
+            since = timezone.now() - timedelta(days=int(days))
+            queryset = queryset.filter(Q(last_login__isnull=True) | Q(last_login__lt=since))
+        if params.get("locked") in ("1", "true", "True"):
+            # Axes keeps only a keyed hash of each username, so the few locked keys are matched in Python against
+            # the usernames left after the other filters.
+            keys = lockout.locked_login_keys()
+            if not keys:
+                return queryset.none()
+            ids = [
+                pk for pk, username in queryset.order_by().values_list("id", "username")
+                if lockout.login_key(username) in keys
+            ]
+            queryset = queryset.filter(id__in=ids)
+        return queryset
+
+    def _ordering(self, queryset):
+        wanted = self.request.query_params.get("ordering", "").strip()
+        if not wanted:
+            return queryset
+        if wanted not in ORDERINGS:
+            message = _("Unknown ordering.")
+            raise ApiError("validation_error", message, fields={"ordering": list(ORDERINGS)})
+        return queryset.order_by(*ORDERINGS[wanted])
+
     def _role_filter(self, queryset):
         role = (self.request.query_params.get("role") or "").strip().upper()
         if role:
@@ -275,11 +333,11 @@ class UserViewSet(
         ),
     )
     def list(self, request, *args, **kwargs):
-        base = self._area_and_text_filters(self.get_queryset())
+        base = self._activity_filters(self._area_and_text_filters(self.get_queryset()))
         with_role = self._role_filter(base)
         # Counts follow the role filter too, not status or contact_details (the pills themselves).
         counts = self._counts(with_role.order_by(), base.order_by())
-        page = self.paginate_queryset(self._status_filters(with_role))
+        page = self.paginate_queryset(self._ordering(self._status_filters(with_role)))
         # contact=0 (BVTGC-75): rows without the full mobile and email; GET /users/{id}/ has them.
         hide_contact = request.query_params.get("contact") == "0"
         response = self.get_paginated_response(self._data(page, many=True, hide_contact=hide_contact))
