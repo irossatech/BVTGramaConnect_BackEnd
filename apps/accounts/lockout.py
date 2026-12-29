@@ -125,16 +125,21 @@ def ip_seconds_left(ip: str | None, now=None) -> int:
 
 
 def _username_locks(keys) -> dict:
-    """{login_key: when its ceiling lockout ends} for the keys over the ceiling per username now."""
+    """{login_key: when its ceiling lockout ends} for the keys over the ceiling per username now; every key over
+    it when `keys` is None."""
     limit = settings.LOGIN_MAX_FAILURES_PER_USERNAME
-    keys = [key for key in keys if key]
-    if limit <= 0 or not keys:
+    if keys is not None:
+        keys = [key for key in keys if key]
+    if limit <= 0 or keys == []:
         return {}
     now = timezone.now()
+    rows = AccessFailureLog.objects.filter(
+        attempt_time__gte=now - timedelta(minutes=settings.LOGIN_USERNAME_WINDOW_MINUTES)
+    )
+    if keys is not None:
+        rows = rows.filter(username__in=keys)
     rows = (
-        AccessFailureLog.objects.filter(
-            username__in=keys, attempt_time__gte=now - timedelta(minutes=settings.LOGIN_USERNAME_WINDOW_MINUTES)
-        )
+        rows
         .order_by()
         .values("username")
         .annotate(failures=Count("id"), last=Max("attempt_time"))
@@ -164,6 +169,19 @@ def locked_usernames(usernames) -> set[str]:
     )
     locked |= set(_username_locks(list(by_key)))
     return {by_key[key] for key in locked}
+
+
+def locked_login_keys() -> set[str]:
+    """The login keys (keyed hashes) locked right now, from one address or by the ceiling per username: for the
+    users list's ?locked=1 (console review item 5, 2026-12-29). Usually a handful."""
+    since = timezone.now() - _cool_off()
+    limit = get_failure_limit(None, None)
+    locked = set(
+        AccessAttempt.objects.filter(attempt_time__gte=since, failures_since_start__gte=limit)
+        .exclude(username__isnull=True).exclude(username="")
+        .values_list("username", flat=True)
+    )
+    return locked | set(_username_locks(None))
 
 
 def _clear_username_failures(username: str) -> int:

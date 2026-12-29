@@ -52,7 +52,7 @@ msgstr "మొబైల్ నంబర్ ఇవ్వండి."
 msgid "Send the phone's ID."
 msgstr "ఫోన్ ఐడీని పంపండి."
 
-#: apps/accounts/contact.py:65 apps/accounts/views_users.py:127
+#: apps/accounts/contact.py:65 apps/accounts/views_users.py:130
 msgid "This mobile number already belongs to an official."
 msgstr "ఈ మొబైల్ నంబర్ ఇప్పటికే ఒక అధికారిది."
 
@@ -60,7 +60,7 @@ msgstr "ఈ మొబైల్ నంబర్ ఇప్పటికే ఒక �
 msgid "This mobile number belongs to a citizen's wallet account."
 msgstr "ఈ మొబైల్ నంబర్ ఒక పౌరుడి వాలెట్ ఖాతాది."
 
-#: apps/accounts/contact.py:71 apps/accounts/views_users.py:130
+#: apps/accounts/contact.py:71 apps/accounts/views_users.py:133
 msgid "This email already belongs to an official."
 msgstr "ఈ ఈమెయిల్ ఇప్పటికే ఒక అధికారిది."
 
@@ -89,7 +89,7 @@ msgstr "మీ పాస్‌వర్డ్ సరైనది కాదు."
 msgid "The password needs at least %(n)d characters."
 msgstr "పాస్‌వర్డ్‌లో కనీసం %(n)d అక్షరాలు ఉండాలి."
 
-#: apps/accounts/credentials.py:114 apps/accounts/lockout.py:293
+#: apps/accounts/credentials.py:114 apps/accounts/lockout.py:311
 #, python-format
 msgid "Too many failed logins. Try again in %(m)d minute(s)."
 msgstr "చాలాసార్లు లాగిన్ విఫలమైంది. %(m)d నిమిషాల తర్వాత మళ్ళీ ప్రయత్నించండి."
@@ -303,7 +303,7 @@ msgstr "మీ పాత్ర యూజర్లను నిర్వహిం
 msgid "Only Super Admins can read the API documentation here."
 msgstr "ఇక్కడ API డాక్యుమెంటేషన్‌ను సూపర్ అడ్మిన్లు మాత్రమే చదవగలరు."
 
-#: apps/accounts/serializers.py:44 apps/accounts/views_users.py:233 apps/accounts/views_users.py:233
+#: apps/accounts/serializers.py:44 apps/accounts/views_users.py:291 apps/accounts/views_users.py:291
 msgid "Unknown role."
 msgstr "తెలియని పాత్ర."
 
@@ -374,61 +374,74 @@ msgstr "ప్రస్తుత పాస్‌వర్డ్‌కు భి�
 msgid "Only the app can send the phone's ID."
 msgstr "ఫోన్ ఐడీని యాప్ మాత్రమే పంపగలదు."
 
-#: apps/accounts/views_users.py:79 apps/accounts/views_users.py:80 apps/ads/services.py:138 apps/contacts/services.py:78
+#: apps/accounts/views_users.py:82 apps/accounts/views_users.py:83 apps/ads/services.py:138 apps/contacts/services.py:78
 msgid "No such active area."
 msgstr "ఇలాంటి యాక్టివ్ ప్రాంతం లేదు."
 
-#: apps/accounts/views_users.py:83
+#: apps/accounts/views_users.py:86
 msgid "Your role cannot give this role."
 msgstr "మీ పాత్ర ఈ పాత్రను ఇవ్వలేదు."
 
-#: apps/accounts/views_users.py:396
+#: apps/accounts/views_users.py:283
+msgid "Unknown ordering."
+msgstr "తెలియని క్రమం."
+
+#: apps/accounts/views_users.py:454
 msgid "Your role cannot block this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను బ్లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:422
+#: apps/accounts/views_users.py:480
 msgid "Your role cannot unblock this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌బ్లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:444
+#: apps/accounts/views_users.py:502
 msgid "Your role cannot reset this password."
 msgstr "మీ పాత్ర ఈ పాస్‌వర్డ్‌ను రీసెట్ చేయలేదు."
 
-#: apps/accounts/views_users.py:463
+#: apps/accounts/views_users.py:521
 msgid "Your role cannot unlock this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:73
+#: apps/accounts/views_users.py:76
 #, python-format
 msgid "This role is assigned to a %(level)s."
 msgstr "ఈ పాత్రను %(level)s స్థాయిలో మాత్రమే ఇస్తారు."
 
-#: apps/accounts/views_users.py:309 apps/accounts/views_users.py:359 apps/accounts/views_users.py:124 apps/accounts/views_users.py:345
+#: apps/accounts/views_users.py:255
+msgid "Use signed_in=never."
+msgstr "signed_in=never ఉపయోగించండి."
+
+#: apps/accounts/views_users.py:367 apps/accounts/views_users.py:417 apps/accounts/views_users.py:127 apps/accounts/views_users.py:403
 msgid "This username is taken."
 msgstr "ఈ యూజర్ పేరు ఇప్పటికే వాడుకలో ఉంది."
 
-#: apps/accounts/views_users.py:539
+#: apps/accounts/views_users.py:597
 msgid "Your role cannot move this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్రాంతానికి మార్చలేదు."
 
-#: apps/accounts/views_users.py:213 apps/ads/views.py:59 apps/contacts/views_admin.py:85 apps/posts/views.py:324 apps/posts/views.py:635
+#: apps/accounts/views_users.py:233 apps/ads/views.py:59 apps/contacts/views_admin.py:85 apps/posts/views.py:324 apps/posts/views.py:635
 msgid "Give both level and area_id."
 msgstr "level, area_id రెండూ ఇవ్వండి."
 
-#: apps/accounts/views_users.py:242 apps/accounts/views_users.py:242 apps/posts/views.py:396 apps/service_requests/views.py:202
+#: apps/accounts/views_users.py:261
+#, python-format
+msgid "Give a number of days from 1 to %(n)d."
+msgstr "1 నుండి %(n)d వరకు రోజుల సంఖ్య ఇవ్వండి."
+
+#: apps/accounts/views_users.py:300 apps/accounts/views_users.py:300 apps/posts/views.py:396 apps/service_requests/views.py:202
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
-#: apps/accounts/views_users.py:513 apps/accounts/views_users.py:572
+#: apps/accounts/views_users.py:571 apps/accounts/views_users.py:630
 msgid "The user already has this role in this area."
 msgstr "ఈ యూజర్‌కు ఈ ప్రాంతంలో ఇప్పటికే ఈ పాత్ర ఉంది."
 
-#: apps/accounts/views_users.py:74
+#: apps/accounts/views_users.py:77
 #, python-format
 msgid "Must be a %(level)s."
 msgstr "%(level)s అయి ఉండాలి."
 
-#: apps/accounts/views_users.py:214 apps/ads/views.py:59
+#: apps/accounts/views_users.py:234 apps/ads/views.py:59
 msgid "Give a level and a numeric area_id."
 msgstr "level, అంకెల్లో area_id ఇవ్వండి."
 
