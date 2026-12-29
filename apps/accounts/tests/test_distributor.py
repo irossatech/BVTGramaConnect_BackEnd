@@ -84,7 +84,10 @@ def test_only_the_super_admin_blocks_or_resets_a_distributor(api, world, distrib
 def test_me_names_the_role(api, world, distributor):
     data = api(distributor).get("/api/v1/me/").json()
     assert [row["group"]["key"] for row in data["role_assignments"]] == ["DISTRIBUTOR"]
-    assert set(data["permissions"]) == {"accounts.use_official_api", "wallet.use_wallet", "bills.make_recharge"}
+    assert set(data["permissions"]) == {
+        "accounts.use_official_api", "wallet.use_wallet", "bills.make_recharge",
+        "service_requests.view_product_requests",  # the product requests assigned to them (BVTGC-248)
+    }
 
 
 @pytest.mark.parametrize("url", [

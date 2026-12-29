@@ -276,12 +276,18 @@ def service_request_push(request, template_key: str, language: str) -> tuple[str
     service = request.service.display_name(language)
     title = render(template_key, language, area=area["name"] if area else "", service=service, name=request.name)[:255]
     data = {
-        "type": NotificationKind.SERVICE_REQUEST,
+        "type": _request_kind(request),
         "request_id": str(request.pk),
         "area_level": AreaLevel.VILLAGE,
         "area_id": request.village_id,
     }
     return title, service, data
+
+
+def _request_kind(request) -> str:
+    """The inbox kind and push type of a request: PRODUCT_REQUEST for a product's (BVTGC-248), which the app opens on
+    its Products page, else SERVICE_REQUEST."""
+    return NotificationKind.PRODUCT_REQUEST if request.kind == "PRODUCT" else NotificationKind.SERVICE_REQUEST
 
 
 def _service_request_notes(recipients: list, request) -> list[Notification]:
@@ -301,7 +307,7 @@ def _service_request_notes(recipients: list, request) -> list[Notification]:
     created = Notification.objects.bulk_create([
         Notification(
             user=user,
-            kind=NotificationKind.SERVICE_REQUEST,
+            kind=_request_kind(request),
             title=texts[template_key, user.preferred_language][0],
             body=texts[template_key, user.preferred_language][1][:500],
             service_request=request,
@@ -323,8 +329,11 @@ def notify_service_request(request) -> list[Notification]:
     """A citizen's new request: the admins of its village, mandal and district each get an inbox item and a push.
 
     The admin it was assigned to gets "assigned to you". Like posts, the Super Admin is not pinged
-    for every request; they see the list in the console.
+    for every request; they see the list in the console. A product request (BVTGC-248) is for the Distributor only:
+    the admins of the area do not see product requests, so only the assignee is told.
     """
+    if request.kind == "PRODUCT":
+        return [note for note in [tell_assignee(request)] if note is not None]
     village = AreaRef(AreaLevel.VILLAGE, request.village_id)
     areas = [AreaRef(level, area_id) for level, area_id in ancestry(village).items()]
     users = authz.holders(SERVICE_MANAGE, areas, platform_wide=False).distinct() if areas else User.objects.none()

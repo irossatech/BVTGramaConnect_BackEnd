@@ -59,14 +59,18 @@ SUPER_ONLY = {
     "bills.manage_bills",  # bills and recharges on Home (contract section 18)
     # The citizen wallet tools (contract section 21, BVTGC-121).
     "accounts.manage_citizen_accounts", "wallet.view_wallets", "wallet.adjust_points", "wallet.review_referrals",
+    # Product requests (BVTGC-248): the Super Admin sees every one; no other admin sees them.
+    "service_requests.view_product_requests", "service_requests.manage_product_requests",
 }
 
 
 def expected_permissions(key: str, super_admin_can_post: bool = False) -> set[str]:
     if key == "DISTRIBUTOR":
         # Owner's decisions of 2026-12-16: Home and Bills & Recharges only, plus what every official keeps (login, the
-        # inbox, the wallet). No posts, reviews, users, service requests or important numbers.
-        return {"accounts.use_official_api", "wallet.use_wallet", "bills.make_recharge"}
+        # inbox, the wallet). No posts, reviews, users, service requests or important numbers. Product requests
+        # assigned to them since BVTGC-248.
+        return {"accounts.use_official_api", "wallet.use_wallet", "bills.make_recharge",
+                "service_requests.view_product_requests"}
     # Every official manages important numbers in their own area (contacts plan, decision C1).
     perms = {MANAGE_PERMISSION[role] for role in MANAGES[key]} | {"posts.view_stats", "contacts.manage_contact"}
     # Every official, never a citizen account (BVTGC-121).

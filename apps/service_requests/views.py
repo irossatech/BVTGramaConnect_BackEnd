@@ -1,9 +1,12 @@
-"""Services and service requests API: docs/api-contract.md, section 16.
+"""Services, products and their requests API: docs/api-contract.md, section 16.
 
-Public (no login):          GET services/
-Citizens (X-Citizen-Token): create and list their own requests.
-Officials (JWT or session): list, read and change the requests they may see.
-Super Admin:                admin/services/ list, create, change, reorder.
+Public (no login):          GET services/, GET products/?village_id=
+Citizens (X-Citizen-Token): create and list their own requests (citizen/service-requests/, citizen/product-requests/).
+Officials (JWT or session): list, read and change the requests they may see (service-requests/, product-requests/).
+Super Admin:                admin/services/ and admin/products/ list, create, change, reorder.
+
+Products (BVTGC-248) are the same views with kind PRODUCT: a service's URL never shows a product or its requests,
+and the other way round (404).
 """
 
 
@@ -30,11 +33,14 @@ from grama.exceptions import ApiError
 from grama.pagination import use_known_count
 
 from . import selectors, services
-from .models import RequestStatus, Service, ServiceRequest, ServiceRequestEvent
+from .models import Kind, RequestStatus, Service, ServiceRequest, ServiceRequestEvent
 from .serializers import (
+    AdminProductSerializer,
     AdminServiceSerializer,
     CitizenServiceRequestSerializer,
     CitizenServiceRequestWriteSerializer,
+    ProductSerializer,
+    ProductWriteSerializer,
     ServiceOrderSerializer,
     ServiceRequestSerializer,
     ServiceRequestUpdateSerializer,
@@ -65,7 +71,28 @@ class PublicServicesView(APIView):
         return Response(ServiceSerializer(selectors.active_services(), many=True, context={"request": request}).data)
 
 
+@method_decorator(cache_control(public=True, max_age=settings.SERVICES_PUBLIC_MAX_AGE), name="dispatch")
+class PublicProductsView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+
+    @extend_schema(
+        summary="The products sold in a village, in Home order (BVTGC-248); [] without a village or a Distributor there",
+        parameters=[OpenApiParameter("village_id", OpenApiTypes.INT)],
+        responses=ProductSerializer(many=True),
+    )
+    def get(self, request):
+        try:
+            village_id = int(request.query_params.get("village_id") or 0)
+        except ValueError:
+            village_id = 0
+        rows = selectors.products_for_village(village_id).prefetch_related("areas")
+        return Response(ProductSerializer(rows, many=True, context={"request": request}).data)
+
+
 class CitizenServiceRequestsView(CitizenView):
+    kind = Kind.SERVICE
+
     @extend_schema(
         summary="This install's service requests, newest first",
         parameters=TOKEN_PARAM,
@@ -76,7 +103,7 @@ class CitizenServiceRequestsView(CitizenView):
         # Only this install's requests (decided 2026-11-09 on audit BE_01, BE-SEC-002): they hold
         # the citizen's name, phone and address, and the Android ID that links installs is sent by the
         # app unchecked. The daily limit and blocks still count every install of the phone.
-        rows = with_related(ServiceRequest.objects.filter(device=device)).order_by("-created_at", "-id")
+        rows = with_related(ServiceRequest.objects.filter(device=device, kind=self.kind)).order_by("-created_at", "-id")
         return Response(CitizenServiceRequestSerializer(rows[:MY_REQUESTS_LIMIT], many=True).data)
 
     @extend_schema(
@@ -91,7 +118,7 @@ class CitizenServiceRequestsView(CitizenView):
         data.is_valid(raise_exception=True)
         # The discount goes by the wallet login sent with the phone's token (BVTGC-250); a bad one pays the normal price.
         subscriber = services_account.subscriber_from_login(request)
-        created = services.create_request(device, **data.validated_data, subscriber=subscriber)
+        created = services.create_request(device, **data.validated_data, subscriber=subscriber, kind=self.kind)
         # 200 for a repeat of an earlier send (same client_ref): the request as it is now.
         code = status.HTTP_200_OK if getattr(created, "repeated", False) else status.HTTP_201_CREATED
         created = with_related(ServiceRequest.objects.filter(pk=created.pk)).get()
@@ -103,6 +130,8 @@ class CancelReasonSerializer(serializers.Serializer):
 
 
 class CitizenCancelServiceRequestView(CitizenView):
+    kind = Kind.SERVICE
+
     @extend_schema(
         summary="Cancel one of this install's requests while it is New, Approved or In progress",
         parameters=TOKEN_PARAM,
@@ -113,7 +142,7 @@ class CitizenCancelServiceRequestView(CitizenView):
         device = citizens.device_from_request(request)
         data = CancelReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        cancelled = services.cancel_request(device, pk, data.validated_data["reason"])
+        cancelled = services.cancel_request(device, pk, data.validated_data["reason"], kind=self.kind)
         cancelled = with_related(ServiceRequest.objects.filter(pk=cancelled.pk)).get()
         return Response(CitizenServiceRequestSerializer(cancelled).data)
 
@@ -129,6 +158,7 @@ CLOSED = (RequestStatus.COMPLETED, RequestStatus.REJECTED, RequestStatus.CANCELL
 class ServiceRequestListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated, VIEW_PERM]
     serializer_class = ServiceRequestSerializer
+    kind = Kind.SERVICE
 
     @extend_schema(
         summary="Service requests you may see, newest change first, with counts per status",
@@ -152,7 +182,7 @@ class ServiceRequestListView(generics.ListAPIView):
 
     def _filtered_except_status(self):
         params = self.request.query_params
-        queryset = selectors.visible_requests(self.request.user)
+        queryset = selectors.visible_requests(self.request.user, self.kind)
         if params.get("assigned") == "me":
             queryset = queryset.filter(assigned_to=self.request.user)
         query = " ".join(params.get("q", "").split())
@@ -191,10 +221,11 @@ class ServiceRequestListView(generics.ListAPIView):
 
 class ServiceRequestDetailView(APIView):
     permission_classes = [IsAuthenticated, VIEW_PERM]
+    kind = Kind.SERVICE
 
     def get_object(self, pk) -> ServiceRequest:
-        # Outside the official's reach answers 404, so its existence stays hidden.
-        return get_object_or_404(with_related(selectors.visible_requests(self.request.user)), pk=pk)
+        # Outside the official's reach answers 404, so its existence stays hidden; so does a request of the other kind.
+        return get_object_or_404(with_related(selectors.visible_requests(self.request.user, self.kind)), pk=pk)
 
     def _out(self, pk):
         return Response(ServiceRequestSerializer(self.get_object(pk), context={"request": self.request}).data)
@@ -231,12 +262,17 @@ class ServiceRequestDetailView(APIView):
 MANAGE_SERVICES = HasPerm("service_requests.manage_services", PLATFORM, gettext_lazy("Only Super Admins can do this."))
 
 
-def _all_services(request):
-    return AdminServiceSerializer(selectors.all_services(), many=True, context={"request": request}).data
+ADMIN_SERIALIZER = {Kind.SERVICE: AdminServiceSerializer, Kind.PRODUCT: AdminProductSerializer}
+WRITE_SERIALIZER = {Kind.SERVICE: ServiceWriteSerializer, Kind.PRODUCT: ProductWriteSerializer}
+
+
+def _all_services(request, kind=Kind.SERVICE):
+    rows = selectors.all_services(kind).prefetch_related("areas")
+    return ADMIN_SERIALIZER[kind](rows, many=True, context={"request": request}).data
 
 
 def _out(request, service, code=status.HTTP_200_OK):
-    return Response(AdminServiceSerializer(service, context={"request": request}).data, status=code)
+    return Response(ADMIN_SERIALIZER[service.kind](service, context={"request": request}).data, status=code)
 
 
 def _logo_removed(request) -> bool:
@@ -247,29 +283,31 @@ def _logo_removed(request) -> bool:
 class AdminServicesView(APIView):
     permission_classes = [IsAuthenticated, MANAGE_SERVICES]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
+    kind = Kind.SERVICE
 
     @extend_schema(summary="Every service, hidden ones too, in Home order", responses=AdminServiceSerializer(many=True))
     def get(self, request):
-        return Response(_all_services(request))
+        return Response(_all_services(request, self.kind))
 
     @extend_schema(summary="Add a service (JSON, or multipart with a `logo` image); the server makes its key and "
                            "puts it last", request=ServiceWriteSerializer, responses={201: AdminServiceSerializer})
     def post(self, request):
-        data = ServiceWriteSerializer(data=request.data)
+        data = WRITE_SERIALIZER[self.kind](data=request.data)
         data.is_valid(raise_exception=True)
-        service = services.create_service(request.user, data.validated_data, request.FILES.get("logo"))
+        service = services.create_service(request.user, data.validated_data, request.FILES.get("logo"), kind=self.kind)
         return _out(request, service, status.HTTP_201_CREATED)
 
 
 class AdminServiceDetailView(APIView):
     permission_classes = [IsAuthenticated, MANAGE_SERVICES]
     parser_classes = [JSONParser, MultiPartParser, FormParser]
+    kind = Kind.SERVICE
 
     @extend_schema(summary="Change, hide or show a service; multipart with `logo` replaces the logo, "
                            '`"logo": null` removes it', request=ServiceWriteSerializer, responses=AdminServiceSerializer)
     def patch(self, request, key):
-        service = get_object_or_404(Service, key=key)
-        data = ServiceWriteSerializer(data=request.data, partial=True)
+        service = get_object_or_404(Service, key=key, kind=self.kind)
+        data = WRITE_SERIALIZER[self.kind](data=request.data, partial=True)
         data.is_valid(raise_exception=True)
         service = services.update_service(
             request.user, service, data.validated_data, request.FILES.get("logo"), remove_logo=_logo_removed(request)
@@ -279,17 +317,90 @@ class AdminServiceDetailView(APIView):
     @extend_schema(summary="Delete a hidden service no request uses (409 switch_off_first or service_in_use otherwise)",
                    responses={204: None})
     def delete(self, request, key):
-        services.delete_service(request.user, get_object_or_404(Service, key=key))
+        services.delete_service(request.user, get_object_or_404(Service, key=key, kind=self.kind))
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class AdminServiceOrderView(APIView):
     permission_classes = [IsAuthenticated, MANAGE_SERVICES]
+    kind = Kind.SERVICE
 
     @extend_schema(summary="Put the services in a new order (every key, once)", request=ServiceOrderSerializer,
                    responses=AdminServiceSerializer(many=True))
     def post(self, request):
         data = ServiceOrderSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        services.reorder_services(request.user, data.validated_data["keys"])
-        return Response(_all_services(request))
+        services.reorder_services(request.user, data.validated_data["keys"], kind=self.kind)
+        return Response(_all_services(request, self.kind))
+
+
+# --- Products (BVTGC-248): the same views, kind PRODUCT ------------------------------------------------------
+
+VIEW_PRODUCT_PERM = HasPerm(selectors.VIEW_PRODUCT, message=gettext_lazy("Your role cannot see product requests."))
+
+
+class CitizenProductRequestsView(CitizenServiceRequestsView):
+    kind = Kind.PRODUCT
+
+    @extend_schema(summary="This install's product requests, newest first", parameters=TOKEN_PARAM,
+                   responses=CitizenServiceRequestSerializer(many=True))
+    def get(self, request):
+        return super().get(request)
+
+    @extend_schema(
+        summary="Ask the village's Distributor for a product (a product sold in the phone's village)",
+        parameters=TOKEN_PARAM,
+        request=CitizenServiceRequestWriteSerializer,
+        responses={201: CitizenServiceRequestSerializer, 200: CitizenServiceRequestSerializer},
+    )
+    def post(self, request):
+        return super().post(request)
+
+
+class CitizenCancelProductRequestView(CitizenCancelServiceRequestView):
+    kind = Kind.PRODUCT
+
+
+class ProductRequestListView(ServiceRequestListView):
+    permission_classes = [IsAuthenticated, VIEW_PRODUCT_PERM]
+    kind = Kind.PRODUCT
+
+
+class ProductRequestDetailView(ServiceRequestDetailView):
+    permission_classes = [IsAuthenticated, VIEW_PRODUCT_PERM]
+    kind = Kind.PRODUCT
+
+
+class AdminProductsView(AdminServicesView):
+    kind = Kind.PRODUCT
+
+    @extend_schema(summary="Every product, hidden ones too, in Home order", responses=AdminProductSerializer(many=True))
+    def get(self, request):
+        return super().get(request)
+
+    @extend_schema(summary="Add a product (JSON, or multipart with a `logo` image and `areas` as a JSON string)",
+                   request=ProductWriteSerializer, responses={201: AdminProductSerializer})
+    def post(self, request):
+        return super().post(request)
+
+
+class AdminProductDetailView(AdminServiceDetailView):
+    kind = Kind.PRODUCT
+
+    @extend_schema(summary="Change, hide or show a product (price and areas too)", request=ProductWriteSerializer,
+                   responses=AdminProductSerializer)
+    def patch(self, request, key):
+        return super().patch(request, key)
+
+    @extend_schema(summary="Delete a hidden product nobody asked for", responses={204: None})
+    def delete(self, request, key):
+        return super().delete(request, key)
+
+
+class AdminProductOrderView(AdminServiceOrderView):
+    kind = Kind.PRODUCT
+
+    @extend_schema(summary="Put the products in a new order (every key, once)", request=ServiceOrderSerializer,
+                   responses=AdminProductSerializer(many=True))
+    def post(self, request):
+        return super().post(request)

@@ -23,6 +23,13 @@
   (cancel_request, owner's decision of 2026-11-18). Cancelled is final: nobody changes it after.
   The request is kept, like every request; the assignee is told.
 
+Products (BVTGC-248) are Service rows with kind PRODUCT, a price and areas
+(ServiceArea). Their requests carry kind PRODUCT and go to the village's
+Distributor (citizens.distributors); the Distributor (view_product_requests)
+handles those assigned to them, the Super Admin (manage_product_requests) sees
+all and assigns one nobody holds. Every function takes the kind, so services
+and products never mix.
+
 Every change writes one ServiceRequestEvent and the audit entries in the same
 transaction; notifications go out after commit. No name, phone, email or
 address ever goes into the audit log.
@@ -50,8 +57,8 @@ from grama import logos
 from grama.exceptions import ApiError, permission_denied, switch_off_first
 
 from . import pricing
-from .models import CANCELLABLE, RequestStatus, Service, ServiceRequest, ServiceRequestEvent
-from .selectors import MANAGE, VIEW, village_admin_of
+from .models import CANCELLABLE, Kind, RequestStatus, Service, ServiceArea, ServiceRequest, ServiceRequestEvent
+from .selectors import RULES, assignee_for, product_available, rules_of
 
 logger = logging.getLogger("grama.service_requests")
 
@@ -63,10 +70,14 @@ NOTE_REQUIRED = {
 #: History notes the system writes. Saved in English, whatever the language of the request that
 #: caused them, and translated when shown (system_note), so each reader sees their own language.
 AUTO_ASSIGNED_NOTE = "Assigned to the Village Admin automatically"
+AUTO_ASSIGNED_DISTRIBUTOR_NOTE = "Assigned to the Distributor automatically"  # a product request (BVTGC-248)
+MOVED_TO_DISTRIBUTOR_NOTE = "Moved to the village's new Distributor"  # citizens.distributors (BVTGC-248, rule 6)
 CANCELLED_NOTE = "Cancelled by the citizen"
 #: The same texts again, as literals, so grama/i18n.py finds them for the Telugu catalogue.
 SYSTEM_NOTES = {
     AUTO_ASSIGNED_NOTE: gettext_lazy("Assigned to the Village Admin automatically"),
+    AUTO_ASSIGNED_DISTRIBUTOR_NOTE: gettext_lazy("Assigned to the Distributor automatically"),
+    MOVED_TO_DISTRIBUTOR_NOTE: gettext_lazy("Moved to the village's new Distributor"),
     CANCELLED_NOTE: gettext_lazy("Cancelled by the citizen"),
 }
 DAY = timedelta(hours=24)
@@ -75,8 +86,13 @@ DAY = timedelta(hours=24)
 def system_note(note: str) -> str:
     """A history note in the reader's language when the system wrote it; an official's or citizen's words as they are."""
     return str(SYSTEM_NOTES[note]) if note in SYSTEM_NOTES else note
-#: Service fields the Super Admin may change.
+#: Service fields the Super Admin may change; a product also has a price (and its areas, kept apart).
 SERVICE_FIELDS = ("name_en", "name_te", "hint_en", "hint_te", "icon", "color", "is_active", "discount_percent")
+PRODUCT_FIELDS = (*SERVICE_FIELDS, "price")
+
+
+def _fields(kind: str) -> tuple[str, ...]:
+    return PRODUCT_FIELDS if kind == Kind.PRODUCT else SERVICE_FIELDS
 
 
 def area_of(request: ServiceRequest) -> AreaRef:
@@ -99,18 +115,18 @@ def _holder_id(request: ServiceRequest):
 
 def _can_view(official, request: ServiceRequest) -> bool:
     """May this official see the request, counting one who has not yet changed their temporary password."""
-    return authz.can(official, VIEW, area_of(request), pending_change_ok=True)
+    return authz.can(official, rules_of(request).view, area_of(request), pending_change_ok=True)
 
 
 def allowed_actions(user, request: ServiceRequest) -> list[str]:
-    """Only the assignee changes a request; the area's admins may only assign one nobody holds.
-    A request the citizen cancelled is final: nobody changes it."""
-    area = area_of(request)
-    if request.status == RequestStatus.CANCELLED or not authz.can(user, VIEW, area):
+    """Only the assignee changes a request; the area's admins (for a product, the Super Admin) may only assign one
+    nobody holds. A request the citizen cancelled is final: nobody changes it."""
+    area, rules = area_of(request), rules_of(request)
+    if request.status == RequestStatus.CANCELLED or not authz.can(user, rules.view, area):
         return []
     if request.assigned_to_id == user.pk:  # an active user who can view it: they hold it
         return ["set_status", "assign"]
-    if authz.can(user, MANAGE, area) and _holder_id(request) is None:
+    if authz.can(user, rules.manage, area) and _holder_id(request) is None:
         return ["assign"]
     return []
 
@@ -150,12 +166,60 @@ def _new_key(name_en: str) -> str:
     return key
 
 
-def _check_name(name_en: str, service: Service | None = None) -> None:
-    taken = Service.objects.filter(name_en__iexact=name_en)
+def _check_name(name_en: str, service: Service | None = None, kind: str = Kind.SERVICE) -> None:
+    """Names are unique within a kind: a product may have a service's name."""
+    taken = Service.objects.filter(kind=kind, name_en__iexact=name_en)
     if service is not None:
         taken = taken.exclude(pk=service.pk)
     if taken.exists():
+        if kind == Kind.PRODUCT:
+            raise _validation("name_en", _("A product with this name already exists."))
         raise _validation("name_en", _("A service with this name already exists."))
+
+
+#: The most areas one product is sold in, as for a post (POST_MAX_TARGETS).
+MAX_AREAS = 200
+AREA_LEVELS = (AreaLevel.STATE, AreaLevel.DISTRICT, AreaLevel.MANDAL, AreaLevel.VILLAGE)
+
+
+def clean_areas(areas) -> list[AreaRef]:
+    """A product's areas as sent: districts, mandals and villages that exist and are active, without repeats. STATE
+    is the same as none (every village), so it is dropped; 400 on `areas` otherwise."""
+    from apps.geography.areas import area_exists
+
+    message = _("Choose active districts, mandals or villages.")
+    refs: list[AreaRef] = []
+    for item in areas or []:
+        level = str(item.get("level", "")).upper() if isinstance(item, dict) else ""
+        try:
+            area_id = int(item.get("id")) if level != AreaLevel.STATE else 0
+        except (TypeError, ValueError):
+            raise _validation("areas", message) from None
+        if level not in AREA_LEVELS:
+            raise _validation("areas", message)
+        if level == AreaLevel.STATE:
+            return []  # everywhere
+        ref = AreaRef(level, area_id)
+        if not area_exists(ref, active_only=True):
+            raise _validation("areas", message)
+        if ref not in refs:
+            refs.append(ref)
+    if len(refs) > MAX_AREAS:
+        raise _validation("areas", _("At most %(n)d areas.") % {"n": MAX_AREAS})
+    return refs
+
+
+def area_refs(service: Service) -> list[AreaRef]:
+    return [AreaRef(level, area_id) for level, area_id in service.areas.order_by("pk").values_list("area_level", "area_id")]
+
+
+def _set_areas(service: Service, refs: list[AreaRef]) -> None:
+    service.areas.all().delete()
+    ServiceArea.objects.bulk_create([ServiceArea(service=service, area_level=r.level, area_id=r.id) for r in refs])
+
+
+def _areas_data(refs: list[AreaRef]) -> list[dict]:
+    return [{"level": ref.level, "id": ref.id} for ref in refs]
 
 
 def _store_logo(service: Service, data: bytes) -> None:
@@ -166,40 +230,58 @@ def _delete_logo_after_commit(name: str) -> None:
     logos.delete_after_commit(name, Service._meta.get_field("logo").storage)
 
 
-def create_service(user, values: dict, logo=None) -> Service:
-    _check_name(values["name_en"])
+def create_service(user, values: dict, logo=None, kind: str = Kind.SERVICE) -> Service:
+    """A new service, or a product (BVTGC-248: `price` required, `areas` optional, last in the products' order)."""
+    rules = RULES[kind]
+    _check_name(values["name_en"], kind=kind)
+    if kind == Kind.PRODUCT and values.get("price") is None:
+        raise _validation("price", _("Give the price in rupees."))
+    areas = clean_areas(values.get("areas")) if kind == Kind.PRODUCT else []
     data = logos.process_logo(logo) if logo is not None else None
     for attempt in range(KEY_TRIES):
         try:
             with transaction.atomic():
-                last = Service.objects.aggregate(last=Max("order"))["last"]
+                last = Service.objects.filter(kind=kind).aggregate(last=Max("order"))["last"]
                 service = Service.objects.create(
+                    kind=kind,
                     key=_new_key(values["name_en"]),
                     order=0 if last is None else last + 1,
-                    **{name: values[name] for name in SERVICE_FIELDS if name in values},
+                    **{name: values[name] for name in _fields(kind) if name in values},
                 )
+                _set_areas(service, areas)
                 if data is not None:
                     _store_logo(service, data)
                     service.save(update_fields=["logo"])
-                record("service.created", actor=user, target=service, target_label=service.name_en,
-                       data={"key": service.key, "logo": data is not None})
+                extra = {"price": service.price, "areas": _areas_data(areas)} if kind == Kind.PRODUCT else {}
+                record(f"{rules.audit}.created", actor=user, target=service, target_label=service.name_en,
+                       data={"key": service.key, "logo": data is not None, **extra})
             return service
         except IntegrityError:
             # Two creates at once. The same name: the second gets the name check's answer. Two names
             # with the same key ("PAN Card", "PAN-Card"): the second tries the next free key
             # (audit finding BE-DB-014).
-            _check_name(values["name_en"])
+            _check_name(values["name_en"], kind=kind)
             if attempt == KEY_TRIES - 1:
                 raise
     raise AssertionError("not reached")
 
 
 def update_service(user, service: Service, changes: dict, logo=None, remove_logo: bool = False) -> Service:
-    """Change fields; `logo` replaces the logo, `remove_logo` takes it away (the app then draws `icon`)."""
+    """Change fields; `logo` replaces the logo, `remove_logo` takes it away (the app then draws `icon`). A product's
+    `price` and `areas` too (BVTGC-248)."""
+    rules = rules_of(service)
     if "name_en" in changes:
-        _check_name(changes["name_en"], service)
+        _check_name(changes["name_en"], service, kind=service.kind)
+    if service.kind == Kind.PRODUCT and "price" in changes and changes["price"] is None:
+        raise _validation("price", _("Give the price in rupees."))
     data = logos.process_logo(logo) if logo is not None else None
-    changed = [name for name in SERVICE_FIELDS if name in changes and changes[name] != getattr(service, name)]
+    changed = [name for name in _fields(service.kind) if name in changes and changes[name] != getattr(service, name)]
+    new_areas = None
+    if service.kind == Kind.PRODUCT and "areas" in changes:
+        wanted = clean_areas(changes["areas"])
+        if set(wanted) != set(area_refs(service)):
+            new_areas = wanted
+            changed.append("areas")
     drop_logo = remove_logo and data is None and bool(service.logo)
     if not changed and data is None and not drop_logo:
         return service
@@ -210,7 +292,10 @@ def update_service(user, service: Service, changes: dict, logo=None, remove_logo
         if _shown_now(service) and ([name for name in changed if name != "is_active"] or data is not None or drop_logo):
             raise switch_off_first()
         for name in changed:
-            setattr(service, name, changes[name])
+            if name != "areas":
+                setattr(service, name, changes[name])
+        if new_areas is not None:
+            _set_areas(service, new_areas)
         if data is not None or drop_logo:
             _delete_logo_after_commit(service.logo.name)
             if data is not None:
@@ -221,11 +306,11 @@ def update_service(user, service: Service, changes: dict, logo=None, remove_logo
         service.save()
         details = [name for name in changed if name != "is_active"]
         if details:
-            record("service.updated", actor=user, target=service, target_label=service.name_en,
+            record(f"{rules.audit}.updated", actor=user, target=service, target_label=service.name_en,
                    data={"key": service.key, "changed": details})
         if "is_active" in changed:
-            record("service.shown" if service.is_active else "service.hidden", actor=user, target=service,
-                   target_label=service.name_en, data={"key": service.key})
+            record(f"{rules.audit}.shown" if service.is_active else f"{rules.audit}.hidden", actor=user,
+                   target=service, target_label=service.name_en, data={"key": service.key})
     return service
 
 
@@ -234,14 +319,14 @@ def _shown_now(service: Service) -> bool:
     return bool(Service.objects.select_for_update().filter(pk=service.pk).values_list("is_active", flat=True).first())
 
 
-def _service_in_use(count: int) -> ApiError:
-    return ApiError(
-        "service_in_use",
-        _("%(count)d requests use this service, and requests are never deleted. Keep the service switched off instead.")
-        % {"count": count},
-        status=409,
-        count=count,
-    )
+def _service_in_use(count: int, kind: str = Kind.SERVICE) -> ApiError:
+    if kind == Kind.PRODUCT:
+        message = _("%(count)d requests use this product, and requests are never deleted. Keep the product switched "
+                    "off instead.") % {"count": count}
+    else:
+        message = _("%(count)d requests use this service, and requests are never deleted. Keep the service switched "
+                    "off instead.") % {"count": count}
+    return ApiError("service_in_use", message, status=409, count=count)
 
 
 def delete_service(user, service: Service) -> None:
@@ -252,8 +337,8 @@ def delete_service(user, service: Service) -> None:
             raise switch_off_first()
         count = ServiceRequest.objects.filter(service=service).count()
         if count:
-            raise _service_in_use(count)
-        record("service.deleted", actor=user, target=service, target_label=service.name_en,
+            raise _service_in_use(count, service.kind)
+        record(f"{rules_of(service).audit}.deleted", actor=user, target=service, target_label=service.name_en,
                data={"key": service.key, "name_en": service.name_en, "name_te": service.name_te})
         logo = service.logo.name
         try:
@@ -261,81 +346,93 @@ def delete_service(user, service: Service) -> None:
             with transaction.atomic():
                 service.delete()
         except (ProtectedError, IntegrityError):
-            raise _service_in_use(ServiceRequest.objects.filter(service=service).count() or 1) from None
+            raise _service_in_use(ServiceRequest.objects.filter(service=service).count() or 1, service.kind) from None
         _delete_logo_after_commit(logo)
 
 
-def reorder_services(user, keys: list[str]) -> None:
-    """`keys` is every service's key in the new order; anything else is 400 on `keys`."""
-    existing = dict(Service.objects.values_list("key", "order"))
+def reorder_services(user, keys: list[str], kind: str = Kind.SERVICE) -> None:
+    """`keys` is every service's (or every product's) key in the new order; anything else is 400 on `keys`."""
+    existing = dict(Service.objects.filter(kind=kind).values_list("key", "order"))
     if len(keys) != len(set(keys)) or set(keys) != set(existing):
+        if kind == Kind.PRODUCT:
+            raise _validation("keys", _("Send every product's key exactly once."))
         raise _validation("keys", _("Send every service's key exactly once."))
     with transaction.atomic():
         for position, key in enumerate(keys):
             if existing[key] != position:
                 Service.objects.filter(key=key).update(order=position, updated_at=timezone.now())
-        record("service.reordered", actor=user, data={"keys": keys})
+        record(f"{RULES[kind].audit}.reordered", actor=user, data={"keys": keys})
 
 
 # --- Citizens ------------------------------------------------------------------------------------
 
 
-def _within_daily_limit(device, limit: int, now, *, written: bool = False) -> None:
-    """429 throttled once the phone sent `limit` requests in the last 24 hours (written: counting this one)."""
-    recent = ServiceRequest.objects.filter(device__in=citizens.same_phone(device), created_at__gt=now - DAY)
+def _within_daily_limit(device, limit: int, now, *, kind: str = Kind.SERVICE, written: bool = False) -> None:
+    """429 throttled once the phone sent `limit` requests of this kind in the last 24 hours (written: counting this
+    one). Services and products count apart, with the same number (BVTGC-248, rule 3)."""
+    recent = ServiceRequest.objects.filter(
+        kind=kind, device__in=citizens.same_phone(device), created_at__gt=now - DAY
+    )
     count = recent.count()
     if count > limit or (count == limit and not written):
         oldest = recent.order_by("-created_at").values_list("created_at", flat=True)[limit - 1]
-        raise citizens.throttled(
-            _("You can send at most %(n)d service requests a day.") % {"n": limit},
-            max(1, int((oldest + DAY - now).total_seconds()) + 1),
-        )
+        if kind == Kind.PRODUCT:
+            message = _("You can send at most %(n)d product requests a day.") % {"n": limit}
+        else:
+            message = _("You can send at most %(n)d service requests a day.") % {"n": limit}
+        raise citizens.throttled(message, max(1, int((oldest + DAY - now).total_seconds()) + 1))
 
 
-def _earlier_request(device, client_ref) -> ServiceRequest | None:
-    """The request this install already sent with this client_ref (a repeat after a lost answer), or None."""
+def _earlier_request(device, client_ref, kind: str = Kind.SERVICE) -> ServiceRequest | None:
+    """The request of this kind this install already sent with this client_ref (a repeat after a lost answer)."""
     if client_ref is None:
         return None
-    earlier = ServiceRequest.objects.filter(device=device, client_ref=client_ref).first()
+    earlier = ServiceRequest.objects.filter(device=device, client_ref=client_ref, kind=kind).first()
     if earlier is not None:
         earlier.repeated = True
     return earlier
 
 
 def create_request(device, *, service: str, name: str, phone: str, address: str, email: str = "",
-                   details: str = "", client_ref=None, subscriber=None) -> ServiceRequest:
+                   details: str = "", client_ref=None, subscriber=None, kind: str = Kind.SERVICE) -> ServiceRequest:
     """A citizen's request for the phone's village, assigned to its Village Admin. Officials are told after commit.
 
     `client_ref`: the app's id for this request. Sent again by this install, it returns the first request
     (`repeated`) before any check, with nothing created, counted or notified again (MOB-ERR-004).
     `subscriber`: the signed-in subscriber (citizens.services_account.subscriber_from_login), or None; the request
-    saves the service's discount for a subscriber, else 0 (BVTGC-250).
+    saves the service's discount for a subscriber, else 0 (BVTGC-250). `kind` PRODUCT: `service` is a product's key;
+    it must be sold in the phone's village, and the request goes to the village's Distributor (BVTGC-248).
     """
-    earlier = _earlier_request(device, client_ref)
+    earlier = _earlier_request(device, client_ref, kind)
     if earlier is not None:
         return earlier
     try:
         return _create_request(device, service=service, name=name, phone=phone, address=address, email=email,
-                               details=details, client_ref=client_ref, subscriber=subscriber)
+                               details=details, client_ref=client_ref, subscriber=subscriber, kind=kind)
     except IntegrityError:
         # The same repeat arrived twice at the same moment: the first one's request is the answer.
-        earlier = _earlier_request(device, client_ref)
+        earlier = _earlier_request(device, client_ref, kind)
         if earlier is None:
             raise
         return earlier
 
 
-def _create_request(device, *, service, name, phone, address, email, details, client_ref, subscriber) -> ServiceRequest:
+def _create_request(device, *, service, name, phone, address, email, details, client_ref, subscriber,
+                    kind) -> ServiceRequest:
     now = timezone.now()
     block = citizens.active_block(device, now)
     if block is not None:
         raise citizens.blocked_error(block)
-    chosen = Service.objects.filter(key=service, is_active=True).first()
-    if chosen is None:
+    chosen = Service.objects.filter(key=service, kind=kind, is_active=True).first()
+    if kind == Kind.PRODUCT:
+        # Rule 1 again on the server: shown, sold in the phone's village, and the village has a Distributor.
+        if chosen is None or not product_available(chosen, device.village_id):
+            raise _validation("service", _("This product is not available in your village."))
+    elif chosen is None:
         raise _validation("service", _("This service is not available."))
     limit = int(post_services.runtime("SERVICE_REQUESTS_PER_DAY"))  # the Super Admin's value, else the setting
     if limit:
-        _within_daily_limit(device, limit, now)
+        _within_daily_limit(device, limit, now, kind=kind)
     if not Village.objects.active().filter(id=device.village_id).exists():
         raise _validation("village_id", _("Your village is not available any more. Choose your village again."))
 
@@ -345,16 +442,16 @@ def _create_request(device, *, service, name, phone, address, email, details, cl
             # check takes a shared lock on the phone's row, and two requests holding it while both waiting
             # for this lock deadlock on MySQL.
             citizens.hold_phone(device)
-        assignee = village_admin_of(device.village_id)
+        assignee = assignee_for(kind, device.village_id)
         request = ServiceRequest.objects.create(
-            service=chosen, name=name, phone=phone, email=email, address=address, details=details,
+            service=chosen, kind=kind, name=name, phone=phone, email=email, address=address, details=details,
             village_id=device.village_id, device=device, assigned_to=assignee, client_ref=client_ref,
             **pricing.request_prices(chosen, subscriber),
         )
         if limit:
             # Again after the write, still holding the lock: two requests sent at the same moment cannot
             # both pass the limit (audit BE-DB-014). Raising rolls the request back.
-            _within_daily_limit(device, limit, now, written=True)
+            _within_daily_limit(device, limit, now, kind=kind, written=True)
         area = area_of(request)
         # No name, phone, email or address in the audit log: only the service and the phone's device id.
         record("service_request.created", target=request, target_label=chosen.name_en, area=area, via="citizen",
@@ -362,7 +459,7 @@ def _create_request(device, *, service, name, phone, address, email, details, cl
         if assignee is not None:
             ServiceRequestEvent.objects.create(
                 request=request, by=None, assigned_changed=True, assigned_to=assignee,
-                note=AUTO_ASSIGNED_NOTE,
+                note=AUTO_ASSIGNED_DISTRIBUTOR_NOTE if kind == Kind.PRODUCT else AUTO_ASSIGNED_NOTE,
             )
             record("service_request.assigned", target=request, target_label=chosen.name_en, area=area,
                    via="system", data={"to": str(assignee.pk), "to_name": assignee.name, "auto": True})
@@ -372,7 +469,7 @@ def _create_request(device, *, service, name, phone, address, email, details, cl
     return request
 
 
-def cancel_request(device, request_id, reason: str = "") -> ServiceRequest:
+def cancel_request(device, request_id, reason: str = "", kind: str = Kind.SERVICE) -> ServiceRequest:
     """The citizen cancels one of this install's requests while it is New, Approved or In progress.
 
     404 for a request of another install (as the list shows only this install's). 409 invalid_transition
@@ -381,7 +478,7 @@ def cancel_request(device, request_id, reason: str = "") -> ServiceRequest:
     gets the cancel with the reason, the assignee is told. The reason stays out of the audit log: it is
     the citizen's own words and may hold personal details. It counts towards the daily limit as before.
     """
-    request = ServiceRequest.objects.filter(pk=request_id, device=device).select_related("service").first()
+    request = ServiceRequest.objects.filter(pk=request_id, device=device, kind=kind).select_related("service").first()
     if request is None:
         raise ApiError("not_found", _("No such request."), status=404)
     reason = " ".join((reason or "").split())
@@ -422,7 +519,7 @@ def _works_in_village(official, request: ServiceRequest) -> bool:
     village = area_of(request)
     return any(
         not grant.platform_wide and grant.area == village
-        for grant in authz.grants_for(official, VIEW, village, pending_change_ok=True)
+        for grant in authz.grants_for(official, rules_of(request).view, village, pending_change_ok=True)
     )
 
 
@@ -433,6 +530,8 @@ def _assignee_or_raise(user_id, request: ServiceRequest):
 
     assignee = User.objects.filter(pk=user_id, is_active=True).first()
     if assignee is None or not _works_in_village(assignee, request):
+        if request.kind == Kind.PRODUCT:
+            raise _validation("assigned_to", _("Assign the request to an active Distributor of this village."))
         raise _validation("assigned_to", _("Assign the request to an active official of this village."))
     return assignee
 
@@ -455,7 +554,8 @@ def update_request(user, request: ServiceRequest, *, status=None, assigned_to=UN
         raise permission_denied(_("Assign the request first; then the assignee changes its status."))
     if assigned_to is not UNSET and "assign" not in actions:
         raise permission_denied(_("Only the person this request is assigned to can assign it."))
-    grant = authz.best_grant(user, MANAGE, area) or authz.best_grant(user, VIEW, area)
+    rules = rules_of(request)
+    grant = authz.best_grant(user, rules.manage, area) or authz.best_grant(user, rules.view, area)
 
     if status in NOTE_REQUIRED and not note:
         raise _validation("note", str(NOTE_REQUIRED[status]))
@@ -513,3 +613,28 @@ def update_request(user, request: ServiceRequest, *, status=None, assigned_to=UN
             if assignee is not None and assignee.pk != user.pk:
                 _after_commit(notifications.tell_assignee, request)
     return request
+
+
+# --- A Distributor leaving or arriving (BVTGC-248, rule 6) ---------------------------------------------------------
+
+def move_product_requests(village_id: int, old, new, *, actor, via: str) -> int:
+    """The open product requests (New, Approved, In progress) of `village_id` held by `old` (None: those nobody holds)
+    go to `new` (None: they wait for the next Distributor). Called by apps.citizens.distributors with the citizens'
+    hand-over, inside its transaction; finished and cancelled requests stay where they are. Returns how many moved."""
+    rows = ServiceRequest.objects.filter(
+        kind=Kind.PRODUCT, village_id=village_id, status__in=CANCELLABLE, assigned_to=old
+    ).select_related("service")
+    moved = list(rows)
+    if not moved or (old is None and new is None):
+        return 0
+    ServiceRequest.objects.filter(pk__in=[r.pk for r in moved]).update(assigned_to=new, updated_at=timezone.now())
+    ServiceRequestEvent.objects.bulk_create([
+        ServiceRequestEvent(request=request, by=None, assigned_changed=True, assigned_to=new,
+                            note=MOVED_TO_DISTRIBUTOR_NOTE)
+        for request in moved
+    ])
+    for request in moved:
+        record("service_request.assigned", actor=actor, target=request, target_label=request.service.name_en,
+               area=area_of(request), via=via,
+               data={"to": str(new.pk) if new else None, "to_name": new.name if new else "", "auto": True})
+    return len(moved)

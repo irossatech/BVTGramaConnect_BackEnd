@@ -55,10 +55,10 @@ def test_the_same_name_at_the_same_moment_still_answers_400(api, world, monkeypa
     original = service_services._check_name
     checks = []
 
-    def late_check(name_en, service=None):
+    def late_check(name_en, service=None, kind="SERVICE"):
         checks.append(name_en)
         if len(checks) > 1:
-            original(name_en, service)
+            original(name_en, service, kind=kind)
 
     monkeypatch.setattr(service_services, "_check_name", late_check)
     taken_first(monkeypatch, service_services, "aadhaar")

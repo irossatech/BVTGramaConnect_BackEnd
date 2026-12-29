@@ -415,7 +415,7 @@ msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్�
 msgid "Give both level and area_id."
 msgstr "level, area_id రెండూ ఇవ్వండి."
 
-#: apps/accounts/views_users.py:242 apps/accounts/views_users.py:242 apps/posts/views.py:396 apps/service_requests/views.py:172
+#: apps/accounts/views_users.py:242 apps/accounts/views_users.py:242 apps/posts/views.py:396 apps/service_requests/views.py:202
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
@@ -475,7 +475,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:176 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:781 apps/service_requests/views.py:231 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
+#: apps/ads/views.py:176 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:781 apps/service_requests/views.py:262 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -727,227 +727,251 @@ msgstr "హోమ్ నుండి సేవను దాచారు"
 msgid "changed the order of services"
 msgstr "సేవల క్రమాన్ని మార్చారు"
 
-#: apps/audit/labels.py:87
+#: apps/audit/labels.py:88
+msgid "added a product"
+msgstr "ఉత్పత్తిని చేర్చారు"
+
+#: apps/audit/labels.py:89
+msgid "edited a product"
+msgstr "ఉత్పత్తిని సవరించారు"
+
+#: apps/audit/labels.py:90
+msgid "deleted a product"
+msgstr "ఉత్పత్తిని తొలగించారు"
+
+#: apps/audit/labels.py:91
+msgid "showed a product on Home"
+msgstr "హోమ్‌లో ఉత్పత్తిని చూపించారు"
+
+#: apps/audit/labels.py:92
+msgid "hid a product from Home"
+msgstr "హోమ్ నుండి ఉత్పత్తిని దాచారు"
+
+#: apps/audit/labels.py:93
+msgid "changed the order of products"
+msgstr "ఉత్పత్తుల క్రమాన్ని మార్చారు"
+
+#: apps/audit/labels.py:94
 msgid "added a bill / recharge"
 msgstr "బిల్లు / రీఛార్జ్‌ను చేర్చారు"
 
-#: apps/audit/labels.py:88
+#: apps/audit/labels.py:95
 msgid "deleted a bill / recharge"
 msgstr "బిల్లు / రీఛార్జ్‌ను తొలగించారు"
 
-#: apps/audit/labels.py:89
+#: apps/audit/labels.py:96
 msgid "edited a bill / recharge"
 msgstr "బిల్లు / రీఛార్జ్‌ను సవరించారు"
 
-#: apps/audit/labels.py:90
+#: apps/audit/labels.py:97
 msgid "showed a bill on Home"
 msgstr "హోమ్‌లో బిల్లును చూపించారు"
 
-#: apps/audit/labels.py:91
+#: apps/audit/labels.py:98
 msgid "hid a bill from Home"
 msgstr "హోమ్ నుండి బిల్లును దాచారు"
 
-#: apps/audit/labels.py:92
+#: apps/audit/labels.py:99
 msgid "changed the order of bills"
 msgstr "బిల్లుల క్రమాన్ని మార్చారు"
 
-#: apps/audit/labels.py:93
+#: apps/audit/labels.py:100
 msgid "sent a service request"
 msgstr "సేవా అభ్యర్థనను పంపారు"
 
-#: apps/audit/labels.py:94
+#: apps/audit/labels.py:101
 msgid "assigned a service request"
 msgstr "సేవా అభ్యర్థనను అప్పగించారు"
 
-#: apps/audit/labels.py:95
+#: apps/audit/labels.py:102
 msgid "changed a service request’s status"
 msgstr "సేవా అభ్యర్థన స్థితిని మార్చారు"
 
-#: apps/audit/labels.py:96
+#: apps/audit/labels.py:103
 msgid "cancelled their service request"
 msgstr "తమ సేవా అభ్యర్థనను రద్దు చేశారు"
 
-#: apps/audit/labels.py:98
+#: apps/audit/labels.py:105
 msgid "added a sponsored banner"
 msgstr "ప్రాయోజిత బ్యానర్‌ను చేర్చారు"
 
-#: apps/audit/labels.py:99
+#: apps/audit/labels.py:106
 msgid "edited a sponsored banner"
 msgstr "ప్రాయోజిత బ్యానర్‌ను సవరించారు"
 
-#: apps/audit/labels.py:100
+#: apps/audit/labels.py:107
 msgid "deleted a sponsored banner"
 msgstr "ప్రాయోజిత బ్యానర్‌ను తొలగించారు"
 
-#: apps/audit/labels.py:101
+#: apps/audit/labels.py:108
 msgid "added an important number"
 msgstr "ముఖ్యమైన నంబర్‌ను చేర్చారు"
 
-#: apps/audit/labels.py:102
+#: apps/audit/labels.py:109
 msgid "edited an important number"
 msgstr "ముఖ్యమైన నంబర్‌ను సవరించారు"
 
-#: apps/audit/labels.py:103
+#: apps/audit/labels.py:110
 msgid "removed an important number"
 msgstr "ముఖ్యమైన నంబర్‌ను తొలగించారు"
 
-#: apps/audit/labels.py:104
+#: apps/audit/labels.py:111
 msgid "imported important numbers"
 msgstr "ముఖ్యమైన నంబర్లను దిగుమతి చేశారు"
 
-#: apps/audit/labels.py:105
+#: apps/audit/labels.py:112
 msgid "added a number type"
 msgstr "నంబర్ రకాన్ని చేర్చారు"
 
-#: apps/audit/labels.py:106
+#: apps/audit/labels.py:113
 msgid "changed a number type"
 msgstr "నంబర్ రకాన్ని మార్చారు"
 
-#: apps/audit/labels.py:107
+#: apps/audit/labels.py:114
 msgid "deleted a number type"
 msgstr "నంబర్ రకాన్ని తొలగించారు"
 
-#: apps/audit/labels.py:108
+#: apps/audit/labels.py:115
 msgid "marked a contact message handled"
 msgstr "సంప్రదింపు సందేశాన్ని పరిష్కరించినట్లు గుర్తించారు"
 
-#: apps/audit/labels.py:109
+#: apps/audit/labels.py:116
 msgid "marked a contact message as new"
 msgstr "సంప్రదింపు సందేశాన్ని కొత్తదిగా గుర్తించారు"
 
-#: apps/audit/labels.py:111
+#: apps/audit/labels.py:118
 msgid "registered a citizen phone"
 msgstr "పౌరుని ఫోన్‌ను నమోదు చేశారు"
 
-#: apps/audit/labels.py:112
+#: apps/audit/labels.py:119
 msgid "blocked a citizen’s phone"
 msgstr "పౌరుని ఫోన్‌ను నిరోధించారు"
 
-#: apps/audit/labels.py:113
+#: apps/audit/labels.py:120
 msgid "unblocked a citizen’s phone"
 msgstr "పౌరుని ఫోన్‌పై నిరోధాన్ని తొలగించారు"
 
-#: apps/audit/labels.py:114
+#: apps/audit/labels.py:121
 msgid "ended a citizen’s block (its time was up)"
 msgstr "పౌరుని నిరోధాన్ని ముగించారు (సమయం పూర్తయింది)"
 
-#: apps/audit/labels.py:115
+#: apps/audit/labels.py:122
 msgid "discarded a citizen’s waiting posts"
 msgstr "పౌరుని వేచి ఉన్న పోస్ట్‌లను తిరస్కరించారు"
 
-#: apps/audit/labels.py:117
+#: apps/audit/labels.py:124
 msgid "sent a wallet code by email"
 msgstr "వాలెట్ కోడ్‌ను ఈమెయిల్‌లో పంపారు"
 
-#: apps/audit/labels.py:118
+#: apps/audit/labels.py:125
 msgid "created a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతా సృష్టించారు"
 
-#: apps/audit/labels.py:119
+#: apps/audit/labels.py:126
 msgid "reset a forgotten wallet password with an email code"
 msgstr "ఈమెయిల్ కోడ్‌తో మర్చిపోయిన వాలెట్ పాస్‌వర్డ్‌ను రీసెట్ చేశారు"
 
-#: apps/audit/labels.py:120
+#: apps/audit/labels.py:127
 msgid "changed their wallet password"
 msgstr "తమ వాలెట్ పాస్‌వర్డ్ మార్చారు"
 
-#: apps/audit/labels.py:121
+#: apps/audit/labels.py:128
 msgid "changed their wallet account’s email"
 msgstr "తమ వాలెట్ ఖాతా ఈమెయిల్ మార్చారు"
 
-#: apps/audit/labels.py:122
+#: apps/audit/labels.py:129
 msgid "changed their wallet account’s mobile number"
 msgstr "తమ వాలెట్ ఖాతా మొబైల్ నంబర్ మార్చారు"
 
-#: apps/audit/labels.py:123
+#: apps/audit/labels.py:130
 msgid "moved their wallet account to another village"
 msgstr "తమ వాలెట్ ఖాతాను వేరే గ్రామానికి మార్చారు"
 
-#: apps/audit/labels.py:124
+#: apps/audit/labels.py:131
 msgid "deleted a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతా తొలగించారు"
 
-#: apps/audit/labels.py:125
+#: apps/audit/labels.py:132
 msgid "looked up a citizen wallet account by number or email"
 msgstr "నంబర్ లేదా ఈమెయిల్‌తో పౌరుని వాలెట్ ఖాతాను వెతికారు"
 
-#: apps/audit/labels.py:126
+#: apps/audit/labels.py:133
 msgid "opened a citizen wallet account with its full email"
 msgstr "పౌరుని వాలెట్ ఖాతాను పూర్తి ఈమెయిల్‌తో తెరిచారు"
 
-#: apps/audit/labels.py:127
+#: apps/audit/labels.py:134
 msgid "set a new email for a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాకు కొత్త ఈమెయిల్ పెట్టారు"
 
-#: apps/audit/labels.py:128
+#: apps/audit/labels.py:135
 msgid "removed the mobile number from a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతా నుండి మొబైల్ నంబర్ తొలగించారు"
 
-#: apps/audit/labels.py:129
+#: apps/audit/labels.py:136
 msgid "blocked a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాను బ్లాక్ చేశారు"
 
-#: apps/audit/labels.py:130
+#: apps/audit/labels.py:137
 msgid "made a citizen a subscriber"
 msgstr "పౌరుని సబ్‌స్క్రైబర్‌గా చేశారు"
 
-#: apps/audit/labels.py:131
+#: apps/audit/labels.py:138
 msgid "made a subscriber a normal citizen again"
 msgstr "సబ్‌స్క్రైబర్‌ను మళ్ళీ సాధారణ పౌరునిగా చేశారు"
 
-#: apps/audit/labels.py:132
+#: apps/audit/labels.py:139
 msgid "unblocked a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాను అన్‌బ్లాక్ చేశారు"
 
-#: apps/audit/labels.py:134
+#: apps/audit/labels.py:141
 msgid "started a referral (a friend signed up with a code)"
 msgstr "రిఫరల్ ప్రారంభమైంది (స్నేహితుడు కోడ్‌తో నమోదయ్యారు)"
 
-#: apps/audit/labels.py:135
+#: apps/audit/labels.py:142
 msgid "confirmed a referral"
 msgstr "రిఫరల్‌ను నిర్ధారించారు"
 
-#: apps/audit/labels.py:136
+#: apps/audit/labels.py:143
 msgid "did not confirm a referral"
 msgstr "రిఫరల్‌ను నిర్ధారించలేదు"
 
-#: apps/audit/labels.py:137
+#: apps/audit/labels.py:144
 msgid "found a wallet whose balance differs from its history"
 msgstr "చరిత్రతో సరిపోలని నిల్వ ఉన్న వాలెట్‌ను గుర్తించారు"
 
-#: apps/audit/labels.py:138
+#: apps/audit/labels.py:145
 msgid "opened the wallet (Distributor)"
 msgstr "వాలెట్ తెరిచారు (డిస్ట్రిబ్యూటర్)"
 
-#: apps/audit/labels.py:139
+#: apps/audit/labels.py:146
 msgid "corrected a citizen's points"
 msgstr "పౌరుని పాయింట్లను సరిచేశారు"
 
-#: apps/audit/labels.py:140
+#: apps/audit/labels.py:147
 msgid "paid a citizen stay-active bonus points"
 msgstr "పౌరునికి యాక్టివ్ బోనస్ పాయింట్లు చెల్లించింది"
 
-#: apps/audit/labels.py:141
+#: apps/audit/labels.py:148
 msgid "gave or took back points for a post"
 msgstr "పోస్ట్ కోసం పాయింట్లు ఇచ్చారు లేదా వెనక్కి తీసుకున్నారు"
 
-#: apps/audit/labels.py:143
+#: apps/audit/labels.py:150
 msgid "exported a report"
 msgstr "నివేదికను ఎగుమతి చేశారు"
 
-#: apps/audit/labels.py:144
+#: apps/audit/labels.py:151
 msgid "email not delivered"
 msgstr "ఈమెయిల్ చేరలేదు"
 
-#: apps/audit/labels.py:145
+#: apps/audit/labels.py:152
 msgid "email skipped"
 msgstr "ఈమెయిల్ పంపలేదు"
 
-#: apps/audit/labels.py:146
+#: apps/audit/labels.py:153
 msgid "notification not delivered"
 msgstr "నోటిఫికేషన్ చేరలేదు"
 
-#: apps/audit/labels.py:155
+#: apps/audit/labels.py:162
 #, python-format
 msgid "other action (%(code)s)"
 msgstr "ఇతర చర్య (%(code)s)"
@@ -1021,7 +1045,7 @@ msgstr "తేదీ సరైనది కాదు."
 msgid "Not a user id."
 msgstr "ఇది యూజర్ ఐడి కాదు."
 
-#: apps/bills/serializers.py:48 apps/service_requests/serializers.py:65 apps/service_requests/serializers.py:99
+#: apps/bills/serializers.py:48 apps/service_requests/serializers.py:65 apps/service_requests/serializers.py:160
 msgid "Write at least 2 letters."
 msgstr "కనీసం 2 అక్షరాలు రాయండి."
 
@@ -1055,11 +1079,11 @@ msgstr "కోడ్ తప్పు. మిగిలిన ప్రయత్�
 msgid "We could not send the email just now. Try again in a few minutes."
 msgstr "ఇప్పుడు ఈమెయిల్ పంపలేకపోయాము. కొన్ని నిమిషాల తర్వాత మళ్లీ ప్రయత్నించండి."
 
-#: apps/citizens/distributors.py:63
+#: apps/citizens/distributors.py:65
 msgid "Choose an active Distributor of this village, other than the one leaving."
 msgstr "వెళ్లిపోతున్నవారు కాకుండా, ఈ గ్రామంలోని సక్రియ డిస్ట్రిబ్యూటర్‌ను ఎంచుకోండి."
 
-#: apps/citizens/distributors.py:90 apps/citizens/distributors.py:99 apps/citizens/distributors.py:105 apps/citizens/distributors.py:103
+#: apps/citizens/distributors.py:92 apps/citizens/distributors.py:101 apps/citizens/distributors.py:107 apps/citizens/distributors.py:105
 msgid "Send one choice per village."
 msgstr "ఒక్కో గ్రామానికి ఒక ఎంపిక పంపండి."
 
@@ -1875,42 +1899,46 @@ msgid "Service request"
 msgstr "సేవా అభ్యర్థన"
 
 #: apps/notifications/models.py:52
+msgid "Product request"
+msgstr "ఉత్పత్తి అభ్యర్థన"
+
+#: apps/notifications/models.py:54
 msgid "Wallet"
 msgstr "వాలెట్"
 
-#: apps/notifications/models.py:88
+#: apps/notifications/models.py:90
 msgid "Push"
 msgstr "పుష్"
 
-#: apps/notifications/models.py:92
+#: apps/notifications/models.py:94
 msgid "Author of the post"
 msgstr "పోస్ట్ రచయిత"
 
-#: apps/notifications/models.py:93
+#: apps/notifications/models.py:95
 msgid "Citizens of the area"
 msgstr "ప్రాంత పౌరులు"
 
-#: apps/notifications/models.py:94
+#: apps/notifications/models.py:96
 msgid "Reviewers of the area"
 msgstr "ప్రాంత సమీక్షకులు"
 
-#: apps/notifications/models.py:95
+#: apps/notifications/models.py:97
 msgid "Admins one level up"
 msgstr "ఒక స్థాయి పై అడ్మిన్లు"
 
-#: apps/notifications/models.py:96
+#: apps/notifications/models.py:98
 msgid "The citizen who sent it"
 msgstr "పంపిన పౌరుడు"
 
-#: apps/notifications/models.py:97
+#: apps/notifications/models.py:99
 msgid "The other Super Admins"
 msgstr "ఇతర సూపర్ అడ్మిన్లు"
 
-#: apps/notifications/models.py:98
+#: apps/notifications/models.py:100
 msgid "The official it is assigned to"
 msgstr "కేటాయించిన అధికారి"
 
-#: apps/notifications/models.py:99
+#: apps/notifications/models.py:101
 msgid "The citizen's wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతా"
 
@@ -2281,116 +2309,179 @@ msgstr "ఇది పౌరుడి ఐడి కాదు."
 msgid "Telugu is required."
 msgstr "తెలుగు తప్పనిసరి."
 
-#: apps/service_requests/models.py:81
+#: apps/service_requests/models.py:44
+msgid "Service"
+msgstr "సేవ"
+
+#: apps/service_requests/models.py:45
+msgid "Product"
+msgstr "ఉత్పత్తి"
+
+#: apps/service_requests/models.py:118
 msgid "New"
 msgstr "కొత్తది"
 
-#: apps/service_requests/models.py:82
+#: apps/service_requests/models.py:119
 msgid "Approved"
 msgstr "ఆమోదించారు"
 
-#: apps/service_requests/models.py:83
+#: apps/service_requests/models.py:120
 msgid "In progress"
 msgstr "జరుగుతోంది"
 
-#: apps/service_requests/models.py:84
+#: apps/service_requests/models.py:121
 msgid "Completed"
 msgstr "పూర్తయింది"
 
-#: apps/service_requests/models.py:85
+#: apps/service_requests/models.py:122
 msgid "Rejected"
 msgstr "తిరస్కరించారు"
 
-#: apps/service_requests/models.py:87
+#: apps/service_requests/models.py:124
 msgid "Cancelled"
 msgstr "రద్దు చేయబడింది"
 
-#: apps/service_requests/serializers.py:90 apps/service_requests/serializers.py:91 apps/service_requests/serializers.py:114
+#: apps/service_requests/serializers.py:151 apps/service_requests/serializers.py:152 apps/service_requests/serializers.py:175
 msgid "Enter your address."
 msgstr "మీ చిరునామా ఇవ్వండి."
 
-#: apps/service_requests/serializers.py:105
+#: apps/service_requests/serializers.py:166
 msgid "Give a 10-digit Indian mobile number starting with 6, 7, 8 or 9."
 msgstr "6, 7, 8 లేదా 9తో మొదలయ్యే 10 అంకెల భారత మొబైల్ నంబర్ ఇవ్వండి."
 
-#: apps/service_requests/services.py:60
+#: apps/service_requests/serializers.py:139
+msgid "Send the areas as a JSON list."
+msgstr "ప్రాంతాలను JSON జాబితాగా పంపండి."
+
+#: apps/service_requests/services.py:67
 msgid "Write the reason to reject the request."
 msgstr "అభ్యర్థనను తిరస్కరించడానికి కారణం రాయండి."
 
-#: apps/service_requests/services.py:61
+#: apps/service_requests/services.py:68
 msgid "Write a note for the citizen."
 msgstr "పౌరుడి కోసం ఒక గమనిక రాయండి."
 
-#: apps/service_requests/services.py:69
+#: apps/service_requests/services.py:78
 msgid "Assigned to the Village Admin automatically"
 msgstr "గ్రామ అడ్మిన్‌కు ఆటోమేటిక్‌గా కేటాయించబడింది"
 
-#: apps/service_requests/services.py:70
+#: apps/service_requests/services.py:79
+msgid "Assigned to the Distributor automatically"
+msgstr "డిస్ట్రిబ్యూటర్‌కు ఆటోమేటిక్‌గా కేటాయించబడింది"
+
+#: apps/service_requests/services.py:80
+msgid "Moved to the village's new Distributor"
+msgstr "గ్రామ కొత్త డిస్ట్రిబ్యూటర్‌కు మార్చబడింది"
+
+#: apps/service_requests/services.py:81
 msgid "Cancelled by the citizen"
 msgstr "పౌరుడు రద్దు చేశారు"
 
-#: apps/service_requests/services.py:123
+#: apps/service_requests/services.py:190
+msgid "Choose active districts, mandals or villages."
+msgstr "యాక్టివ్ జిల్లాలు, మండలాలు లేదా గ్రామాలను ఎంచుకోండి."
+
+#: apps/service_requests/services.py:139
 msgid "The citizen cancelled this request; it cannot be changed."
 msgstr "పౌరుడు ఈ అభ్యర్థనను రద్దు చేశారు; దీన్ని మార్చలేరు."
 
-#: apps/service_requests/services.py:158
+#: apps/service_requests/services.py:177
 msgid "A service with this name already exists."
 msgstr "ఈ పేరుతో సేవ ఇప్పటికే ఉంది."
 
-#: apps/service_requests/services.py:240
+#: apps/service_requests/services.py:238 apps/service_requests/services.py:276
+msgid "Give the price in rupees."
+msgstr "ధరను రూపాయలలో ఇవ్వండి."
+
+#: apps/service_requests/services.py:324
+#, python-format
+msgid "%(count)d requests use this product, and requests are never deleted. Keep the product switched off instead."
+msgstr "%(count)d అభ్యర్థనలు ఈ ఉత్పత్తిని ఉపయోగిస్తున్నాయి, అభ్యర్థనలు ఎప్పటికీ తొలగించబడవు. బదులుగా ఉత్పత్తిని ఆఫ్‌లో ఉంచండి."
+
+#: apps/service_requests/services.py:327
 #, python-format
 msgid "%(count)d requests use this service, and requests are never deleted. Keep the service switched off instead."
 msgstr "%(count)d అభ్యర్థనలు ఈ సేవను వాడుతున్నాయి, అభ్యర్థనలు ఎప్పటికీ తొలగించబడవు. బదులుగా ఈ సేవను ఆపివేసి ఉంచండి."
 
-#: apps/service_requests/services.py:272
+#: apps/service_requests/services.py:359
 msgid "Send every service's key exactly once."
 msgstr "ప్రతి సేవ కీని ఒక్కసారి మాత్రమే పంపండి."
 
-#: apps/service_requests/services.py:335
-msgid "This service is not available."
-msgstr "ఈ సేవ అందుబాటులో లేదు."
-
-#: apps/service_requests/services.py:340
+#: apps/service_requests/services.py:437
 msgid "Your village is not available any more. Choose your village again."
 msgstr "మీ గ్రామం ఇప్పుడు అందుబాటులో లేదు. మీ గ్రామాన్ని మళ్ళీ ఎంచుకోండి."
 
-#: apps/service_requests/services.py:386
+#: apps/service_requests/services.py:483
 msgid "No such request."
 msgstr "ఈ అభ్యర్థన లేదు."
 
-#: apps/service_requests/services.py:436
+#: apps/service_requests/services.py:535
 msgid "Assign the request to an active official of this village."
 msgstr "ఈ గ్రామంలోని యాక్టివ్ అధికారికి అభ్యర్థనను కేటాయించండి."
 
-#: apps/service_requests/services.py:449
+#: apps/service_requests/services.py:548
 msgid "Only the citizen who sent the request can cancel it."
 msgstr "అభ్యర్థన పంపిన పౌరుడు మాత్రమే దాన్ని రద్దు చేయగలరు."
 
-#: apps/service_requests/services.py:452
+#: apps/service_requests/services.py:551
 msgid "Only the person this request is assigned to can change it."
 msgstr "ఈ అభ్యర్థన కేటాయించిన వ్యక్తి మాత్రమే దాన్ని మార్చగలరు."
 
-#: apps/service_requests/services.py:455
+#: apps/service_requests/services.py:554
 msgid "Assign the request first; then the assignee changes its status."
 msgstr "ముందు అభ్యర్థనను కేటాయించండి; తర్వాత కేటాయించిన వ్యక్తి దాని స్థితి మారుస్తారు."
 
-#: apps/service_requests/services.py:457
+#: apps/service_requests/services.py:556
 msgid "Only the person this request is assigned to can assign it."
 msgstr "ఈ అభ్యర్థన కేటాయించిన వ్యక్తి మాత్రమే దాన్ని వేరొకరికి కేటాయించగలరు."
 
-#: apps/service_requests/services.py:290
+#: apps/service_requests/services.py:176
+msgid "A product with this name already exists."
+msgstr "ఈ పేరుతో ఉత్పత్తి ఇప్పటికే ఉంది."
+
+#: apps/service_requests/services.py:208
+#, python-format
+msgid "At most %(n)d areas."
+msgstr "గరిష్టం %(n)d ప్రాంతాలు."
+
+#: apps/service_requests/services.py:358
+msgid "Send every product's key exactly once."
+msgstr "ప్రతి ఉత్పత్తి కీని ఒక్కసారి మాత్రమే పంపండి."
+
+#: apps/service_requests/services.py:380
+#, python-format
+msgid "You can send at most %(n)d product requests a day."
+msgstr "మీరు రోజుకు గరిష్టం %(n)d ఉత్పత్తి అభ్యర్థనలు పంపవచ్చు."
+
+#: apps/service_requests/services.py:382
 #, python-format
 msgid "You can send at most %(n)d service requests a day."
 msgstr "మీరు రోజుకు గరిష్టం %(n)d సేవా అభ్యర్థనలు పంపవచ్చు."
 
-#: apps/service_requests/services.py:399
+#: apps/service_requests/services.py:430
+msgid "This product is not available in your village."
+msgstr "ఈ ఉత్పత్తి మీ గ్రామంలో అందుబాటులో లేదు."
+
+#: apps/service_requests/services.py:432
+msgid "This service is not available."
+msgstr "ఈ సేవ అందుబాటులో లేదు."
+
+#: apps/service_requests/services.py:534
+msgid "Assign the request to an active Distributor of this village."
+msgstr "ఈ గ్రామంలోని యాక్టివ్ డిస్ట్రిబ్యూటర్‌కు అభ్యర్థనను కేటాయించండి."
+
+#: apps/service_requests/services.py:496
 #, python-format
 msgid "This request is already %(status)s and cannot be cancelled."
 msgstr "ఈ అభ్యర్థన ఇప్పటికే '%(status)s' స్థితిలో ఉంది, కాబట్టి రద్దు చేయలేరు."
 
-#: apps/service_requests/views.py:123
+#: apps/service_requests/views.py:152
 msgid "Your role cannot see service requests."
 msgstr "మీ పాత్ర సేవా అభ్యర్థనలను చూడలేదు."
+
+#: apps/service_requests/views.py:339
+msgid "Your role cannot see product requests."
+msgstr "మీ పాత్ర ఉత్పత్తి అభ్యర్థనలను చూడలేదు."
 
 #: apps/wallet/serializers.py:15
 msgid "No reward: both accounts signed up on the same phone."

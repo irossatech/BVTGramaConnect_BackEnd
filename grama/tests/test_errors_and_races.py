@@ -76,10 +76,10 @@ def test_service_with_the_same_name_at_once_gets_the_name_answer(world, monkeypa
     Service.objects.create(key="gas_connection", name_en="Gas Connection")
     checks = iter([None])  # the first name check runs before the other create commits
 
-    def check(name_en, service=None):
+    def check(name_en, service=None, kind="SERVICE"):
         if next(checks, "again") is None:
             return None
-        return original_check(name_en, service)
+        return original_check(name_en, service, kind=kind)
 
     original_check = service_services._check_name
     monkeypatch.setattr(service_services, "_check_name", check)

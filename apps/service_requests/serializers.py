@@ -10,8 +10,8 @@ from rest_framework import serializers
 from apps.accounts import authz
 
 from . import services
-from .models import CANCELLABLE, COLORS, ICONS, RequestStatus, Service, ServiceRequest
-from .selectors import VIEW
+from .models import CANCELLABLE, COLORS, ICONS, MAX_PRICE, MIN_PRICE, RequestStatus, Service, ServiceRequest
+from .selectors import rules_of
 
 MOBILE = re.compile(r"^[6-9][0-9]{9}$")
 
@@ -79,6 +79,67 @@ class ServiceOrderSerializer(serializers.Serializer):
     keys = serializers.ListField(child=serializers.CharField(max_length=40), allow_empty=False)
 
 
+# --- Products (BVTGC-248) ----------------------------------------------------------------------------
+
+
+class ProductAreaSerializer(serializers.Serializer):
+    level = serializers.CharField()
+    id = serializers.IntegerField()
+    name = serializers.CharField()
+
+
+class ProductSerializer(ServiceSerializer):
+    """A product: a service's fields plus its price and the areas it is sold in ([] = every village)."""
+
+    areas = serializers.SerializerMethodField()
+
+    class Meta(ServiceSerializer.Meta):
+        fields = [*ServiceSerializer.Meta.fields, "price", "areas"]
+
+    @extend_schema_field(ProductAreaSerializer(many=True))
+    def get_areas(self, obj):
+        from apps.geography.areas import AreaDescriber
+
+        refs = services.area_refs(obj)
+        describer = self.context.setdefault("_areas", AreaDescriber(_language()))
+        describer.prime(refs)
+        rows = []
+        for ref in refs:
+            described = describer.describe(ref)
+            rows.append({"level": ref.level, "id": ref.id, "name": described["name"] if described else ""})
+        return rows
+
+
+class AdminProductSerializer(ProductSerializer):
+    class Meta(ProductSerializer.Meta):
+        fields = [*ProductSerializer.Meta.fields, "order", "created_at", "updated_at"]
+
+
+class ProductAreaInputSerializer(serializers.Serializer):
+    level = serializers.CharField(max_length=10)
+    id = serializers.IntegerField(required=False)
+
+
+class ProductWriteSerializer(ServiceWriteSerializer):
+    """A service's form plus `price` (whole rupees, required on create) and `areas` ([{level, id}]: districts, mandals
+    or villages; [] or STATE = every village). In multipart, `areas` arrives as a JSON string."""
+
+    price = serializers.IntegerField(min_value=MIN_PRICE, max_value=MAX_PRICE)
+    areas = ProductAreaInputSerializer(many=True, required=False)
+
+    def to_internal_value(self, data):
+        import json
+
+        if hasattr(data, "dict"):
+            data = {key: value for key, value in data.dict().items() if key != "logo"}
+            if isinstance(data.get("areas"), str):
+                try:
+                    data["areas"] = json.loads(data["areas"] or "[]")
+                except ValueError:
+                    raise serializers.ValidationError({"areas": [_("Send the areas as a JSON list.")]}) from None
+        return super().to_internal_value(data)
+
+
 # --- Requests --------------------------------------------------------------------------------------
 
 
@@ -135,6 +196,8 @@ class CitizenServiceRequestSerializer(serializers.ModelSerializer):
     """What the citizen sees: their own fields, the area, the status and the latest note."""
 
     service = serializers.CharField(source="service_id")
+    #: SERVICE or PRODUCT (BVTGC-248): a product request came through /citizen/product-requests/.
+    kind = serializers.CharField(read_only=True)
     service_name = serializers.SerializerMethodField()
     village = serializers.SerializerMethodField()
     mandal = serializers.SerializerMethodField()
@@ -145,7 +208,7 @@ class CitizenServiceRequestSerializer(serializers.ModelSerializer):
     class Meta:
         model = ServiceRequest
         fields = [
-            "id", "service", "service_name", "name", "phone", "email", "address", "details",
+            "id", "kind", "service", "service_name", "name", "phone", "email", "address", "details",
             "village", "mandal", "district", "status", "note", "can_cancel", "created_at", "updated_at",
             # BVTGC-250: as saved when the request was made; price and amount null for a service, all null before.
             "price", "discount_percent", "amount",
@@ -201,7 +264,7 @@ class ServiceRequestSerializer(CitizenServiceRequestSerializer):
         user = obj.assigned_to
         if user is None:
             return None
-        grant = authz.best_grant(user, VIEW, services.area_of(obj))
+        grant = authz.best_grant(user, rules_of(obj).view, services.area_of(obj))
         return {"id": str(user.id), "name": user.name, "role": grant.key if grant else ""}
 
     def get_allowed_actions(self, obj) -> list[str]:

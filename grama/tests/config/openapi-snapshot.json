@@ -34,6 +34,13 @@
    "204": {}
   }
  },
+ "DELETE /api/v1/admin/products/{key}/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "204": {}
+  }
+ },
  "DELETE /api/v1/admin/services/{key}/": {
   "request": {},
   "required": [],
@@ -405,6 +412,29 @@
     "[].referral_code": "string?",
     "[].roles": "array<string>",
     "[].status": "string"
+   }
+  }
+ },
+ "GET /api/v1/admin/products/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "[].areas": "array<object>",
+    "[].color": "string",
+    "[].created_at": "string",
+    "[].discount_percent": "integer",
+    "[].hint_en": "string",
+    "[].hint_te": "string",
+    "[].icon": "string",
+    "[].is_active": "boolean",
+    "[].key": "string",
+    "[].logo": "string?",
+    "[].name_en": "string",
+    "[].name_te": "string",
+    "[].order": "integer",
+    "[].price": "integer?",
+    "[].updated_at": "string"
    }
   }
  },
@@ -801,6 +831,34 @@
    }
   }
  },
+ "GET /api/v1/citizen/product-requests/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "[].address": "string",
+    "[].amount": "integer?",
+    "[].can_cancel": "boolean",
+    "[].created_at": "string",
+    "[].details": "string",
+    "[].discount_percent": "integer?",
+    "[].district": "object",
+    "[].email": "string",
+    "[].id": "integer",
+    "[].kind": "string",
+    "[].mandal": "object",
+    "[].name": "string",
+    "[].note": "string",
+    "[].phone": "string",
+    "[].price": "integer?",
+    "[].service": "string",
+    "[].service_name": "string",
+    "[].status": "string",
+    "[].updated_at": "string",
+    "[].village": "object"
+   }
+  }
+ },
  "GET /api/v1/citizen/service-requests/": {
   "request": {},
   "required": [],
@@ -815,6 +873,7 @@
     "[].district": "object",
     "[].email": "string",
     "[].id": "integer",
+    "[].kind": "string",
     "[].mandal": "object",
     "[].name": "string",
     "[].note": "string",
@@ -1383,6 +1442,98 @@
    }
   }
  },
+ "GET /api/v1/product-requests/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "count": "integer",
+    "next": "string?",
+    "previous": "string?",
+    "results": "array<object>",
+    "results[].address": "string",
+    "results[].allowed_actions": "array<string>",
+    "results[].amount": "integer?",
+    "results[].assigned_to": "object",
+    "results[].can_cancel": "boolean",
+    "results[].created_at": "string",
+    "results[].details": "string",
+    "results[].discount_percent": "integer?",
+    "results[].district": "object",
+    "results[].email": "string",
+    "results[].history": "array<object>",
+    "results[].id": "integer",
+    "results[].kind": "string",
+    "results[].mandal": "object",
+    "results[].name": "string",
+    "results[].note": "string",
+    "results[].phone": "string",
+    "results[].price": "integer?",
+    "results[].service": "string",
+    "results[].service_name": "string",
+    "results[].status": "string",
+    "results[].updated_at": "string",
+    "results[].village": "object"
+   }
+  }
+ },
+ "GET /api/v1/product-requests/{id}/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "address": "string",
+    "allowed_actions": "array<string>",
+    "amount": "integer?",
+    "assigned_to": "object",
+    "can_cancel": "boolean",
+    "created_at": "string",
+    "details": "string",
+    "discount_percent": "integer?",
+    "district": "object",
+    "email": "string",
+    "history": "array<object>",
+    "history[].assigned_to": "object?",
+    "history[].at": "string",
+    "history[].by": "object",
+    "history[].by_citizen": "boolean",
+    "history[].note": "string",
+    "history[].status": "string",
+    "id": "integer",
+    "kind": "string",
+    "mandal": "object",
+    "name": "string",
+    "note": "string",
+    "phone": "string",
+    "price": "integer?",
+    "service": "string",
+    "service_name": "string",
+    "status": "string",
+    "updated_at": "string",
+    "village": "object"
+   }
+  }
+ },
+ "GET /api/v1/products/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "200": {
+    "[].areas": "array<object>",
+    "[].color": "string",
+    "[].discount_percent": "integer",
+    "[].hint_en": "string",
+    "[].hint_te": "string",
+    "[].icon": "string",
+    "[].is_active": "boolean",
+    "[].key": "string",
+    "[].logo": "string?",
+    "[].name_en": "string",
+    "[].name_te": "string",
+    "[].price": "integer?"
+   }
+  }
+ },
  "GET /api/v1/public/showcase/": {
   "request": {},
   "required": [],
@@ -1486,6 +1637,7 @@
     "results[].email": "string",
     "results[].history": "array<object>",
     "results[].id": "integer",
+    "results[].kind": "string",
     "results[].mandal": "object",
     "results[].name": "string",
     "results[].note": "string",
@@ -1522,6 +1674,7 @@
     "history[].note": "string",
     "history[].status": "string",
     "id": "integer",
+    "kind": "string",
     "mandal": "object",
     "name": "string",
     "note": "string",
@@ -1846,6 +1999,45 @@
     "text_te": "string",
     "updated_at": "string",
     "variables": "any"
+   }
+  }
+ },
+ "PATCH /api/v1/admin/products/{key}/": {
+  "request": {
+   "areas": "array<object>",
+   "areas[].id": "integer",
+   "areas[].level": "string",
+   "color": "string",
+   "discount_percent": "integer",
+   "hint_en": "string",
+   "hint_te": "string",
+   "icon": "string",
+   "is_active": "boolean",
+   "name_en": "string",
+   "name_te": "string",
+   "price": "integer"
+  },
+  "required": [],
+  "responses": {
+   "200": {
+    "areas": "array<object>",
+    "areas[].id": "integer",
+    "areas[].level": "string",
+    "areas[].name": "string",
+    "color": "string",
+    "created_at": "string",
+    "discount_percent": "integer",
+    "hint_en": "string",
+    "hint_te": "string",
+    "icon": "string",
+    "is_active": "boolean",
+    "key": "string",
+    "logo": "string?",
+    "name_en": "string",
+    "name_te": "string",
+    "order": "integer",
+    "price": "integer?",
+    "updated_at": "string"
    }
   }
  },
@@ -2210,6 +2402,47 @@
    }
   }
  },
+ "PATCH /api/v1/product-requests/{id}/": {
+  "request": {
+   "assigned_to": "string?",
+   "note": "string",
+   "status": "string"
+  },
+  "required": [],
+  "responses": {
+   "200": {
+    "address": "string",
+    "allowed_actions": "array<string>",
+    "amount": "integer?",
+    "assigned_to": "object",
+    "can_cancel": "boolean",
+    "created_at": "string",
+    "details": "string",
+    "discount_percent": "integer?",
+    "district": "object",
+    "email": "string",
+    "history": "array<object>",
+    "history[].assigned_to": "object?",
+    "history[].at": "string",
+    "history[].by": "object",
+    "history[].by_citizen": "boolean",
+    "history[].note": "string",
+    "history[].status": "string",
+    "id": "integer",
+    "kind": "string",
+    "mandal": "object",
+    "name": "string",
+    "note": "string",
+    "phone": "string",
+    "price": "integer?",
+    "service": "string",
+    "service_name": "string",
+    "status": "string",
+    "updated_at": "string",
+    "village": "object"
+   }
+  }
+ },
  "PATCH /api/v1/service-requests/{id}/": {
   "request": {
    "assigned_to": "string?",
@@ -2237,6 +2470,7 @@
     "history[].note": "string",
     "history[].status": "string",
     "id": "integer",
+    "kind": "string",
     "mandal": "object",
     "name": "string",
     "note": "string",
@@ -2780,6 +3014,76 @@
     "errors[].row": "integer",
     "skipped": "integer",
     "updated": "integer"
+   }
+  }
+ },
+ "POST /api/v1/admin/products/": {
+  "request": {
+   "areas": "array<object>",
+   "areas[].id": "integer",
+   "areas[].level": "string",
+   "color": "string",
+   "discount_percent": "integer",
+   "hint_en": "string",
+   "hint_te": "string",
+   "icon": "string",
+   "is_active": "boolean",
+   "name_en": "string",
+   "name_te": "string",
+   "price": "integer"
+  },
+  "required": [
+   "color",
+   "name_en",
+   "price"
+  ],
+  "responses": {
+   "201": {
+    "areas": "array<object>",
+    "areas[].id": "integer",
+    "areas[].level": "string",
+    "areas[].name": "string",
+    "color": "string",
+    "created_at": "string",
+    "discount_percent": "integer",
+    "hint_en": "string",
+    "hint_te": "string",
+    "icon": "string",
+    "is_active": "boolean",
+    "key": "string",
+    "logo": "string?",
+    "name_en": "string",
+    "name_te": "string",
+    "order": "integer",
+    "price": "integer?",
+    "updated_at": "string"
+   }
+  }
+ },
+ "POST /api/v1/admin/products/order/": {
+  "request": {
+   "keys": "array<string>"
+  },
+  "required": [
+   "keys"
+  ],
+  "responses": {
+   "200": {
+    "[].areas": "array<object>",
+    "[].color": "string",
+    "[].created_at": "string",
+    "[].discount_percent": "integer",
+    "[].hint_en": "string",
+    "[].hint_te": "string",
+    "[].icon": "string",
+    "[].is_active": "boolean",
+    "[].key": "string",
+    "[].logo": "string?",
+    "[].name_en": "string",
+    "[].name_te": "string",
+    "[].order": "integer",
+    "[].price": "integer?",
+    "[].updated_at": "string"
    }
   }
  },
@@ -3402,6 +3706,99 @@
    }
   }
  },
+ "POST /api/v1/citizen/product-requests/": {
+  "request": {
+   "address": "string",
+   "client_ref": "string",
+   "details": "string",
+   "email": "string",
+   "name": "string",
+   "phone": "string",
+   "service": "string"
+  },
+  "required": [
+   "address",
+   "name",
+   "phone",
+   "service"
+  ],
+  "responses": {
+   "200": {
+    "address": "string",
+    "amount": "integer?",
+    "can_cancel": "boolean",
+    "created_at": "string",
+    "details": "string",
+    "discount_percent": "integer?",
+    "district": "object",
+    "email": "string",
+    "id": "integer",
+    "kind": "string",
+    "mandal": "object",
+    "name": "string",
+    "note": "string",
+    "phone": "string",
+    "price": "integer?",
+    "service": "string",
+    "service_name": "string",
+    "status": "string",
+    "updated_at": "string",
+    "village": "object"
+   },
+   "201": {
+    "address": "string",
+    "amount": "integer?",
+    "can_cancel": "boolean",
+    "created_at": "string",
+    "details": "string",
+    "discount_percent": "integer?",
+    "district": "object",
+    "email": "string",
+    "id": "integer",
+    "kind": "string",
+    "mandal": "object",
+    "name": "string",
+    "note": "string",
+    "phone": "string",
+    "price": "integer?",
+    "service": "string",
+    "service_name": "string",
+    "status": "string",
+    "updated_at": "string",
+    "village": "object"
+   }
+  }
+ },
+ "POST /api/v1/citizen/product-requests/{id}/cancel/": {
+  "request": {
+   "reason": "string"
+  },
+  "required": [],
+  "responses": {
+   "200": {
+    "address": "string",
+    "amount": "integer?",
+    "can_cancel": "boolean",
+    "created_at": "string",
+    "details": "string",
+    "discount_percent": "integer?",
+    "district": "object",
+    "email": "string",
+    "id": "integer",
+    "kind": "string",
+    "mandal": "object",
+    "name": "string",
+    "note": "string",
+    "phone": "string",
+    "price": "integer?",
+    "service": "string",
+    "service_name": "string",
+    "status": "string",
+    "updated_at": "string",
+    "village": "object"
+   }
+  }
+ },
  "POST /api/v1/citizen/register/": {
   "request": {
    "android_id": "string",
@@ -3461,6 +3858,7 @@
     "district": "object",
     "email": "string",
     "id": "integer",
+    "kind": "string",
     "mandal": "object",
     "name": "string",
     "note": "string",
@@ -3482,6 +3880,7 @@
     "district": "object",
     "email": "string",
     "id": "integer",
+    "kind": "string",
     "mandal": "object",
     "name": "string",
     "note": "string",
@@ -3511,6 +3910,7 @@
     "district": "object",
     "email": "string",
     "id": "integer",
+    "kind": "string",
     "mandal": "object",
     "name": "string",
     "note": "string",

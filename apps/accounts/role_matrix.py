@@ -66,6 +66,10 @@ CONTACTS = ["contacts.manage_contact"]
 # their area; a Panchayat member sees only those assigned to them and moves them on.
 SERVICE_REQUESTS_VIEW = ["service_requests.view_service_requests"]
 SERVICE_REQUESTS = [*SERVICE_REQUESTS_VIEW, "service_requests.manage_service_requests"]
+# Product requests (BVTGC-248): the village's Distributor sees and handles those assigned to them; the Super Admin
+# sees every one. District, Mandal and Village Admins and Panchayat members do not see them.
+PRODUCT_REQUESTS_VIEW = ["service_requests.view_product_requests"]
+PRODUCT_REQUESTS = [*PRODUCT_REQUESTS_VIEW, "service_requests.manage_product_requests"]
 # Every official holds it, and no citizen account does: "any official role" (BVTGC-121). Since the official
 # wallet (lead's decision of 2026-12-10, OW5) every official also uses their own wallet, as citizens do.
 OFFICIAL = ["accounts.use_official_api", "wallet.use_wallet"]
@@ -129,6 +133,7 @@ ROLE_GROUPS: dict[str, dict] = {
             *USER_ACTIONS,
             *CONTACTS,
             *SERVICE_REQUESTS,
+            *PRODUCT_REQUESTS,
             *PLATFORM_ADMIN,
             *OFFICIAL,
         ],
@@ -211,7 +216,8 @@ ROLE_GROUPS: dict[str, dict] = {
     },
     "DISTRIBUTOR": {
         # Owner's decisions of 2026-12-16, one village per assignment since 2026-12-17 (owner); Home and Bills & Recharges only: no posting,
-        # reviewing, users, service requests or important numbers. Login, /me, the inbox, the email and mobile step
+        # reviewing, users, service requests or important numbers; the product requests assigned to them (BVTGC-248).
+        # Login, /me, the inbox, the email and mobile step
         # and the wallet as every official (OFFICIAL). Only the Super Admin holds manage_distributor, so only the
         # Super Admin gives the role, blocks, resets or unlocks a Distributor, whatever the rank.
         "name": "Distributor",
@@ -221,7 +227,7 @@ ROLE_GROUPS: dict[str, dict] = {
         "platform_wide": False,
         "manage_permission": "accounts.manage_distributor",
         "password_min_length": PASSWORD_MIN_LENGTH,
-        "permissions": [*OFFICIAL, "bills.make_recharge"],
+        "permissions": [*OFFICIAL, "bills.make_recharge", *PRODUCT_REQUESTS_VIEW],
     },
     "CITIZEN": {
         # A citizen's wallet account (BVTGC-106): given at sign-up for the village chosen in the app,

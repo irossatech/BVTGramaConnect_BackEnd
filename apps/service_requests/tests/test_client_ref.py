@@ -61,9 +61,9 @@ def test_two_repeats_at_the_same_moment_make_one_request(world, phone, monkeypat
     real = services._earlier_request
     looks = []
 
-    def first_look_misses(device, client_ref):
+    def first_look_misses(device, client_ref, kind="SERVICE"):
         looks.append(client_ref)
-        return None if len(looks) == 1 else real(device, client_ref)
+        return None if len(looks) == 1 else real(device, client_ref, kind)
 
     monkeypatch.setattr(services, "_earlier_request", first_look_misses)
     again = ask(citizen, client_ref=ref)
