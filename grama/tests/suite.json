@@ -198,6 +198,7 @@
         "apps/bills/tests/test_bills.py",
         "apps/contacts/tests/test_admin.py",
         "apps/contacts/tests/test_import.py",
+        "apps/contacts/tests/test_needs_recheck.py",
         "apps/contacts/tests/test_phones.py",
         "apps/contacts/tests/test_public.py",
         "apps/contacts/tests/test_type_delete.py",
