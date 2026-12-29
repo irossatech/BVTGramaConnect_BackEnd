@@ -7,7 +7,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import RoleAssignment, User
 from apps.ads.models import AdView
 from apps.audit.models import AuditLog
 from apps.ads.tests.test_ad_views import make_ad, phone, view
@@ -39,6 +39,7 @@ def referrals(world, wallet_on):
     services.start_referral(make_citizen(world, 2, phone="b"), inviter)
     services.start_referral(make_citizen(world, 3, phone="c"), inviter)
     official = world.users["ma_tenali"]
+    RoleAssignment.objects.assign(official, "DISTRIBUTOR", world.ref("kolakaluru"))  # only Distributors earn (BVTGC-258)
     User.objects.filter(pk=official.pk).update(referral_code="OFFCODE1", wallet_android_id_hash="phone-o")
     official.refresh_from_db()
     services.ensure_wallet(official)
