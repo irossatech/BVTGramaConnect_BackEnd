@@ -464,6 +464,8 @@ class SettingsSerializer(serializers.Serializer):
     #: An official's reward = this × referral_reward_points (2026-12-12; was fixed at 2, OW7).
     official_referral_multiplier = serializers.IntegerField(min_value=1, max_value=10)
     welcome_bonuses_per_phone = serializers.IntegerField(min_value=0, max_value=10)
+    #: What points are worth: this many points are Rs 1 (BVTGC-256). Never 0, so the clients can always divide.
+    points_per_rupee = serializers.IntegerField(min_value=1, max_value=1000)
     # The stay-active bonus (BVTGC-217; contract section 21, "Stay-active bonus").
     stay_bonus_enabled = serializers.BooleanField()
     #: [{"days": 1 to 3,650, "points": 1 to 100,000}], at most 20, no repeated days; checked one by one in

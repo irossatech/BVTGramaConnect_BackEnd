@@ -119,6 +119,7 @@ class AppConfigView(APIView):
                 "referrals_per_month": serializers.IntegerField(),
                 "official_referrals_per_month": serializers.IntegerField(),
                 "official_referral_multiplier": serializers.IntegerField(),
+                "points_per_rupee": serializers.IntegerField(),
             },
         ),
     )
@@ -151,6 +152,8 @@ class AppConfigView(APIView):
                 # Officials earn this many times referral_reward_points (official wallet, OW7; the Super Admin's
                 # setting since 2026-12-12), for the app's invite text in an official's wallet.
                 "official_referral_multiplier": wallet_setting("OFFICIAL_REFERRAL_MULTIPLIER"),
+                # What points are worth (BVTGC-256): this many points are Rs 1. The app works out "= Rs 4.50" itself.
+                "points_per_rupee": wallet_setting("POINTS_PER_RUPEE"),
             }
         )
 
@@ -657,6 +660,8 @@ WALLET_SETTINGS = {
     "official_referrals_per_month": "OFFICIAL_REFERRALS_PER_MONTH",
     "official_referral_multiplier": "OFFICIAL_REFERRAL_MULTIPLIER",
     "welcome_bonuses_per_phone": "WELCOME_BONUSES_PER_PHONE",
+    # What points are worth (BVTGC-256).
+    "points_per_rupee": "POINTS_PER_RUPEE",
     # The stay-active bonus (BVTGC-217).
     "stay_bonus_enabled": "STAY_BONUS_ENABLED",
     "stay_bonus_steps": "STAY_BONUS_STEPS",

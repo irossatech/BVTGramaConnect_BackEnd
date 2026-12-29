@@ -871,6 +871,11 @@ OFFICIAL_REFERRAL_MULTIPLIER = env.int("OFFICIAL_REFERRAL_MULTIPLIER", default=2
 if not 1 <= OFFICIAL_REFERRAL_MULTIPLIER <= 10:
     raise ImproperlyConfigured("OFFICIAL_REFERRAL_MULTIPLIER must be 1 to 10.")
 WELCOME_BONUSES_PER_PHONE = env.int("WELCOME_BONUSES_PER_PHONE", default=3)
+# What points are worth (BVTGC-256): this many points are Rs 1. Only shown next to every wallet's points; points
+# are never paid out as cash. A console setting (1 to 1,000, never 0); this is the value until one is saved.
+POINTS_PER_RUPEE = env.int("POINTS_PER_RUPEE", default=10)
+if not 1 <= POINTS_PER_RUPEE <= 1000:
+    raise ImproperlyConfigured("POINTS_PER_RUPEE must be 1 to 1000.")
 # Stay-active bonus (BVTGC-217): a citizen (invited, or since 2026-12-18 without an invite code under the welcome
 # bonus's limits per phone) earns each step's points once their lifetime count of active
 # days (days the app was opened) reaches its days. The steps are runtime settings the Super Admin edits in the
