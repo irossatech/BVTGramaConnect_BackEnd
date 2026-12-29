@@ -17,7 +17,7 @@ POST /api/v1/admin/citizen-accounts/{id}/block/, /unblock/, /delete/   {reason}
 POST /api/v1/admin/citizen-accounts/{id}/subscribe/, /unsubscribe/   {reason} (BVTGC-252)
 """
 
-from django.db.models import Count
+from django.db.models import Count, F
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -149,6 +149,15 @@ class AdminAccountsView(APIView):
         return Response(self.rows([account])[0])
 
 
+#: ?ordering= of the citizen accounts list (console review item 6, 2026-12-29): "top inviters" and "gone quiet".
+#: An account without a wallet counts as 0 points (last); one never active is the quietest (first).
+ACCOUNT_ORDERINGS = {
+    "-created_at": ("-created_at", "-pk"),
+    "-confirmed_points": (F("user__wallet__confirmed_points").desc(nulls_last=True), "-created_at", "-pk"),
+    "last_active_at": (F("last_active_at").asc(nulls_first=True), "-created_at", "-pk"),
+}
+
+
 class CitizenAccountsView(AdminAccountsView):
     @extend_schema(
         summary="Super Admin: citizen wallet accounts, newest first",
@@ -156,6 +165,8 @@ class CitizenAccountsView(AdminAccountsView):
             OpenApiParameter("q", OpenApiTypes.STR, description="A name, the last 4 digits of the number, or a referral code"),
             OpenApiParameter("village_id", OpenApiTypes.INT),
             OpenApiParameter("status", OpenApiTypes.STR, enum=list(services_admin.STATUSES)),
+            OpenApiParameter("ordering", OpenApiTypes.STR, enum=list(ACCOUNT_ORDERINGS),
+                             description="Default -created_at (newest first)"),
             OpenApiParameter("page", OpenApiTypes.INT),
             OpenApiParameter("page_size", OpenApiTypes.INT),
         ],
@@ -175,8 +186,12 @@ class CitizenAccountsView(AdminAccountsView):
                 message = _("status is active, blocked or deleted.")
                 raise ApiError("validation_error", message, fields={"status": [message]})
             rows = rows.filter(services_admin.status_q(chosen))
+        ordering = params.get("ordering", "").strip() or "-created_at"
+        if ordering not in ACCOUNT_ORDERINGS:
+            message = _("Unknown ordering.")
+            raise ApiError("validation_error", message, fields={"ordering": list(ACCOUNT_ORDERINGS)})
         paginator = PageNumberPagination()
-        page = paginator.paginate_queryset(rows.order_by("-created_at", "-pk"), request, view=self)
+        page = paginator.paginate_queryset(rows.order_by(*ACCOUNT_ORDERINGS[ordering]), request, view=self)
         return paginator.get_paginated_response(self.rows(page))
 
 

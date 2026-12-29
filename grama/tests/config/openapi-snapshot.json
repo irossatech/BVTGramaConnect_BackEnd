@@ -86,6 +86,7 @@
     "previous": "string?",
     "results": "array<object>",
     "results[].area": "object",
+    "results[].clicks": "integer",
     "results[].created_at": "string",
     "results[].duration_s": "integer?",
     "results[].ends_on": "string?",
@@ -107,6 +108,7 @@
   "responses": {
    "200": {
     "area": "object",
+    "clicks": "integer",
     "created_at": "string",
     "duration_s": "integer?",
     "ends_on": "string?",
@@ -266,6 +268,7 @@
     "results[].message": "string",
     "results[].mobile": "string",
     "results[].name": "string",
+    "results[].note": "string",
     "results[].village_text": "string"
    }
   }
@@ -284,6 +287,7 @@
     "message": "string",
     "mobile": "string",
     "name": "string",
+    "note": "string",
     "village_text": "string"
    }
   }
@@ -1830,6 +1834,7 @@
   "responses": {
    "200": {
     "area": "object",
+    "clicks": "integer",
     "created_at": "string",
     "duration_s": "integer?",
     "ends_on": "string?",
@@ -1899,7 +1904,8 @@
  },
  "PATCH /api/v1/admin/contact-messages/{id}/": {
   "request": {
-   "handled": "boolean"
+   "handled": "boolean",
+   "note": "string"
   },
   "required": [],
   "responses": {
@@ -1913,6 +1919,7 @@
     "message": "string",
     "mobile": "string",
     "name": "string",
+    "note": "string",
     "village_text": "string"
    }
   }
@@ -2566,6 +2573,7 @@
   "responses": {
    "201": {
     "area": "object",
+    "clicks": "integer",
     "created_at": "string",
     "duration_s": "integer?",
     "ends_on": "string?",
@@ -3208,6 +3216,13 @@
     "held_points": "integer",
     "next_release_at": "string?"
    }
+  }
+ },
+ "POST /api/v1/ads/{id}/click/": {
+  "request": {},
+  "required": [],
+  "responses": {
+   "204": {}
   }
  },
  "POST /api/v1/ads/{id}/view/": {

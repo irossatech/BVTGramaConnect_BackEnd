@@ -39,7 +39,7 @@ from apps.geography.models import AreaLevel
 from apps.posts.media import ALLOWED_FORMATS, MAX_PIXELS, PreparedVideo, media_budget, prepare_video
 from grama.exceptions import ApiError
 
-from .models import Ad, AdView
+from .models import Ad, AdClick, AdView
 
 #: The largest Ad.duration_s a PositiveSmallIntegerField holds on SQLite, MySQL and PostgreSQL.
 DURATION_MAX_S = 32767
@@ -305,3 +305,28 @@ def count_view(device, ad_id: int, watched_s, *, user=None, account=None) -> dic
         except IntegrityError:
             counted = False  # the same install or official, counted by a call at the same moment
     return {"views": Ad.objects.filter(pk=ad.pk).values_list("views", flat=True).first() or 0, "counted": counted}
+
+
+def count_click(device, ad_id: int, *, user=None) -> bool:
+    """POST /ads/<id>/click/ (console review item 6, 2026-12-29): count a tap on the link of a live ad shown to this
+    install's village, or to one of this official's areas; once per install (or official) per ad per India day.
+    True when counted; False for a repeat that day. 404 as for count_view. The same lock order as count_view: the ad
+    row is updated before the tap is inserted, in one savepoint, so two taps at once cannot deadlock on MySQL."""
+    if user is not None:
+        live = {pk for area in official_areas(user) for pk in for_area(area).values_list("pk", flat=True)}
+        who = {"user": user}
+    else:
+        live = set(for_village(device.village_id).values_list("pk", flat=True))
+        who = {"device": device}
+    if ad_id not in live:
+        raise ApiError("not_found", _("This ad is not shown here."), status=404)
+    day = timezone.localdate()
+    if AdClick.objects.filter(ad_id=ad_id, day=day, **who).exists():
+        return False  # a repeat today: no lock taken
+    try:
+        with transaction.atomic():
+            Ad.objects.filter(pk=ad_id).update(clicks=F("clicks") + 1)
+            AdClick.objects.create(ad_id=ad_id, day=day, **who)
+        return True
+    except IntegrityError:
+        return False  # the same install or official, counted by a call at the same moment

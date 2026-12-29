@@ -545,6 +545,8 @@ REST_FRAMEWORK = {
         "device_id": env.str("OFFICIAL_DEVICE_ID_RATE", default="10/day"),
         # POST /ads/<id>/view/ (BVTGC-220), per citizen app install.
         "ad_view": env.str("AD_VIEW_RATE", default="120/hour"),
+        # POST /ads/<id>/click/ (console review item 6, 2026-12-29), per citizen app install or official.
+        "ad_click": env.str("AD_CLICK_RATE", default="120/hour"),
     },
 }
  

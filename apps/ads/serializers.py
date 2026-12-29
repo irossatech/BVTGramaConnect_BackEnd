@@ -73,9 +73,9 @@ class AdminAdSerializer(serializers.ModelSerializer):
         model = Ad
         fields = [
             "id", "title", "image", "video", "duration_s", "link", "area", "starts_on", "ends_on", "is_active",
-            "views", "created_at", "updated_at",
+            "views", "clicks", "created_at", "updated_at",
         ]
-        read_only_fields = ["views"]
+        read_only_fields = ["views", "clicks"]
 
     def get_image(self, obj) -> str:
         return absolute(self.context.get("request"), obj.image)

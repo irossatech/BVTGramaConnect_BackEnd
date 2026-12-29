@@ -382,7 +382,7 @@ msgstr "ఇలాంటి యాక్టివ్ ప్రాంతం లే
 msgid "Your role cannot give this role."
 msgstr "మీ పాత్ర ఈ పాత్రను ఇవ్వలేదు."
 
-#: apps/accounts/views_users.py:283
+#: apps/accounts/views_users.py:283 apps/citizens/views_admin.py:191
 msgid "Unknown ordering."
 msgstr "తెలియని క్రమం."
 
@@ -465,7 +465,7 @@ msgstr "ముగింపు తేదీ ప్రారంభ తేదీక
 msgid "Choose a banner image or video."
 msgstr "బ్యానర్ చిత్రం లేదా వీడియో ఎంచుకోండి."
 
-#: apps/ads/services.py:283
+#: apps/ads/services.py:283 apps/ads/services.py:322
 msgid "This ad is not shown here."
 msgstr "ఈ ప్రకటన ఇక్కడ చూపబడదు."
 
@@ -484,11 +484,11 @@ msgstr "చిత్రం వెడల్పు కనీసం %(px)d పి�
 msgid "Watch at least %(n)d seconds of the video."
 msgstr "వీడియోను కనీసం %(n)d సెకన్లు చూడండి."
 
-#: apps/ads/views.py:42 apps/ads/views.py:42 apps/citizens/views_admin.py:170 apps/contacts/views_public.py:37 apps/contacts/views_public.py:37 apps/feed/views.py:90
+#: apps/ads/views.py:42 apps/ads/views.py:42 apps/citizens/views_admin.py:181 apps/contacts/views_public.py:37 apps/contacts/views_public.py:37 apps/feed/views.py:90
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:176 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:792 apps/service_requests/views.py:288 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
+#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:792 apps/service_requests/views.py:288 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -852,139 +852,143 @@ msgstr "సంప్రదింపు సందేశాన్ని పరి�
 msgid "marked a contact message as new"
 msgstr "సంప్రదింపు సందేశాన్ని కొత్తదిగా గుర్తించారు"
 
-#: apps/audit/labels.py:118
+#: apps/audit/labels.py:117
+msgid "changed the note on a contact message"
+msgstr "సంప్రదింపు సందేశంపై గమనికను మార్చారు"
+
+#: apps/audit/labels.py:119
 msgid "registered a citizen phone"
 msgstr "పౌరుని ఫోన్‌ను నమోదు చేశారు"
 
-#: apps/audit/labels.py:119
+#: apps/audit/labels.py:120
 msgid "blocked a citizen’s phone"
 msgstr "పౌరుని ఫోన్‌ను నిరోధించారు"
 
-#: apps/audit/labels.py:120
+#: apps/audit/labels.py:121
 msgid "unblocked a citizen’s phone"
 msgstr "పౌరుని ఫోన్‌పై నిరోధాన్ని తొలగించారు"
 
-#: apps/audit/labels.py:121
+#: apps/audit/labels.py:122
 msgid "ended a citizen’s block (its time was up)"
 msgstr "పౌరుని నిరోధాన్ని ముగించారు (సమయం పూర్తయింది)"
 
-#: apps/audit/labels.py:122
+#: apps/audit/labels.py:123
 msgid "discarded a citizen’s waiting posts"
 msgstr "పౌరుని వేచి ఉన్న పోస్ట్‌లను తిరస్కరించారు"
 
-#: apps/audit/labels.py:124
+#: apps/audit/labels.py:125
 msgid "sent a wallet code by email"
 msgstr "వాలెట్ కోడ్‌ను ఈమెయిల్‌లో పంపారు"
 
-#: apps/audit/labels.py:125
+#: apps/audit/labels.py:126
 msgid "created a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతా సృష్టించారు"
 
-#: apps/audit/labels.py:126
+#: apps/audit/labels.py:127
 msgid "reset a forgotten wallet password with an email code"
 msgstr "ఈమెయిల్ కోడ్‌తో మర్చిపోయిన వాలెట్ పాస్‌వర్డ్‌ను రీసెట్ చేశారు"
 
-#: apps/audit/labels.py:127
+#: apps/audit/labels.py:128
 msgid "changed their wallet password"
 msgstr "తమ వాలెట్ పాస్‌వర్డ్ మార్చారు"
 
-#: apps/audit/labels.py:128
+#: apps/audit/labels.py:129
 msgid "changed their wallet account’s email"
 msgstr "తమ వాలెట్ ఖాతా ఈమెయిల్ మార్చారు"
 
-#: apps/audit/labels.py:129
+#: apps/audit/labels.py:130
 msgid "changed their wallet account’s mobile number"
 msgstr "తమ వాలెట్ ఖాతా మొబైల్ నంబర్ మార్చారు"
 
-#: apps/audit/labels.py:130
+#: apps/audit/labels.py:131
 msgid "moved their wallet account to another village"
 msgstr "తమ వాలెట్ ఖాతాను వేరే గ్రామానికి మార్చారు"
 
-#: apps/audit/labels.py:131
+#: apps/audit/labels.py:132
 msgid "deleted a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతా తొలగించారు"
 
-#: apps/audit/labels.py:132
+#: apps/audit/labels.py:133
 msgid "looked up a citizen wallet account by number or email"
 msgstr "నంబర్ లేదా ఈమెయిల్‌తో పౌరుని వాలెట్ ఖాతాను వెతికారు"
 
-#: apps/audit/labels.py:133
+#: apps/audit/labels.py:134
 msgid "opened a citizen wallet account with its full email"
 msgstr "పౌరుని వాలెట్ ఖాతాను పూర్తి ఈమెయిల్‌తో తెరిచారు"
 
-#: apps/audit/labels.py:134
+#: apps/audit/labels.py:135
 msgid "set a new email for a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాకు కొత్త ఈమెయిల్ పెట్టారు"
 
-#: apps/audit/labels.py:135
+#: apps/audit/labels.py:136
 msgid "removed the mobile number from a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతా నుండి మొబైల్ నంబర్ తొలగించారు"
 
-#: apps/audit/labels.py:136
+#: apps/audit/labels.py:137
 msgid "blocked a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాను బ్లాక్ చేశారు"
 
-#: apps/audit/labels.py:137
+#: apps/audit/labels.py:138
 msgid "made a citizen a subscriber"
 msgstr "పౌరుని సబ్‌స్క్రైబర్‌గా చేశారు"
 
-#: apps/audit/labels.py:138
+#: apps/audit/labels.py:139
 msgid "made a subscriber a normal citizen again"
 msgstr "సబ్‌స్క్రైబర్‌ను మళ్ళీ సాధారణ పౌరునిగా చేశారు"
 
-#: apps/audit/labels.py:139
+#: apps/audit/labels.py:140
 msgid "unblocked a citizen wallet account"
 msgstr "పౌరుని వాలెట్ ఖాతాను అన్‌బ్లాక్ చేశారు"
 
-#: apps/audit/labels.py:141
+#: apps/audit/labels.py:142
 msgid "started a referral (a friend signed up with a code)"
 msgstr "రిఫరల్ ప్రారంభమైంది (స్నేహితుడు కోడ్‌తో నమోదయ్యారు)"
 
-#: apps/audit/labels.py:142
+#: apps/audit/labels.py:143
 msgid "confirmed a referral"
 msgstr "రిఫరల్‌ను నిర్ధారించారు"
 
-#: apps/audit/labels.py:143
+#: apps/audit/labels.py:144
 msgid "did not confirm a referral"
 msgstr "రిఫరల్‌ను నిర్ధారించలేదు"
 
-#: apps/audit/labels.py:144
+#: apps/audit/labels.py:145
 msgid "found a wallet whose balance differs from its history"
 msgstr "చరిత్రతో సరిపోలని నిల్వ ఉన్న వాలెట్‌ను గుర్తించారు"
 
-#: apps/audit/labels.py:145
+#: apps/audit/labels.py:146
 msgid "opened the wallet (Distributor)"
 msgstr "వాలెట్ తెరిచారు (డిస్ట్రిబ్యూటర్)"
 
-#: apps/audit/labels.py:146
+#: apps/audit/labels.py:147
 msgid "corrected a citizen's points"
 msgstr "పౌరుని పాయింట్లను సరిచేశారు"
 
-#: apps/audit/labels.py:147
+#: apps/audit/labels.py:148
 msgid "paid a citizen stay-active bonus points"
 msgstr "పౌరునికి యాక్టివ్ బోనస్ పాయింట్లు చెల్లించింది"
 
-#: apps/audit/labels.py:148
+#: apps/audit/labels.py:149
 msgid "gave or took back points for a post"
 msgstr "పోస్ట్ కోసం పాయింట్లు ఇచ్చారు లేదా వెనక్కి తీసుకున్నారు"
 
-#: apps/audit/labels.py:150
+#: apps/audit/labels.py:151
 msgid "exported a report"
 msgstr "నివేదికను ఎగుమతి చేశారు"
 
-#: apps/audit/labels.py:151
+#: apps/audit/labels.py:152
 msgid "email not delivered"
 msgstr "ఈమెయిల్ చేరలేదు"
 
-#: apps/audit/labels.py:152
+#: apps/audit/labels.py:153
 msgid "email skipped"
 msgstr "ఈమెయిల్ పంపలేదు"
 
-#: apps/audit/labels.py:153
+#: apps/audit/labels.py:154
 msgid "notification not delivered"
 msgstr "నోటిఫికేషన్ చేరలేదు"
 
-#: apps/audit/labels.py:162
+#: apps/audit/labels.py:163
 #, python-format
 msgid "other action (%(code)s)"
 msgstr "ఇతర చర్య (%(code)s)"
@@ -1058,7 +1062,7 @@ msgstr "ఆడిట్ లాగ్‌ను సూపర్ అడ్మిన
 msgid "Only Super Admins can download the audit log."
 msgstr "ఆడిట్ లాగ్‌ను సూపర్ అడ్మిన్లు మాత్రమే డౌన్‌లోడ్ చేయగలరు."
 
-#: apps/audit/views.py:237 apps/wallet/views_admin.py:460 apps/web_admin/api.py:590
+#: apps/audit/views.py:237 apps/wallet/views_admin.py:464 apps/web_admin/api.py:590
 msgid "Only CSV export is available."
 msgstr "CSV ఎగుమతి మాత్రమే అందుబాటులో ఉంది."
 
@@ -1299,7 +1303,7 @@ msgstr "పౌరుల వాలెట్ ఖాతాలను సూపర్
 msgid "active is 1 or 0."
 msgstr "active విలువ 1 లేదా 0."
 
-#: apps/citizens/views_admin.py:175
+#: apps/citizens/views_admin.py:186
 msgid "status is active, blocked or deleted."
 msgstr "status విలువ active, blocked లేదా deleted."
 
@@ -1315,7 +1319,7 @@ msgstr "1 లేదా 0"
 msgid "Not a district id."
 msgstr "ఇది జిల్లా ఐడి కాదు."
 
-#: apps/citizens/views_admin.py:170
+#: apps/citizens/views_admin.py:181
 msgid "Not a village id."
 msgstr "ఇది గ్రామం ఐడి కాదు."
 
@@ -2618,11 +2622,11 @@ msgstr "పాయింట్లను సూపర్ అడ్మిన్ మ
 msgid "Only the Super Admin can see officials' wallets."
 msgstr "అధికారుల వాలెట్లను సూపర్ అడ్మిన్ మాత్రమే చూడగలరు."
 
-#: apps/wallet/views_admin.py:352
+#: apps/wallet/views_admin.py:356
 msgid "Give a date as YYYY-MM-DD."
 msgstr "తేదీని YYYY-MM-DD రూపంలో ఇవ్వండి."
 
-#: apps/wallet/views_admin.py:433
+#: apps/wallet/views_admin.py:437
 msgid "Only the Super Admin can export wallets."
 msgstr "వాలెట్లను సూపర్ అడ్మిన్ మాత్రమే ఎగుమతి చేయగలరు."
 
@@ -2635,11 +2639,11 @@ msgstr "%(name)s వీటిలో ఒకటి అయి ఉండాలి: %
 msgid "No such wallet."
 msgstr "అలాంటి వాలెట్ లేదు."
 
-#: apps/wallet/views_admin.py:390
+#: apps/wallet/views_admin.py:394
 msgid "Not an account id."
 msgstr "ఇది ఖాతా ఐడి కాదు."
 
-#: apps/wallet/views_admin.py:463
+#: apps/wallet/views_admin.py:467
 msgid "type is referrals or entries."
 msgstr "type విలువ referrals లేదా entries."
 
@@ -2659,7 +2663,7 @@ msgstr "ఈ అధికారికి ఇంకా వాలెట్ లే�
 msgid "Choose missing."
 msgstr "missing ఎంచుకోండి."
 
-#: apps/wallet/views_admin.py:467
+#: apps/wallet/views_admin.py:471
 #, python-format
 msgid "More than %(n)d rows match. Narrow the filters."
 msgstr "%(n)d కంటే ఎక్కువ వరుసలు సరిపోలుతున్నాయి. ఫిల్టర్లను మరింత కుదించండి."
@@ -2680,13 +2684,17 @@ msgstr "1 నుండి 366."
 msgid "Use csv."
 msgstr "csv వాడండి."
 
-#: apps/web_admin/growth_reports.py:163
+#: apps/web_admin/growth_reports.py:164
 msgid "type must be citizen or official."
 msgstr "type citizen లేదా official అయి ఉండాలి."
 
-#: apps/web_admin/growth_reports.py:163
+#: apps/web_admin/growth_reports.py:164
 msgid "citizen or official."
 msgstr "citizen లేదా official."
+
+#: apps/web_public/api.py:312
+msgid "A note goes with a handled message."
+msgstr "గమనిక పరిష్కరించిన సందేశానికి మాత్రమే జోడించవచ్చు."
 
 #: apps/web_public/api.py:60
 msgid "Enter your name."
@@ -2700,11 +2708,15 @@ msgstr "మీ గ్రామం ఇవ్వండి."
 msgid "Enter a message."
 msgstr "సందేశం రాయండి."
 
-#: apps/web_public/api.py:280 apps/web_public/api.py:287
+#: apps/web_public/api.py:293 apps/web_public/api.py:303
 msgid "No such message."
 msgstr "ఈ సందేశం లేదు."
 
-#: apps/web_public/api.py:248
+#: apps/web_public/api.py:234
+msgid "Send handled, note or both."
+msgstr "handled, note లేదా రెండూ పంపండి."
+
+#: apps/web_public/api.py:261
 msgid "Status is new or handled."
 msgstr "స్థితి new లేదా handled."
 
