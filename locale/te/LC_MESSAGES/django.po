@@ -419,7 +419,7 @@ msgstr "ఈ యూజర్ పేరు ఇప్పటికే వాడు�
 msgid "Your role cannot move this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్రాంతానికి మార్చలేదు."
 
-#: apps/accounts/views_users.py:233 apps/ads/views.py:59 apps/contacts/views_admin.py:85 apps/posts/views.py:324 apps/posts/views.py:635
+#: apps/accounts/views_users.py:233 apps/ads/views.py:59 apps/contacts/views_admin.py:87 apps/posts/views.py:335 apps/posts/views.py:646
 msgid "Give both level and area_id."
 msgstr "level, area_id రెండూ ఇవ్వండి."
 
@@ -428,7 +428,7 @@ msgstr "level, area_id రెండూ ఇవ్వండి."
 msgid "Give a number of days from 1 to %(n)d."
 msgstr "1 నుండి %(n)d వరకు రోజుల సంఖ్య ఇవ్వండి."
 
-#: apps/accounts/views_users.py:300 apps/accounts/views_users.py:300 apps/posts/views.py:396 apps/service_requests/views.py:202
+#: apps/accounts/views_users.py:300 apps/accounts/views_users.py:300 apps/posts/views.py:407 apps/service_requests/views.py:228
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
@@ -488,7 +488,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:176 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:781 apps/service_requests/views.py:262 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
+#: apps/ads/views.py:176 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:792 apps/service_requests/views.py:288 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -1034,7 +1034,7 @@ msgstr "%(n)d కంటే ఎక్కువ ఎంట్రీలు సరి
 msgid "Use a date like 2026-10-14."
 msgstr "2026-10-14 లాంటి తేదీ ఇవ్వండి."
 
-#: apps/audit/views.py:130 apps/posts/views.py:371
+#: apps/audit/views.py:130 apps/posts/views.py:382
 msgid "Give a user id."
 msgstr "యూజర్ ఐడి ఇవ్వండి."
 
@@ -1054,7 +1054,7 @@ msgstr "CSV ఎగుమతి మాత్రమే అందుబాటుల
 msgid "Invalid date."
 msgstr "తేదీ సరైనది కాదు."
 
-#: apps/audit/views.py:130 apps/posts/views.py:371
+#: apps/audit/views.py:130 apps/posts/views.py:382
 msgid "Not a user id."
 msgstr "ఇది యూజర్ ఐడి కాదు."
 
@@ -1267,7 +1267,7 @@ msgstr "ఈ ఈమెయిల్ మరో పౌరుని ఖాతాక�
 msgid "No such citizen account."
 msgstr "అలాంటి పౌరుని ఖాతా లేదు."
 
-#: apps/citizens/services_admin.py:93 apps/wallet/services.py:418
+#: apps/citizens/services_admin.py:93 apps/wallet/services.py:436
 msgid "This account was deleted; it cannot be changed."
 msgstr "ఈ ఖాతా తొలగించబడింది; దీన్ని మార్చలేరు."
 
@@ -1291,7 +1291,7 @@ msgstr "active విలువ 1 లేదా 0."
 msgid "status is active, blocked or deleted."
 msgstr "status విలువ active, blocked లేదా deleted."
 
-#: apps/citizens/views_admin.py:83
+#: apps/citizens/views_admin.py:83 apps/service_requests/views.py:211
 msgid "Give a district id."
 msgstr "జిల్లా ఐడి ఇవ్వండి."
 
@@ -1451,7 +1451,7 @@ msgstr "ఈ నంబర్ ఇక్కడ ఇప్పటికే ఉంద�
 msgid "This area already has the most numbers allowed."
 msgstr "ఈ ప్రాంతంలో అనుమతించిన గరిష్ట నంబర్లు ఇప్పటికే ఉన్నాయి."
 
-#: apps/contacts/services.py:174 apps/contacts/services.py:304 apps/contacts/views_admin.py:117
+#: apps/contacts/services.py:174 apps/contacts/services.py:304 apps/contacts/views_admin.py:127
 msgid "No such number."
 msgstr "ఈ నంబర్ లేదు."
 
@@ -1472,7 +1472,7 @@ msgstr "ఈ కీ ఇప్పటికే వాడుకలో ఉంది."
 msgid "%(count)d numbers use this type. Change their type or remove them first, or switch the type off."
 msgstr "%(count)d నంబర్లు ఈ రకాన్ని వాడుతున్నాయి. ముందు వాటి రకం మార్చండి లేదా వాటిని తొలగించండి, లేదా ఈ రకాన్ని ఆపివేయండి."
 
-#: apps/contacts/services.py:363 apps/contacts/services.py:379 apps/contacts/views_admin.py:197
+#: apps/contacts/services.py:363 apps/contacts/services.py:379 apps/contacts/views_admin.py:207
 msgid "No such type."
 msgstr "ఈ రకం లేదు."
 
@@ -1557,35 +1557,35 @@ msgstr "ఫైల్ సరైన CSV కాదు: %s."
 msgid "At most %d rows."
 msgstr "గరిష్టం %d వరుసలు."
 
-#: apps/contacts/views_admin.py:156 apps/geography/views_admin.py:266
+#: apps/contacts/views_admin.py:166 apps/geography/views_admin.py:266
 msgid "Attach a CSV file."
 msgstr "CSV ఫైల్ జత చేయండి."
 
-#: apps/contacts/views_admin.py:158
+#: apps/contacts/views_admin.py:168
 msgid "The file is too large."
 msgstr "ఫైల్ చాలా పెద్దది."
 
-#: apps/contacts/views_admin.py:167
+#: apps/contacts/views_admin.py:177
 msgid "Nothing was imported: fix the rows listed."
 msgstr "ఏదీ దిగుమతి కాలేదు: చూపించిన వరుసలను సరిచేయండి."
 
-#: apps/contacts/views_admin.py:81
+#: apps/contacts/views_admin.py:83
 msgid "Section is AREA or HELPLINE."
 msgstr "విభాగం AREA లేదా HELPLINE."
 
-#: apps/contacts/views_admin.py:163 apps/geography/views_admin.py:277
+#: apps/contacts/views_admin.py:173 apps/geography/views_admin.py:277
 msgid "Save the file as UTF-8 CSV."
 msgstr "ఫైల్‌ను UTF-8 CSVగా సేవ్ చేయండి."
 
-#: apps/contacts/views_admin.py:156 apps/geography/views.py:57 apps/geography/views_admin.py:246 apps/geography/views_admin.py:266
+#: apps/contacts/views_admin.py:166 apps/geography/views.py:57 apps/geography/views_admin.py:246 apps/geography/views_admin.py:266
 msgid "Required."
 msgstr "తప్పనిసరి."
 
-#: apps/contacts/views_admin.py:85 apps/posts/views.py:324
+#: apps/contacts/views_admin.py:87 apps/posts/views.py:335
 msgid "Required with level."
 msgstr "level ఇచ్చినప్పుడు తప్పనిసరి."
 
-#: apps/contacts/views_admin.py:163 apps/geography/views_admin.py:277
+#: apps/contacts/views_admin.py:173 apps/geography/views_admin.py:277
 msgid "Not UTF-8."
 msgstr "UTF-8 కాదు."
 
@@ -2233,7 +2233,7 @@ msgstr "ఈ పోస్ట్‌ను రచయిత మాత్రమే �
 msgid "Only the author can delete this post."
 msgstr "ఈ పోస్ట్‌ను రచయిత మాత్రమే తొలగించగలరు."
 
-#: apps/posts/services.py:801 apps/posts/views.py:582
+#: apps/posts/services.py:801 apps/posts/views.py:593
 msgid "Your role cannot review posts."
 msgstr "మీ పాత్ర పోస్టులను సమీక్షించలేదు."
 
@@ -2280,7 +2280,7 @@ msgstr "%(s)s లో ఒకటి, ప్రస్తుతది కాకు�
 msgid "Another reviewer already acted on this post."
 msgstr "ఈ పోస్ట్‌పై మరో సమీక్షకులు ఇప్పటికే నిర్ణయం తీసుకున్నారు."
 
-#: apps/posts/views.py:752
+#: apps/posts/views.py:763
 msgid "Someone else changed Settings. Check and save again."
 msgstr "సెట్టింగ్‌లను వేరొకరు మార్చారు. చూసి మళ్ళీ సేవ్ చేయండి."
 
@@ -2293,20 +2293,20 @@ msgstr "%(count)d పోస్టులు ఈ వర్గాన్ని వ�
 msgid "Unknown source."
 msgstr "తెలియని మూలం."
 
-#: apps/posts/views.py:336
+#: apps/posts/views.py:347
 msgid "Only the Super Admin can list a citizen's posts."
 msgstr "పౌరుడి పోస్టుల జాబితాను సూపర్ అడ్మిన్ మాత్రమే చూడగలరు."
 
-#: apps/posts/views.py:339
+#: apps/posts/views.py:350
 msgid "Give a citizen id."
 msgstr "పౌరుడి ఐడి ఇవ్వండి."
 
-#: apps/posts/views.py:714
+#: apps/posts/views.py:725
 #, python-format
 msgid "These are not active mandals: %(ids)s."
 msgstr "ఇవి యాక్టివ్ మండలాలు కావు: %(ids)s."
 
-#: apps/posts/views.py:811
+#: apps/posts/views.py:822
 msgid "Telugu cannot be switched off."
 msgstr "తెలుగును ఆపివేయలేరు."
 
@@ -2314,11 +2314,11 @@ msgstr "తెలుగును ఆపివేయలేరు."
 msgid "official or citizen"
 msgstr "official లేదా citizen"
 
-#: apps/posts/views.py:339
+#: apps/posts/views.py:350
 msgid "Not a citizen id."
 msgstr "ఇది పౌరుడి ఐడి కాదు."
 
-#: apps/posts/views.py:811
+#: apps/posts/views.py:822
 msgid "Telugu is required."
 msgstr "తెలుగు తప్పనిసరి."
 
@@ -2488,13 +2488,18 @@ msgstr "ఈ గ్రామంలోని యాక్టివ్ డిస్
 msgid "This request is already %(status)s and cannot be cancelled."
 msgstr "ఈ అభ్యర్థన ఇప్పటికే '%(status)s' స్థితిలో ఉంది, కాబట్టి రద్దు చేయలేరు."
 
-#: apps/service_requests/views.py:152
+#: apps/service_requests/views.py:156
 msgid "Your role cannot see service requests."
 msgstr "మీ పాత్ర సేవా అభ్యర్థనలను చూడలేదు."
 
-#: apps/service_requests/views.py:339
+#: apps/service_requests/views.py:365
 msgid "Your role cannot see product requests."
 msgstr "మీ పాత్ర ఉత్పత్తి అభ్యర్థనలను చూడలేదు."
+
+#: apps/service_requests/views.py:204
+#, python-format
+msgid "Give a number of days from 0 to %(n)d."
+msgstr "0 నుండి %(n)d వరకు రోజుల సంఖ్య ఇవ్వండి."
 
 #: apps/wallet/serializers.py:15
 msgid "No reward: both accounts signed up on the same phone."
@@ -2546,11 +2551,11 @@ msgstr "మీ పోస్ట్ కోసం: %(title)s"
 msgid "Taken back, your post is no longer shown: %(title)s"
 msgstr "వెనక్కి తీసుకోబడ్డాయి, మీ పోస్ట్ ఇప్పుడు కనిపించడం లేదు: %(title)s"
 
-#: apps/wallet/serializers.py:284
+#: apps/wallet/serializers.py:286
 msgid "Give a number of points other than 0."
 msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ్య ఇవ్వండి."
 
-#: apps/wallet/services.py:430
+#: apps/wallet/services.py:448
 #, python-format
 msgid "Only %(n)d confirmed points: the balance cannot go below zero."
 msgstr "నిర్ధారించిన పాయింట్లు %(n)d మాత్రమే: బ్యాలెన్స్ సున్నా కంటే తగ్గకూడదు."

@@ -15,7 +15,7 @@ from datetime import timedelta
 import pytest
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import RoleAssignment, User
 from apps.citizens.services import hash_android_id
 from apps.notifications.models import Device
 from apps.wallet import services
@@ -42,6 +42,9 @@ def official(world):
     """va_kolakaluru with a confirmed email, a referral code, the phone ID from the app (#23) and a wallet, as after
     POST /me/contact/verify/ from the app."""
     user = world.users["va_kolakaluru"]
+    # Among officials only Distributors earn referral points (BVTGC-258): this Village Admin is also the village's
+    # Distributor, which counts whatever other role they hold.
+    RoleAssignment.objects.assign(user, "DISTRIBUTOR", world.ref("kolakaluru"))
     User.objects.filter(pk=user.pk).update(referral_code="OFFCODE2", wallet_android_id_hash=hash_android_id("official-own"))
     user.refresh_from_db()
     Wallet.objects.create(holder=user)
@@ -210,7 +213,7 @@ def test_the_super_admin_lists_officials_wallets(api, world, wallet_on, official
     row = body["results"][0]
     assert {key: row[key] for key in ("id", "referral_code", "held_points", "confirmed_points", "roles", "email_verified")} == {
         "id": str(official.pk), "referral_code": "OFFCODE2", "held_points": 100, "confirmed_points": 0,
-        "roles": ["VILLAGE_ADMIN"], "email_verified": True,
+        "roles": ["DISTRIBUTOR", "VILLAGE_ADMIN"], "email_verified": True,  # also the Distributor (BVTGC-258)
     }
     assert row["allowed_actions"] == ["adjust"] and "va_kolakaluru@example.org" not in str(row)
     names = {r["id"] for r in api(world.users["super"]).get("/api/v1/admin/official-wallets/?page_size=100").json()["results"]}
@@ -336,6 +339,7 @@ def test_another_phone_replaces_the_id_and_the_same_one_changes_nothing(api, wal
 
 
 def test_a_self_invite_from_the_recorded_phone_earns_nothing(api, world, wallet_on, console_confirmed, mailoutbox):
+    RoleAssignment.objects.assign(console_confirmed, "DISTRIBUTOR", world.ref("kolakaluru"))  # one who earns (BVTGC-258)
     api(console_confirmed).post(DEVICE_ID, {"android_id": "phone-b"}, format="json")
     done = sign_up(api, world, mailoutbox, "offcode3", android_id="phone-b")
     assert done.status_code == 201, done.json()

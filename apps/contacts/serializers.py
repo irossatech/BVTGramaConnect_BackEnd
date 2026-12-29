@@ -1,7 +1,3 @@
-from datetime import timedelta
-
-from django.conf import settings
-from django.utils import timezone
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
@@ -9,6 +5,7 @@ from apps.accounts.serializers import AreaInputSerializer, AreaOutputSerializer,
 
 from . import services
 from .models import Contact, ContactSection, ContactType
+from .selectors import recheck_limit
 
 
 # --- Public (citizens) -------------------------------------------------------------------------
@@ -123,8 +120,8 @@ class AdminContactSerializer(serializers.ModelSerializer):
         return {"id": str(obj.created_by_id), "name": obj.created_by.name}
 
     def get_needs_recheck(self, obj) -> bool:
-        limit = timezone.now() - timedelta(days=settings.CONTACTS_VERIFY_DAYS)
-        return obj.verified_at is None or obj.verified_at < limit
+        # The same rule as the list's ?needs_recheck=1 filter (selectors.needs_recheck_q).
+        return obj.verified_at is None or obj.verified_at < recheck_limit()
 
     def get_allowed_actions(self, obj) -> list[str]:
         request = self.context.get("request")
