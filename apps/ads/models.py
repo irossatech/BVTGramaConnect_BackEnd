@@ -40,6 +40,9 @@ class Ad(models.Model):
     #: People who saw it (BVTGC-220): a cache of its AdView rows, raised with F() + 1 only when a new row is made,
     #: in the same transaction.
     views = models.PositiveIntegerField(default=0)
+    #: Taps on its link (console review item 6, 2026-12-29): a cache of its AdClick rows, raised with F() + 1 only
+    #: when a new row is made, in the same transaction.
+    clicks = models.PositiveIntegerField(default=0)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
     )
@@ -100,3 +103,32 @@ class AdView(models.Model):
 
     def __str__(self):
         return f"ad {self.ad_id} seen"
+
+
+class AdClick(models.Model):
+    """One tap on an ad's link (console review item 6, 2026-12-29): sponsors pay for taps. A citizen app install
+    counts once per ad per India day, an official once per ad per day. Exactly one of `device` and `user` is set.
+    Written only by apps.ads.services.count_click."""
+
+    ad = models.ForeignKey(Ad, on_delete=models.CASCADE, related_name="clicked_by")
+    device = models.ForeignKey("citizens.CitizenDevice", on_delete=models.CASCADE, related_name="+", null=True, blank=True)
+    user = models.ForeignKey("accounts.User", on_delete=models.CASCADE, related_name="+", null=True, blank=True)
+    #: The India date of the tap: the "once a day" of the unique pairs.
+    day = models.DateField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["ad", "device", "day"], name="ad_click_once_per_device_day"),
+            models.UniqueConstraint(fields=["ad", "user", "day"], name="ad_click_once_per_user_day"),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(device__isnull=False, user__isnull=True) | models.Q(device__isnull=True, user__isnull=False)
+                ),
+                name="ad_click_device_or_user",
+            ),
+        ]
+        indexes = [models.Index(fields=["created_at"])]
+
+    def __str__(self):
+        return f"ad {self.ad_id} tapped"

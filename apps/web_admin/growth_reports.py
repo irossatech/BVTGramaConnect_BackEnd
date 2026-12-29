@@ -8,7 +8,8 @@ Definitions:
 - A referral counts in the window by the date it was decided (`decided_at`); points by the date they were
   confirmed (`WalletEntry.decided_at`, set for every confirmed entry).
 - A banner "ran in the window" when its dates overlap the window (no start or no end counts as open), or when it
-  was seen in it. Its views are the views made in the window.
+  was seen in it. Its views are the views made in the window, and its clicks the taps on its link in the window
+  (once per install or official per day; 2026-12-29).
 """
 
 from __future__ import annotations
@@ -235,12 +236,14 @@ def banners(days: int, request=None):
     in_window = Q(seen_by__created_at__gte=start)
     ran = (Q(starts_on__isnull=True) | Q(starts_on__lte=today)) & (Q(ends_on__isnull=True) | Q(ends_on__gte=first_day))
     seen = AdView.objects.filter(created_at__gte=start).values("ad_id")
+    # Views and clicks are two joins on the same ad: distinct counts, so neither multiplies the other.
     return (
         Ad.objects.filter(ran | Q(pk__in=seen))
         .annotate(
-            window_views=Count("seen_by", filter=in_window),
-            citizen_views=Count("seen_by", filter=in_window & Q(seen_by__device__isnull=False)),
-            official_views=Count("seen_by", filter=in_window & Q(seen_by__user__isnull=False)),
+            window_views=Count("seen_by", filter=in_window, distinct=True),
+            citizen_views=Count("seen_by", filter=in_window & Q(seen_by__device__isnull=False), distinct=True),
+            official_views=Count("seen_by", filter=in_window & Q(seen_by__user__isnull=False), distinct=True),
+            window_clicks=Count("clicked_by", filter=Q(clicked_by__created_at__gte=start), distinct=True),
         )
         .order_by("-window_views", "-pk")
     )
@@ -262,17 +265,19 @@ def banner_rows(ads) -> list[dict]:
             "views": ad.window_views,
             "citizen_views": ad.citizen_views,
             "official_views": ad.official_views,
+            "clicks": ad.window_clicks,
         }
         for ad in ads
     ]
 
 
 def csv_banners(data) -> tuple[list[str], list[list]]:
-    return ["Title", "Area", "Kind", "Starts", "Ends", "Active", "Views", "Citizen views", "Official views"], [
+    header = ["Title", "Area", "Kind", "Starts", "Ends", "Active", "Views", "Citizen views", "Official views", "Clicks"]
+    return header, [
         [
             row["title"], (row["area"] or {}).get("name", ""), row["kind"],
             row["starts_on"].isoformat() if row["starts_on"] else "", row["ends_on"].isoformat() if row["ends_on"] else "",
-            "yes" if row["is_active"] else "no", row["views"], row["citizen_views"], row["official_views"],
+            "yes" if row["is_active"] else "no", row["views"], row["citizen_views"], row["official_views"], row["clicks"],
         ]
         for row in data
     ]

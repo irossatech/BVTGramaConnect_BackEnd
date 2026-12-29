@@ -107,7 +107,7 @@ def test_contact_messages_newest_first_with_telugu_intact(world, api):
     assert [row["id"] for row in rows] == [new.id, old.id]
     assert set(rows[0]) == {
         "id", "name", "mobile", "village_text", "message", "language",
-        "created_at", "handled", "handled_at", "handled_by",
+        "created_at", "handled", "handled_at", "handled_by", "note",
     }
     assert rows[0]["name"] == "సీత" and rows[0]["message"] == "లాగిన్ కావాలి"
     assert rows[0]["handled"] is False and rows[0]["handled_by"] is None
@@ -188,6 +188,7 @@ def test_the_tables_rows_leave_out_the_mobile_and_message_only_when_asked(world,
     rows = client.get(INBOX, {"contact": "0"}).json()["results"]
     assert set(rows[0]) == {
         "id", "name", "mobile_last4", "village_text", "language", "created_at", "handled", "handled_at", "handled_by",
+        "note",
     }
     assert rows[0]["id"] == item.id and rows[0]["mobile_last4"] == "3452"
     assert "9816023452" not in str(rows) and "మా గ్రామం" not in str(rows)

@@ -39,6 +39,7 @@ PUBLIC = {
     "citizen/service-requests/<int:pk>/cancel/",
     "citizen/product-requests/", "citizen/product-requests/<int:pk>/cancel/",  # BVTGC-248
     "ads/<int:pk>/view/",  # ad views (BVTGC-220)
+    "ads/<int:pk>/click/",  # banner link taps (console review item 6, 2026-12-29)
 }
 #: Where the app sends the citizen's JWT (contract section 21).
 CITIZEN_JWT = {

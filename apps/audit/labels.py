@@ -114,6 +114,7 @@ ACTION_LABELS = {
     "contact_type.deleted": _("deleted a number type"),
     "contact.handled": _("marked a contact message handled"),
     "contact.reopened": _("marked a contact message as new"),
+    "contact.note_changed": _("changed the note on a contact message"),
     # Citizens
     "citizen.registered": _("registered a citizen phone"),
     "citizen.blocked": _("blocked a citizen’s phone"),

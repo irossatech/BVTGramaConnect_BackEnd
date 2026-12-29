@@ -18,7 +18,7 @@ from __future__ import annotations
 import io
 from datetime import datetime, time, timedelta
 
-from django.db.models import Count, Q
+from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
@@ -333,8 +333,12 @@ class WalletEntriesView(APIView):
     )
     def get(self, request):
         paginator = PageNumberPagination()
-        page = paginator.paginate_queryset(filtered_entries(request.query_params), request, view=self)
-        return paginator.get_paginated_response(AdminEntryRowSerializer(page, many=True).data)
+        rows = filtered_entries(request.query_params)
+        page = paginator.paginate_queryset(rows, request, view=self)
+        response = paginator.get_paginated_response(AdminEntryRowSerializer(page, many=True).data)
+        # Console review item 6 (2026-12-29): the sum of `points` over every filtered entry, not only this page.
+        response.data["points_total"] = rows.order_by().aggregate(total=Sum("points"))["total"] or 0
+        return response
 
 
 # --- CSV export -----------------------------------------------------------------------------------------------

@@ -170,6 +170,42 @@ class AdViewView(APIView):
         )
 
 
+class AdClickThrottle(AdViewThrottle):
+    """AD_CLICK_RATE (120 an hour) per citizen app install or per official, like the views."""
+
+    scope = "ad_click"
+
+
+class AdClickView(APIView):
+    """The app tells the server that this install, or this official, tapped an ad's link (console review item 6,
+    2026-12-29). Counted once per install (or official) per ad per India day; a repeat is still 204. With an
+    official's login and a citizen token, the official's login wins."""
+
+    permission_classes = [AllowAny]
+    authentication_classes: list = []
+    throttle_classes = [AdClickThrottle]
+
+    def get_authenticate_header(self, request):
+        return 'Bearer realm="api"'
+
+    def initial(self, request, *args, **kwargs):
+        request._ad_official = official_or_none(request)
+        super().initial(request, *args, **kwargs)
+
+    @extend_schema(
+        summary="This install (X-Citizen-Token) or this official (Bearer) tapped the ad's link (once a day each)",
+        request=None,
+        responses={204: None},
+    )
+    def post(self, request, pk):
+        from apps.citizens.services import device_from_request
+
+        official = request._ad_official
+        device = None if official is not None else device_from_request(request)  # 401 citizen_token_invalid
+        services.count_click(device, int(pk), user=official)
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
 class AdminAdViewSet(
     mixins.ListModelMixin, mixins.RetrieveModelMixin, mixins.DestroyModelMixin, viewsets.GenericViewSet
 ):

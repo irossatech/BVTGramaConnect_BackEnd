@@ -188,12 +188,14 @@ MANAGE_CONTACT = HasPerm("web_public.manage_contact_messages", PLATFORM, gettext
 
 class ContactMessageAdminSerializer(serializers.ModelSerializer):
     handled_by = serializers.SerializerMethodField()
+    # The handler's note (console review item 6, 2026-12-29); "" when none.
+    note = serializers.CharField(source="handled_note", read_only=True)
 
     class Meta:
         model = ContactMessage
         fields = [
             "id", "name", "mobile", "village_text", "message", "language",
-            "created_at", "handled", "handled_at", "handled_by",
+            "created_at", "handled", "handled_at", "handled_by", "note",
         ]
 
     def get_handled_by(self, obj) -> dict | None:
@@ -218,8 +220,19 @@ class ContactMessageRowSerializer(ContactMessageAdminSerializer):
         return (obj.mobile or "")[-4:]
 
 
+#: The longest note on a handled contact message.
+NOTE_MAX_LENGTH = 500
+
+
 class ContactHandledSerializer(serializers.Serializer):
-    handled = serializers.BooleanField()
+    handled = serializers.BooleanField(required=False)
+    # Console review item 6 (2026-12-29): what was done, kept with handled_by. "" clears it.
+    note = serializers.CharField(required=False, allow_blank=True, max_length=NOTE_MAX_LENGTH)
+
+    def validate(self, attrs):
+        if "handled" not in attrs and "note" not in attrs:
+            raise serializers.ValidationError({"handled": [_("Send handled, note or both.")]})
+        return attrs
 
 
 class ContactMessageListView(generics.ListAPIView):
@@ -280,30 +293,59 @@ class ContactMessageDetailView(APIView):
             raise ApiError("not_found", _("No such message."), status=404)
         return Response(ContactMessageAdminSerializer(message).data)
 
-    @extend_schema(summary="Mark a contact message handled, or open it again", request=ContactHandledSerializer, responses=ContactMessageAdminSerializer)
+    @extend_schema(
+        summary="Mark a contact message handled, or open it again; add or change the handler's note",
+        request=ContactHandledSerializer, responses=ContactMessageAdminSerializer,
+    )
     def patch(self, request, pk):
         message = ContactMessage.objects.select_related("handled_by").filter(pk=pk).first()
         if message is None:
             raise ApiError("not_found", _("No such message."), status=404)
         data = ContactHandledSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        handled = data.validated_data["handled"]
+        handled = data.validated_data.get("handled")
+        note = data.validated_data.get("note")
+        if note is not None:
+            note = note.strip()
+        will_be_handled = message.handled if handled is None else handled
+        if note and not will_be_handled:
+            message_text = _("A note goes with a handled message.")
+            raise ApiError("validation_error", message_text, fields={"note": [message_text]})
+
+        def audit(action):
+            record(
+                action,
+                actor=request.user,
+                target=message,
+                target_label=f"#{message.id}",  # never the sender's name or number, nor the note
+                via=client_via(request),
+            )
+
         # One conditional UPDATE and its audit entry in one transaction: two admins clicking at the same
         # moment change it once and audit it once, and a failed audit undoes the change (BE-ARC-202).
         with transaction.atomic():
-            changed = ContactMessage.objects.filter(pk=message.pk, handled=not handled).update(
-                handled=handled,
-                handled_at=timezone.now() if handled else None,
-                handled_by=request.user if handled else None,
-            )
-            if changed:
-                record(
-                    "contact.handled" if handled else "contact.reopened",
-                    actor=request.user,
-                    target=message,
-                    target_label=f"#{message.id}",  # never the sender's name or number
-                    via=client_via(request),
+            changed = 0
+            if handled is not None:
+                values = {
+                    "handled": handled,
+                    "handled_at": timezone.now() if handled else None,
+                    "handled_by": request.user if handled else None,
+                }
+                if not handled:
+                    values["handled_note"] = ""  # the note goes with handled_by
+                elif note is not None:
+                    values["handled_note"] = note
+                changed = ContactMessage.objects.filter(pk=message.pk, handled=not handled).update(**values)
+                if changed:
+                    audit("contact.handled" if handled else "contact.reopened")
+            if note is not None and not changed:
+                # Only a note, or "handled" as it already was: change the note of a handled message.
+                noted = (
+                    ContactMessage.objects.filter(pk=message.pk, handled=True)
+                    .exclude(handled_note=note).update(handled_note=note)
                 )
+                if noted:
+                    audit("contact.note_changed")
         message = ContactMessage.objects.select_related("handled_by").get(pk=message.pk)
         return Response(ContactMessageAdminSerializer(message).data)
 
