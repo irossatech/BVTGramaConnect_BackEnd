@@ -151,16 +151,34 @@ def referral_label(referral: Referral) -> str:
     return f"{referral.referrer.name} → {referral.referee.user.name}"[:limit]
 
 
+#: An active Distributor assignment: the permission that makes someone a village's Distributor (citizens.distributors).
+DISTRIBUTOR_PERMISSION = "bills.make_recharge"
+
+
+def is_distributor(user) -> bool:
+    """Does the official hold an active Distributor assignment, whatever other roles they have (BVTGC-258)?"""
+    from apps.accounts import authz
+
+    return authz.can(user, DISTRIBUTOR_PERMISSION, pending_change_ok=True)
+
+
 def start_referral(referee, referrer, *, now=None) -> Referral:
     """A friend signed up with `referrer`'s code. Call inside the sign-up transaction, after the wallet exists.
 
     `referee` is the new citizen account; `referrer` a user (or a citizen account): a citizen's, or an
-    official's, whose reward is OFFICIAL_REFERRAL_MULTIPLIER × the setting (official wallet, OW7; the Super Admin's
-    setting since 2026-12-12, kept on the referral so a later change does not touch it)."""
+    official's. Among officials only a Distributor earns (BVTGC-258): OFFICIAL_REFERRAL_MULTIPLIER × the setting
+    (official wallet, OW7; the Super Admin's setting since 2026-12-12, kept on the referral so a later change does not
+    touch it). Any other official's referral is still recorded and the friend still gets the welcome bonus, but the
+    official gets no reward entry (multiplier 0, so "My referrals" shows 0 points)."""
     now = now or timezone.now()
     referrer = as_user(referrer)
     official = citizen_of(referrer) is None
-    multiplier = setting("OFFICIAL_REFERRAL_MULTIPLIER") if official else 1
+    if not official:
+        multiplier = 1
+    elif is_distributor(referrer):
+        multiplier = setting("OFFICIAL_REFERRAL_MULTIPLIER")
+    else:
+        multiplier = 0
     referral = Referral.objects.create(
         referrer=referrer, referee=referee, pending_at=now, confirm_after=now,
         created_at=now, referrer_is_official=official, reward_multiplier=multiplier,

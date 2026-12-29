@@ -1254,7 +1254,7 @@ msgstr "ఈ ఈమెయిల్ మరో పౌరుని ఖాతాక�
 msgid "No such citizen account."
 msgstr "అలాంటి పౌరుని ఖాతా లేదు."
 
-#: apps/citizens/services_admin.py:93 apps/wallet/services.py:418
+#: apps/citizens/services_admin.py:93 apps/wallet/services.py:436
 msgid "This account was deleted; it cannot be changed."
 msgstr "ఈ ఖాతా తొలగించబడింది; దీన్ని మార్చలేరు."
 
@@ -2533,11 +2533,11 @@ msgstr "మీ పోస్ట్ కోసం: %(title)s"
 msgid "Taken back, your post is no longer shown: %(title)s"
 msgstr "వెనక్కి తీసుకోబడ్డాయి, మీ పోస్ట్ ఇప్పుడు కనిపించడం లేదు: %(title)s"
 
-#: apps/wallet/serializers.py:284
+#: apps/wallet/serializers.py:286
 msgid "Give a number of points other than 0."
 msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ్య ఇవ్వండి."
 
-#: apps/wallet/services.py:430
+#: apps/wallet/services.py:448
 #, python-format
 msgid "Only %(n)d confirmed points: the balance cannot go below zero."
 msgstr "నిర్ధారించిన పాయింట్లు %(n)d మాత్రమే: బ్యాలెన్స్ సున్నా కంటే తగ్గకూడదు."

@@ -61,7 +61,8 @@ class Referral(models.Model):
     referrer = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="referrals_made", db_column="referrer_id"
     )
-    #: Kept when the referral starts: an official's reward is 2 × the referral setting (OW7).
+    #: Kept when the referral starts: an official's reward is 2 × the referral setting (OW7); 0 for an official who is
+    #: not a Distributor (BVTGC-258: among officials only Distributors earn referral points).
     referrer_is_official = models.BooleanField(default=False)
     reward_multiplier = models.PositiveSmallIntegerField(default=1)
     #: A citizen is referred at most once (FR-22).
