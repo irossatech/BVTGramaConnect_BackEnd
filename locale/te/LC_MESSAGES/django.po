@@ -475,7 +475,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:792 apps/service_requests/views.py:288 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
+#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:792 apps/service_requests/views.py:288 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -1000,19 +1000,31 @@ msgstr "లాగిన్‌లు"
 msgid "Settings"
 msgstr "సెట్టింగ్‌లు"
 
-#: apps/audit/models.py:17
+#: apps/audit/models.py:18 apps/notifications/models.py:54
+msgid "Wallet"
+msgstr "వాలెట్"
+
+#: apps/audit/models.py:19
+msgid "Citizens"
+msgstr "పౌరులు"
+
+#: apps/audit/models.py:20
+msgid "Services"
+msgstr "సేవలు"
+
+#: apps/audit/models.py:21
 msgid "System"
 msgstr "సిస్టమ్"
 
-#: apps/audit/models.py:59
+#: apps/audit/models.py:71
 msgid "audit log entry"
 msgstr "ఆడిట్ లాగ్ ఎంట్రీ"
 
-#: apps/audit/models.py:60
+#: apps/audit/models.py:72
 msgid "audit log"
 msgstr "ఆడిట్ లాగ్"
 
-#: apps/audit/models.py:45
+#: apps/audit/models.py:57
 msgid "Name at the time; 'System' when empty."
 msgstr "ఆ సమయంలోని పేరు; ఖాళీగా ఉంటే 'సిస్టమ్'."
 
@@ -1037,7 +1049,7 @@ msgstr "ఆడిట్ లాగ్‌ను సూపర్ అడ్మిన
 msgid "Only Super Admins can download the audit log."
 msgstr "ఆడిట్ లాగ్‌ను సూపర్ అడ్మిన్లు మాత్రమే డౌన్‌లోడ్ చేయగలరు."
 
-#: apps/audit/views.py:237 apps/wallet/views_admin.py:464 apps/web_admin/api.py:569
+#: apps/audit/views.py:237 apps/wallet/views_admin.py:464 apps/web_admin/api.py:590
 msgid "Only CSV export is available."
 msgstr "CSV ఎగుమతి మాత్రమే అందుబాటులో ఉంది."
 
@@ -1910,10 +1922,6 @@ msgstr "సేవా అభ్యర్థన"
 msgid "Product request"
 msgstr "ఉత్పత్తి అభ్యర్థన"
 
-#: apps/notifications/models.py:54
-msgid "Wallet"
-msgstr "వాలెట్"
-
 #: apps/notifications/models.py:90
 msgid "Push"
 msgstr "పుష్"
@@ -2655,7 +2663,7 @@ msgstr "%(n)d కంటే ఎక్కువ వరుసలు సరిపో
 msgid "days must be between 1 and 366."
 msgstr "days విలువ 1 నుండి 366 మధ్య ఉండాలి."
 
-#: apps/web_admin/api.py:565
+#: apps/web_admin/api.py:586
 msgid "No such report."
 msgstr "ఈ నివేదిక లేదు."
 
@@ -2663,7 +2671,7 @@ msgstr "ఈ నివేదిక లేదు."
 msgid "1 to 366."
 msgstr "1 నుండి 366."
 
-#: apps/web_admin/api.py:569
+#: apps/web_admin/api.py:590
 msgid "Use csv."
 msgstr "csv వాడండి."
 
