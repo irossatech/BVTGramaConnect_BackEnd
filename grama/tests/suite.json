@@ -120,6 +120,7 @@
         "apps/service_requests/tests/test_client_ref.py",
         "apps/service_requests/tests/test_discounts.py",
         "apps/service_requests/tests/test_products.py",
+        "apps/service_requests/tests/test_list_filters.py",
         "apps/service_requests/tests/test_old_requests_listed.py",
         "apps/service_requests/tests/test_own_install.py",
         "apps/service_requests/tests/test_service_delete.py",

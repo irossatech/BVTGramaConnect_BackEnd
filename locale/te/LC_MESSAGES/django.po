@@ -415,7 +415,7 @@ msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్�
 msgid "Give both level and area_id."
 msgstr "level, area_id రెండూ ఇవ్వండి."
 
-#: apps/accounts/views_users.py:242 apps/accounts/views_users.py:242 apps/posts/views.py:396 apps/service_requests/views.py:202
+#: apps/accounts/views_users.py:242 apps/accounts/views_users.py:242 apps/posts/views.py:396 apps/service_requests/views.py:228
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
@@ -475,7 +475,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:176 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:781 apps/service_requests/views.py:262 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
+#: apps/ads/views.py:176 apps/bills/views.py:25 apps/contacts/views_admin.py:144 apps/contacts/views_admin.py:174 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:781 apps/service_requests/views.py:288 apps/web_admin/api.py:218 apps/web_admin/api.py:222 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -1278,7 +1278,7 @@ msgstr "active విలువ 1 లేదా 0."
 msgid "status is active, blocked or deleted."
 msgstr "status విలువ active, blocked లేదా deleted."
 
-#: apps/citizens/views_admin.py:83
+#: apps/citizens/views_admin.py:83 apps/service_requests/views.py:211
 msgid "Give a district id."
 msgstr "జిల్లా ఐడి ఇవ్వండి."
 
@@ -2475,13 +2475,18 @@ msgstr "ఈ గ్రామంలోని యాక్టివ్ డిస్
 msgid "This request is already %(status)s and cannot be cancelled."
 msgstr "ఈ అభ్యర్థన ఇప్పటికే '%(status)s' స్థితిలో ఉంది, కాబట్టి రద్దు చేయలేరు."
 
-#: apps/service_requests/views.py:152
+#: apps/service_requests/views.py:156
 msgid "Your role cannot see service requests."
 msgstr "మీ పాత్ర సేవా అభ్యర్థనలను చూడలేదు."
 
-#: apps/service_requests/views.py:339
+#: apps/service_requests/views.py:365
 msgid "Your role cannot see product requests."
 msgstr "మీ పాత్ర ఉత్పత్తి అభ్యర్థనలను చూడలేదు."
+
+#: apps/service_requests/views.py:204
+#, python-format
+msgid "Give a number of days from 0 to %(n)d."
+msgstr "0 నుండి %(n)d వరకు రోజుల సంఖ్య ఇవ్వండి."
 
 #: apps/wallet/serializers.py:15
 msgid "No reward: both accounts signed up on the same phone."
