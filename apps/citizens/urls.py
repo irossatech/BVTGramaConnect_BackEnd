@@ -40,4 +40,12 @@ urlpatterns = [
     path("admin/citizen-accounts/<uuid:pk>/block/", views_admin.BlockAccountView.as_view(), name="admin-account-block"),
     path("admin/citizen-accounts/<uuid:pk>/unblock/", views_admin.UnblockAccountView.as_view(), name="admin-account-unblock"),
     path("admin/citizen-accounts/<uuid:pk>/delete/", views_admin.DeleteAccountView.as_view(), name="admin-account-delete"),
+    path(
+        "admin/citizen-accounts/<uuid:pk>/subscribe/", views_admin.SubscribeAccountView.as_view(),
+        name="admin-account-subscribe",
+    ),
+    path(
+        "admin/citizen-accounts/<uuid:pk>/unsubscribe/", views_admin.UnsubscribeAccountView.as_view(),
+        name="admin-account-unsubscribe",
+    ),
 ]

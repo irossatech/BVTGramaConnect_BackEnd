@@ -127,6 +127,8 @@ ACTION_LABELS = {
     "citizen.email_set_by_admin": _("set a new email for a citizen wallet account"),
     "citizen.mobile_released": _("removed the mobile number from a citizen wallet account"),
     "citizen.account_blocked": _("blocked a citizen wallet account"),
+    "citizen.subscribed": _("made a citizen a subscriber"),
+    "citizen.unsubscribed": _("made a subscriber a normal citizen again"),
     "citizen.account_unblocked": _("unblocked a citizen wallet account"),
     # Referrals and wallets (BVTGC-126)
     "referral.created": _("started a referral (a friend signed up with a code)"),

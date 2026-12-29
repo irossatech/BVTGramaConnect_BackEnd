@@ -91,6 +91,14 @@ def account_from_login(request) -> CitizenAccount | None:
     return CitizenAccount.objects.filter(user=user, deleted_at__isnull=True).first()
 
 
+def subscriber_from_login(request) -> CitizenAccount | None:
+    """The signed-in citizen when they are a subscriber now, else None (BVTGC-252): who gets the discounts on a
+    request. Like account_from_login it never fails the call; a normal citizen or a bad login pays the normal price.
+    The server decides this alone: a price, discount or "subscribed" value sent by the app is never used."""
+    account = account_from_login(request)
+    return account if account is not None and account.is_subscribed else None
+
+
 def require_wallet() -> None:
     """Every wallet endpoint answers 404 while the wallet is off (contract section 21)."""
     if not wallet_enabled():

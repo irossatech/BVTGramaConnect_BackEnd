@@ -113,6 +113,8 @@ class AccountSerializer(serializers.Serializer):
     invite_url = serializers.CharField(allow_null=True)
     wallet = serializers.DictField()
     referral = serializers.DictField(allow_null=True)
+    #: A subscriber gets the discounts (BVTGC-252); only the Super Admin switches it for now.
+    is_subscribed = serializers.BooleanField()
     created_at = serializers.DateTimeField()
 
     def to_representation(self, account: CitizenAccount) -> dict:
@@ -136,6 +138,7 @@ class AccountSerializer(serializers.Serializer):
             "invite_url": f"{base}?ref={account.referral_code}" if base else None,
             "wallet": balance,
             "referral": own,
+            "is_subscribed": account.is_subscribed,
             "created_at": account.created_at,
         }
 
@@ -194,6 +197,8 @@ class CitizenAccountRowSerializer(serializers.Serializer):
     confirmed_points = serializers.IntegerField()
     held_points = serializers.IntegerField()
     status = serializers.ChoiceField(choices=["active", "blocked", "deleted"])
+    #: A subscriber (BVTGC-252); false for a deleted account.
+    is_subscribed = serializers.BooleanField()
     created_at = serializers.DateTimeField()
     last_active_at = serializers.DateTimeField(allow_null=True)
     #: Lifetime days the app was used, for the stay-active bonus (BVTGC-217).
@@ -224,6 +229,7 @@ class CitizenAccountRowSerializer(serializers.Serializer):
             "confirmed_points": wallet.confirmed_points if wallet else 0,
             "held_points": wallet.held_points if wallet else 0,
             "status": status_of(account),
+            "is_subscribed": account.is_subscribed,
             "created_at": account.created_at,
             "last_active_at": account.last_active_at,
             "active_days_total": account.active_days_total,
