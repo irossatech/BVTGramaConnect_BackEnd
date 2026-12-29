@@ -14,6 +14,10 @@ class AuditType(models.TextChoices):
     AREAS = "areas", _("Areas")
     LOGINS = "logins", _("Logins")
     SETTINGS = "settings", _("Settings")
+    # Console review item 3 (2026-12-29): before, these actions were all filed under System.
+    WALLET = "wallet", _("Wallet")
+    CITIZENS = "citizens", _("Citizens")
+    SERVICES = "services", _("Services")
     SYSTEM = "system", _("System")
 
 
@@ -29,6 +33,14 @@ TYPE_BY_PREFIX = {
     "report": AuditType.SETTINGS,
     "email": AuditType.SYSTEM,
     "push": AuditType.SYSTEM,
+    "wallet": AuditType.WALLET,
+    "referral": AuditType.WALLET,
+    "citizen": AuditType.CITIZENS,
+    "distributor": AuditType.CITIZENS,
+    "service_request": AuditType.SERVICES,
+    "service": AuditType.SERVICES,
+    "bill": AuditType.SERVICES,
+    "product": AuditType.SERVICES,
 }
 
 
