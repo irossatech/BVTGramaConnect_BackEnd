@@ -89,6 +89,7 @@
         "apps/posts/tests/test_media_escalation.py",
         "apps/posts/tests/test_media_time_limits.py",
         "apps/posts/tests/test_owner_decisions.py",
+        "apps/posts/tests/test_pending_order.py",
         "apps/posts/tests/test_posts_source_counts.py",
         "apps/posts/tests/test_runtime_cache.py",
         "apps/posts/tests/test_super_admin_reverse.py",
