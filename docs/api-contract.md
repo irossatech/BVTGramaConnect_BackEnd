@@ -1293,7 +1293,8 @@ Built (`apps.service_requests`), from the mobile and web team's plan of 2026-10-
  "hint_en": "e.g. update the address on my Aadhaar", "hint_te": "ఉదా: నా ఆధార్‌లో చిరునామా మార్చాలి",   // or ""
  "icon": "aadhaar",
  "logo": "https://…/media/services/aadhaar-3fa9c2d1-256.webp",   // or null
- "color": "orange", "is_active": true}
+ "color": "orange", "is_active": true,
+ "discount_percent": 10}        // BVTGC-250: % off for subscribed citizens, 0 to 100; 0 = none
 ```
 
 | Field | Rule |
@@ -1307,15 +1308,18 @@ Built (`apps.service_requests`), from the mobile and web team's plan of 2026-10-
 | `logo` | The logo the Super Admin uploaded, an absolute URL, or `null`. **The app shows the logo when there is one, else draws `icon`.** Uploaded as JPEG, PNG or WebP, at most 2 MB (`SERVICE_LOGO_MAX_UPLOAD_MB`) and at least 64 px on each side; the server re-encodes it as WebP with the longest side at most 256 px (shape and transparency kept, EXIF removed). The file name changes on every replacement, so a cached old logo is never shown. |
 | `color` | One of `orange`, `blue`, `green`, `purple`, `teal` |
 | `is_active` | `false` hides it from citizens; its old requests stay readable |
+| `discount_percent` | BVTGC-250. A whole number from 0 to 100, 0 by default: the discount subscribed citizens get (section 21, "Subscribers"). A service has no price, so citizens see only "10% off for subscribers"; each request saves the percent it got. Edited only while hidden, like every other field |
 
 Services are edited and deleted only while hidden (`is_active` false; owner's request of 2026-11-26): shown on Home, a change to anything but `is_active` and a delete answer `409 switch_off_first`. A service is deleted only when no request uses it, such as one added by mistake; requests are kept permanently, so one in use stays hidden. The 8 services the app ships with are seeded with the same keys: `aadhaar`, `pan`, `voter_id`, `certificates`, `loans_insurance`, `govt_schemes`, `land_records`, `farmer`.
+
+**Discounts (BVTGC-250):** amounts are whole rupees, rounded the same way everywhere, half a rupee up: `amount = (price × (100 − discount_percent) + 50) // 100` (250 at 10% is 225; 25 at 10% is 23). The server alone works out the discount from the citizen's wallet login (section 21, "Subscribers"); clients show the saved values.
 
 ### Public and citizens
 
 | Method and path | Request | Response |
 |---|---|---|
 | `GET /services/` | public, no login | The **shown** services in Home order, a plain list of `Service`. `Cache-Control: max-age=300` (`SERVICES_PUBLIC_MAX_AGE`). |
-| `POST /citizen/service-requests/` | header `X-Citizen-Token`; JSON `{"service", "name", "phone", "email"?, "address", "details"?, "client_ref"?}` (`client_ref`: section 1, "Sending again after a lost answer") | `201 CitizenServiceRequest`, status `NEW`, for the phone's village. `200 CitizenServiceRequest` for a repeat of this install's earlier `client_ref`: the first request as it is now, not counted against the daily limit. `400 validation_error` with `fields`: `service` ("This service is not available.": unknown or hidden), `name`, `phone`, `email`, `address` ("Enter your address."), `details`. `401 citizen_token_invalid`; `403 citizen_blocked` with `reason` and `blocked_until` (as for posts); `429 throttled` with `retry_after_s` after `SERVICE_REQUESTS_PER_DAY` (10) requests from one phone, all its installs, in 24 hours. |
+| `POST /citizen/service-requests/` | header `X-Citizen-Token`; JSON `{"service", "name", "phone", "email"?, "address", "details"?, "client_ref"?}` (`client_ref`: section 1, "Sending again after a lost answer") | `201 CitizenServiceRequest`, status `NEW`, for the phone's village. `200 CitizenServiceRequest` for a repeat of this install's earlier `client_ref`: the first request as it is now, not counted against the daily limit. `400 validation_error` with `fields`: `service` ("This service is not available.": unknown or hidden), `name`, `phone`, `email`, `address` ("Enter your address."), `details`. `401 citizen_token_invalid`; `403 citizen_blocked` with `reason` and `blocked_until` (as for posts); `429 throttled` with `retry_after_s` after `SERVICE_REQUESTS_PER_DAY` (10) requests from one phone, all its installs, in 24 hours. Optional header `Authorization: Bearer …`, the citizen wallet login: a subscriber's request saves the service's `discount_percent`, everyone else's 0 (BVTGC-250). A missing, expired or wrong login never fails the request. A price or discount in the body is ignored. |
 | `POST /citizen/service-requests/{id}/cancel/` | header `X-Citizen-Token`; JSON `{"reason"?}`, at most 300 characters (spaces collapsed) | **The citizen cancels their own request** (owner's decision of 2026-11-18) while it is `NEW`, `APPROVED` or `IN_PROGRESS`: `200 CitizenServiceRequest` with `status` `CANCELLED` and `can_cancel` `false`. Only the install that sent it (as the list): another install's request or an unknown id answers `404 not_found`. Already `COMPLETED`, `REJECTED` or `CANCELLED`: `409 invalid_transition` with a message to show. `400 validation_error` on `reason` when too long; `401 citizen_token_invalid`. Cancelled is final: nobody changes it after, and a new request is the way back. The request is kept, never deleted; it still counts towards `SERVICE_REQUESTS_PER_DAY`. The app shows **Cancel request** while `can_cancel` is true and may ask for the reason in a short text box. |
 | `GET /citizen/service-requests/` | header `X-Citizen-Token` | `[CitizenServiceRequest]`, the requests made from **this install** (this token), newest first, at most 50. **Changed 2026-11-09** (decision on audit BE_01, BE-SEC-002): it used to include every install with the same `android_id`; a request holds the citizen's name, phone and address, and `android_id` is not verified. After a reinstall the app starts with an empty list; the officials still have every request. The daily limit and blocks still count all installs of the phone. |
 
@@ -1332,6 +1336,10 @@ Services are edited and deleted only while hidden (`is_active` false; owner's re
   "status": "IN_PROGRESS",
   "note": "Come to the Sachivalayam on Monday",  // the latest note; "" until one is written
   "can_cancel": true,                             // NEW, APPROVED or IN_PROGRESS: the citizen may cancel it (2026-11-18)
+  "price": null,                                  // BVTGC-250: saved when the request was made, never changed after:
+  "discount_percent": 10,                         // one item's price (null for a service), the subscriber's discount
+  "amount": null,                                 // (0 for a normal citizen) and the amount after it. All three null
+                                                  // on requests made before. Also in the officials' request objects.
   "created_at": "2026-10-28T10:00:00+05:30",
   "updated_at": "2026-10-28T12:30:00+05:30"
 }
@@ -1379,7 +1387,7 @@ Permission `service_requests.manage_services` (Super Admin only); everyone else 
 | Method and path | Request | Response |
 |---|---|---|
 | `GET /admin/services/` | — | **Every** service, hidden ones too, in Home order: a plain list of `Service` plus `order`, `created_at`, `updated_at` |
-| `POST /admin/services/` | JSON `{"name_en", "name_te"?, "icon"?, "color", "is_active"?}`, or the same fields as multipart with a `logo` image file | `201` with the service; the server makes `key` and puts it last. `400` with `fields` for a taken or bad name, an unknown `icon` or `color`, or a bad `logo` ("Upload a JPEG, PNG or WebP image.", too large, too small). |
+| `POST /admin/services/` | JSON `{"name_en", "name_te"?, "icon"?, "color", "is_active"?, "discount_percent"?}`, or the same fields as multipart with a `logo` image file | `201` with the service; the server makes `key` and puts it last. `400` with `fields` for a taken or bad name, an unknown `icon` or `color`, or a bad `logo` ("Upload a JPEG, PNG or WebP image.", too large, too small). |
 | `PATCH /admin/services/{key}/` | any of the same fields, as JSON or multipart (the list switch sends only `{"is_active": false}`). Multipart with `logo` replaces the logo; JSON `{"logo": null}` (or an empty `logo` form field) removes it. | The service; `404` for an unknown key. `key` cannot be changed. Since 2026-11-26 only `is_active` may change while the service is shown: any other change (a value different from the stored one, or a logo) answers `409 switch_off_first`. Values sent unchanged are fine. |
 | `DELETE /admin/services/{key}/` | — | `204` (2026-11-26). Only for a hidden service no request uses (cancelled ones count). Shown: `409 switch_off_first`. Used: `409 service_in_use` with `count`, and it stays. Audited as `service.deleted` with the key and names; an uploaded logo file is removed after the delete is saved; `404` for an unknown key. |
 | `POST /admin/services/order/` | `{"keys": [every key, in the new order]}` | `200` with the full list in the new order; `400` with `fields.keys` unless the keys are exactly the existing ones, each once |
@@ -1545,7 +1553,8 @@ The citizen's Home has a second row next to Services: Electricity, Water, Mobile
 ```jsonc
 {"key": "electricity", "name_en": "Electricity Bill", "name_te": "కరెంట్ బిల్లు", "icon": "power",
  "logo": "https://…/media/bills/electricity-3f9a1c2e-256.webp",   // or null: the app draws `icon`
- "color": "orange", "is_active": true}
+ "color": "orange", "is_active": true,
+ "discount_percent": 0}         // BVTGC-250: % off for subscribed citizens, 0 to 100; saved only until recharges start
 ```
 
 | Field | Rule |
@@ -1557,6 +1566,7 @@ The citizen's Home has a second row next to Services: Electricity, Water, Mobile
 | `logo` | As for services (section 16): an uploaded JPEG, PNG or WebP, at most 2 MB (`SERVICE_LOGO_MAX_UPLOAD_MB`) and at least 64 px a side (`SERVICE_LOGO_MIN_PX`), re-encoded as WebP with the longest side at most 256 px. Stored as `media/bills/<key>-<random>-256.webp`; the name changes on every replacement. |
 | `color` | One of `orange`, `blue`, `green`, `purple`, `teal` |
 | `is_active` | `false` hides it from Home |
+| `discount_percent` | BVTGC-250. 0 to 100, 0 by default: the discount subscribed citizens will get. Only saved and sent for now; used when recharges start. Edited only while hidden |
 
 Bills are edited and deleted only while hidden (`is_active` false; 2026-11-26): shown on Home, a change to anything but `is_active` and a delete answer `409 switch_off_first`. Nothing refers to a bill yet (no payment or request behind it), so any hidden bill may be deleted. The five the app used to ship are seeded with these keys: `electricity`, `water_bill`, `mobile_recharge`, `dth_recharge`, `broadband`.
 
@@ -1566,7 +1576,7 @@ Bills are edited and deleted only while hidden (`is_active` false; 2026-11-26): 
 |---|---|---|---|
 | `GET /bills/` | public, no login | — | The **shown** bills in Home order, a plain list of `Bill`. `Cache-Control: max-age=300` (`SERVICES_PUBLIC_MAX_AGE`). |
 | `GET /admin/bills/` | Super Admin | — | **Every** bill, hidden ones too, plus `order`, `created_at`, `updated_at` |
-| `POST /admin/bills/` | Super Admin | JSON `{"name_en", "name_te"?, "icon"?, "color", "is_active"?}`, or the same fields as multipart with a `logo` file | `201` with the bill, last in the order |
+| `POST /admin/bills/` | Super Admin | JSON `{"name_en", "name_te"?, "icon"?, "color", "is_active"?, "discount_percent"?}`, or the same fields as multipart with a `logo` file | `201` with the bill, last in the order |
 | `PATCH /admin/bills/{key}/` | Super Admin | any of the same fields, JSON or multipart. Multipart `logo` replaces the logo (the old file is deleted once saved); JSON `{"logo": null}` or an empty `logo` form field removes it; without `logo` it is kept. | The bill; `404` for an unknown key (a service's key too). Since 2026-11-26 only `is_active` may change while the bill is shown: any other change (a value different from the stored one, or a logo) answers `409 switch_off_first`; values sent unchanged are fine. |
 | `DELETE /admin/bills/{key}/` | Super Admin | — | `204` (2026-11-26). Only for a hidden bill; shown: `409 switch_off_first`. Audited as `bill.deleted` with the key and names; an uploaded logo file is removed after the delete is saved; `404` for an unknown key. |
 | `POST /admin/bills/order/` | Super Admin | `{"keys": [every bill key, in the new order]}` | `200` with the full list; `400 fields.keys` unless the keys are exactly the bills' own, each once (a service key is refused). Bills and services keep separate orders. |

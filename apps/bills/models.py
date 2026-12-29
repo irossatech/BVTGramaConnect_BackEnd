@@ -5,6 +5,7 @@ changes, hides and reorders them. Tapping one shows "coming soon" in the app: th
 no payment and no request behind a bill yet.
 """
 
+from django.core.validators import MaxValueValidator
 from django.db import models
 
 #: Icons the app and the console draw (the server only checks the key).
@@ -32,6 +33,9 @@ class Bill(models.Model):
     logo = models.FileField(upload_to=bill_logo_path, max_length=200, blank=True)
     color = models.CharField(max_length=10, choices=[(color, color) for color in COLORS])
     is_active = models.BooleanField(default=True)
+    #: Percent off for subscribed citizens (BVTGC-250), 0 to 100. Only saved and sent for now: used when recharges
+    #: start.
+    discount_percent = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(100)])
     #: Bills have their own order, independent of the services'.
     order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)

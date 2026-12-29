@@ -58,7 +58,8 @@ def test_the_public_list_has_the_five_seeded_bills_in_order_without_login(world)
     data = response.json()
     assert [row["key"] for row in data] == SEEDED
     assert data[0] == {"key": "electricity", "name_en": "Electricity Bill", "name_te": "కరెంట్ బిల్లు",
-                       "icon": "power", "logo": None, "color": "orange", "is_active": True}
+                       "icon": "power", "logo": None, "color": "orange", "is_active": True,
+                       "discount_percent": 0}  # BVTGC-250
 
 
 def test_the_seed_runs_again_without_duplicates(world):

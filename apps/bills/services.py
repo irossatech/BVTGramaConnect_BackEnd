@@ -22,7 +22,7 @@ from grama.exceptions import ApiError, switch_off_first
 from .models import Bill
 
 #: Bill fields the Super Admin may change.
-BILL_FIELDS = ("name_en", "name_te", "icon", "color", "is_active")
+BILL_FIELDS = ("name_en", "name_te", "icon", "color", "is_active", "discount_percent")
 
 
 def _validation(field: str, message) -> ApiError:
