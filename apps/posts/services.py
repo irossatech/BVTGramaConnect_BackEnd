@@ -117,6 +117,8 @@ RUNTIME_SETTINGS = {
     "OFFICIAL_REFERRALS_PER_MONTH": int,
     "OFFICIAL_REFERRAL_MULTIPLIER": int,
     "WELCOME_BONUSES_PER_PHONE": int,
+    #: What points are worth: this many points are Rs 1, shown next to every wallet (BVTGC-256).
+    "POINTS_PER_RUPEE": int,
     # The stay-active bonus (BVTGC-217).
     "STAY_BONUS_ENABLED": bool,
     "STAY_BONUS_STEPS": list,

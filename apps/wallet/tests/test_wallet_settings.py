@@ -38,7 +38,7 @@ APP_CONFIG = "/api/v1/app-config/"
 DEFAULTS = {
     "wallet_enabled": False, "wallet_pilot_mandals": [], "referral_reward_points": 50, "welcome_bonus_points": 20,
     "referrals_per_month": 30, "welcome_bonuses_per_phone": 3,
-    "official_referrals_per_month": 30, "official_referral_multiplier": 2,
+    "official_referrals_per_month": 30, "official_referral_multiplier": 2, "points_per_rupee": 10,
 }
 
 
@@ -113,6 +113,7 @@ def test_a_change_is_saved_audited_and_used_at_once(admin, world, settings):
     {"referral_reward_points": -1}, {"referral_reward_points": 10_001}, {"welcome_bonus_points": 10_001},
     {"referrals_per_month": 1001}, {"official_referrals_per_month": 1001}, {"official_referrals_per_month": -1},
     {"official_referral_multiplier": 0}, {"official_referral_multiplier": 11},
+    {"points_per_rupee": 0}, {"points_per_rupee": 1001}, {"points_per_rupee": -10}, {"points_per_rupee": "ten"},
     {"welcome_bonuses_per_phone": 11}, {"wallet_pilot_mandals": [999_999]},
     {"wallet_pilot_mandals": ["x"]}, {"wallet_enabled": "maybe"},
 ])
@@ -123,6 +124,23 @@ def test_values_out_of_range_save_nothing(admin, change):
     body = admin.get(SETTINGS).json()
     assert {key: body[key] for key in DEFAULTS} == DEFAULTS
     assert not AuditLog.objects.filter(action="setting.changed").exists()
+
+
+def test_the_value_of_points_is_saved_audited_and_sent_to_the_apps(admin):
+    """BVTGC-256: 20 points = Rs 1 is returned by the settings and by app-config, and audited."""
+    response = admin.patch(SETTINGS, {"points_per_rupee": 20}, format="json")
+    assert response.status_code == 200 and response.json()["points_per_rupee"] == 20
+    assert admin.get(SETTINGS).json()["points_per_rupee"] == 20
+    assert APIClient().get(APP_CONFIG).json()["points_per_rupee"] == 20
+    entry = AuditLog.objects.get(action="setting.changed")
+    assert (entry.data["before"]["points_per_rupee"], entry.data["after"]["points_per_rupee"]) == (10, 20)
+
+
+@pytest.mark.parametrize("who", ["da_guntur", "ma_tenali", "va_kolakaluru", "pm_kolakaluru"])
+def test_only_the_super_admin_sets_the_value_of_points(api, world, who):
+    response = api(world.users[who]).patch(SETTINGS, {"points_per_rupee": 1}, format="json")
+    assert response.status_code == 403
+    assert not SettingOverride.objects.filter(key="POINTS_PER_RUPEE").exists()
 
 
 def test_the_removed_hold_settings_are_ignored(admin):
