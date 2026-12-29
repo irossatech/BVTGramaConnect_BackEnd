@@ -2,7 +2,8 @@
 
 No login: every call except the challenge and the registration carries the
 phone's posting token in X-Citizen-Token. Officials' tokens and sessions are
-not read here (authentication_classes is empty).
+not read here (authentication_classes is empty). Sending a post also reads the
+citizen's wallet login, if any, only to know who earns its points (BVTGC-254).
 """
 
 from django.conf import settings
@@ -17,7 +18,7 @@ from rest_framework.views import APIView
 from apps.posts.models import Post
 from grama.http import client_ip
 
-from . import integrity, services
+from . import integrity, services, services_account
 from .serializers import (
     ChallengeSerializer,
     CitizenDeviceSerializer,
@@ -119,6 +120,8 @@ class PostsView(CitizenView):
             photos=values["photos"],
             videos=values["videos"],
             client_ref=values.get("client_ref"),
+            # The wallet account signed in on the phone earns the post's points (BVTGC-254); never fails the send.
+            account=services_account.account_from_login(request),
         )
         # 200 for a repeat of an earlier send (same client_ref): the post as it is now.
         code = status.HTTP_200_OK if getattr(post, "repeated", False) else status.HTTP_201_CREATED

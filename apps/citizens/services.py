@@ -377,7 +377,7 @@ def posts_today(device: CitizenDevice, now=None):
 
 def create_post(
     device: CitizenDevice, *, category, language: str, title: str, body: str, photos=(), videos=(),
-    client_ref=None,
+    client_ref=None, account=None,
 ) -> Post:
     """Checks, then posts.services.create_citizen_post with the photos and videos attached in its transaction.
 
@@ -386,7 +386,8 @@ def create_post(
 
     `client_ref`: the app's id for this post. Sent again by this install after a lost answer, it returns
     the first post (`repeated`) before any check, so the repeat costs no daily post and its files are
-    not even opened (MOB-ERR-004).
+    not even opened (MOB-ERR-004). `account`: the wallet account signed in on the phone, saved on the post so it
+    earns the post's points (BVTGC-254); a repeat keeps what the first send saved.
     """
     earlier = post_services.earlier_post(client_ref, citizen=device)
     if earlier is not None:
@@ -439,7 +440,7 @@ def create_post(
     try:
         with media.files_removed_on_failure():
             return post_services.create_citizen_post(
-                device, data, attach=attach, client_ref=client_ref, before=before,
+                device, data, attach=attach, client_ref=client_ref, before=before, account=account,
             )
     except IntegrityError:
         # The same repeat arrived twice at the same moment: the first one's post is the answer.

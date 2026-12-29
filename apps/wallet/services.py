@@ -443,3 +443,108 @@ def adjust(holder, points: int, *, reason: str, by, via: str) -> dict:
             data={"points": points, "reason": reason},
         )
     return summary(wallet)
+
+
+# --- Points for posts (BVTGC-254) ---------------------------------------------------------------------------
+
+def post_earner(post):
+    """The user who earns a post's points: an official's post, its author; a citizen post, the wallet account that
+    was signed in on the phone when it was sent (Post.citizen_account), else nobody."""
+    if post.citizen_id is not None:
+        return post.citizen_account.user if post.citizen_account_id is not None else None
+    return post.author
+
+
+def _post_entries(wallet: Wallet, post) -> list[WalletEntry]:
+    """The post's reward entries in this wallet, oldest first (by the n of their key "post:<id>:<n>")."""
+    prefix = f"post:{post.pk}:"
+    entries = WalletEntry.objects.filter(wallet=wallet, kind=WalletEntry.Kind.POST_REWARD, idempotency_key__startswith=prefix)
+    return sorted(entries, key=lambda entry: int(entry.idempotency_key[len(prefix):]))
+
+
+def _may_earn(user, post) -> bool:
+    """Rule 6: the wallet is on, and the earner is neither blocked nor a deleted citizen account."""
+    if not runtime("WALLET_ENABLED") or not user.is_active:
+        return False
+    return post.citizen_account_id is None or post.citizen_account.deleted_at is None
+
+
+def settle_post_points(post) -> WalletEntry | None:
+    """Give or take back a post's points after its status changed, inside the caller's transaction (only
+    apps.posts.services calls it, after each move). A post holds at most one reward: its newest entry decides.
+
+    - Live (PUBLISHED) and no reward held (no entry, or the newest is a take-back): the setting's points are given,
+      except to a post that went live before this feature (no entry yet and not published in this very move).
+    - Not live and a reward held (the newest entry is positive): that same amount is taken back, even if the
+      setting changed since, but never below a zero balance: what is left is taken. With nothing left, a
+      CANCELLED take-back is written, so the post is marked as not holding points any more.
+
+    The post's status move is one conditional UPDATE, so two reviewers at once never both get here; the
+    idempotency key would refuse the second entry anyway. Returns the entry written, or None."""
+    user = post_earner(post)
+    if user is None:
+        return None
+    wallet = Wallet.objects.filter(holder=user).first()
+    if wallet is None:
+        return None  # no wallet yet: nothing to give, and so nothing was given before
+    entries = _post_entries(wallet, post)
+    holding = bool(entries) and entries[-1].points > 0
+    live = post.status == "PUBLISHED"
+    key = f"post:{post.pk}:{len(entries)}"
+    if live and not holding:
+        went_live_now = post.published_at is not None and post.decided_at is not None and post.published_at >= post.decided_at
+        if not entries and not went_live_now:
+            return None  # rule 7: live before this release (shown again now by a reversal)
+        if not _may_earn(user, post):
+            return None
+        points = setting("CITIZEN_POST_POINTS" if post.citizen_id else "OFFICIAL_POST_POINTS")
+        if points <= 0:
+            return None
+        entry = _add_entry(
+            wallet, points=points, kind=WalletEntry.Kind.POST_REWARD, status=WalletEntry.Status.CONFIRMED, key=key,
+            reason_key="post_reward", reason=post.title,
+        )
+    elif not live and holding:
+        entry = _take_back(wallet, entries[-1].points, key=key, title=post.title)
+    else:
+        return None
+    if entry is None:
+        return None
+    record(
+        "wallet.post_reward", target=user, target_label=user.name, via="system",
+        data={"points": entry.points if entry.status == WalletEntry.Status.CONFIRMED else 0, "post": str(post.pk)},
+    )
+    event = "post_points" if entry.points > 0 else "post_points_taken"
+    shown = abs(entry.points) if entry.status == WalletEntry.Status.CONFIRMED else 0
+    if shown:
+        transaction.on_commit(lambda: _tell(event, None, [(user, {"points": shown, "title": post.title})]))
+    return entry
+
+
+def _take_back(wallet: Wallet, points: int, *, key: str, title: str) -> WalletEntry | None:
+    """Take back up to `points` confirmed points, never below zero: one conditional UPDATE (confirmed_points >= n),
+    tried again with the new balance if another change came first. The wallet row before the entry, the lock
+    order of _add_entry."""
+    for _attempt in range(3):
+        balance = Wallet.objects.filter(pk=wallet.pk).values_list("confirmed_points", flat=True).first() or 0
+        taken = min(points, max(balance, 0))
+        if taken <= 0:
+            return _add_entry(
+                wallet, points=-points, kind=WalletEntry.Kind.POST_REWARD, status=WalletEntry.Status.CANCELLED,
+                key=key, reason_key="post_taken_down", reason=title,
+            )
+        now = timezone.now()
+        try:
+            with transaction.atomic():
+                if not Wallet.objects.filter(pk=wallet.pk, confirmed_points__gte=taken).update(
+                    confirmed_points=F("confirmed_points") - taken, updated_at=now
+                ):
+                    continue  # the balance changed under us: read it again
+                return WalletEntry.objects.create(
+                    wallet=wallet, points=-taken, kind=WalletEntry.Kind.POST_REWARD,
+                    status=WalletEntry.Status.CONFIRMED, reason_key="post_taken_down", reason=title,
+                    idempotency_key=key, decided_at=now,
+                )
+        except IntegrityError:
+            return None
+    return None

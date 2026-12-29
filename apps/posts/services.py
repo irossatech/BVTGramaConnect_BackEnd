@@ -119,6 +119,9 @@ RUNTIME_SETTINGS = {
     "WELCOME_BONUSES_PER_PHONE": int,
     #: What points are worth: this many points are Rs 1, shown next to every wallet (BVTGC-256).
     "POINTS_PER_RUPEE": int,
+    #: Points for a post that goes live, to its author (BVTGC-254).
+    "OFFICIAL_POST_POINTS": int,
+    "CITIZEN_POST_POINTS": int,
     # The stay-active bonus (BVTGC-217).
     "STAY_BONUS_ENABLED": bool,
     "STAY_BONUS_STEPS": list,
@@ -407,6 +410,13 @@ def _after_commit(signal, **kwargs) -> None:
     transaction.on_commit(lambda: signal.send(sender=Post, **kwargs))
 
 
+def _settle_points(post: Post) -> None:
+    """Give or take back the author's points for the post's new status (BVTGC-254), in the move's transaction."""
+    from apps.wallet.services import settle_post_points  # wallet builds on posts: imported here, not at the top
+
+    settle_post_points(post)
+
+
 def _reload(post: Post) -> Post:
     return Post.objects.select_related("author", "citizen", "category", "decided_by").get(pk=post.pk)
 
@@ -529,6 +539,7 @@ def _move_on_submit(post: Post, user, assignment: Grant, *, resubmit: bool) -> P
         raise invalid_transition(_reload(post), "submitted")
     post = _reload(post)
     _log(post, action, from_status, to_status, user, assignment.key)
+    _settle_points(post)
     _after_commit(signal, post=post)
     return post
 
@@ -646,7 +657,7 @@ def _create_official_post(user, data: PostInput, targets, assignment: Grant, sen
     return _reload(post)
 
 
-def create_citizen_post(device, data: PostInput, attach=None, client_ref=None, before=None) -> Post:
+def create_citizen_post(device, data: PostInput, attach=None, client_ref=None, before=None, account=None) -> Post:
     """A citizen's post: straight to PENDING for every reviewer of its village (contract section 15).
 
     `device` is the citizens.CitizenDevice that wrote it; the caller has checked its token,
@@ -657,6 +668,8 @@ def create_citizen_post(device, data: PostInput, attach=None, client_ref=None, b
     in `data` are ignored. `client_ref` is saved on the post; the caller (citizens.services) looks
     for a repeat first. `before()` runs inside the transaction before the post is written (the caller
     locks the phone there, ahead of the insert's foreign-key lock, so posts sent at once do not deadlock).
+    `account`: the citizen wallet account signed in on the phone, or None; it earns the post's points once the
+    post is approved (BVTGC-254).
     """
     home = AreaRef(AreaLevel.VILLAGE, device.village_id)
     targets = clean_targets([home])
@@ -666,6 +679,7 @@ def create_citizen_post(device, data: PostInput, attach=None, client_ref=None, b
             before()
         post = Post.objects.create(
             citizen=device,
+            citizen_account=account,
             client_ref=client_ref,
             posted_as_role=CITIZEN_ROLE,
             posted_as_level=home.level,
@@ -825,6 +839,7 @@ def review(user, post: Post, action: str, comment: str = "", to_status: str | No
             raise invalid_transition(current, VERBS[action])
         post = _reload(post)
         _log(post, logged_action, from_status, new_status, user, reviewer.key, comment)
+        _settle_points(post)
         if hidden_media.is_hidden(new_status):  # taken down or discarded: its files leave /media/ (BVTGC-192)
             hidden_media.sync_after_commit(post.pk)
         _after_commit(signals.post_decided, post=post, action=action, actor=user)
@@ -871,6 +886,7 @@ def _reverse(user, reviewer: Grant, post: Post, comment: str, to_status: str | N
         from_status = post.status
         post = _reload(post)
         _log(post, ReviewAction.Action.REVERSE, from_status, to_status, user, reviewer.key, comment)
+        _settle_points(post)
         if hidden_media.is_hidden(from_status) != hidden_media.is_hidden(to_status):
             hidden_media.sync_after_commit(post.pk)  # hidden now, or shown again: move its files (BVTGC-192)
         _after_commit(signals.post_decided, post=post, action="reverse", actor=user)

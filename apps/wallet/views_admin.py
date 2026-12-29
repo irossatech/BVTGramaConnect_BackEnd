@@ -47,13 +47,13 @@ from grama.renderers import JSONRenderer
 from . import services
 from .models import Referral, Wallet, WalletEntry
 from .serializers import (
-    REASONS,
     AdjustSerializer,
     AdminEntryRowSerializer,
     AdminWalletEntrySerializer,
     CommentSerializer,
     OfficialWalletRowSerializer,
     ReferralRowSerializer,
+    entry_reason,
 )
 
 
@@ -414,7 +414,7 @@ def entry_rows(params):
     def lines(chunk):
         for e in chunk:
             holder = services.holder_card(e.wallet.holder)
-            words = e.reason or (str(REASONS[e.reason_key]) if e.reason_key in REASONS else "")
+            words = entry_reason(e)
             yield [
                 e.id, _time(e.created_at), holder["id"], holder["name"], holder["mobile_last4"], holder["email_hint"],
                 e.kind, e.points, e.status, e.reason_key, words, e.referral_id or "", _time(e.decided_at),

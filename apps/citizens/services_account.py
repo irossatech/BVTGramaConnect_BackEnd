@@ -70,6 +70,27 @@ def wallet_enabled() -> bool:
     return bool(runtime("WALLET_ENABLED"))
 
 
+def account_from_login(request) -> CitizenAccount | None:
+    """The citizen wallet account signed in on the phone, from the call's `Authorization: Bearer` login next to its
+    X-Citizen-Token (BVTGC-254: it earns the post's points). Never fails the call: no login, an expired or wrong one,
+    an official's, a blocked or a deleted account all give None, and the citizen goes on as signed out."""
+    from rest_framework.exceptions import APIException
+
+    from apps.accounts import authz
+    from apps.accounts.authentication import GramaJWTAuthentication
+
+    if not (request.META.get("HTTP_AUTHORIZATION") or "").strip():
+        return None
+    try:
+        found = GramaJWTAuthentication().authenticate(request)
+    except APIException:
+        return None
+    user = found[0] if found else None
+    if user is None or not user.is_active or not authz.is_citizen_account(user):
+        return None
+    return CitizenAccount.objects.filter(user=user, deleted_at__isnull=True).first()
+
+
 def require_wallet() -> None:
     """Every wallet endpoint answers 404 while the wallet is off (contract section 21)."""
     if not wallet_enabled():

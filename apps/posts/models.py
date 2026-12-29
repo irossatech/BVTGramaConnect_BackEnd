@@ -87,6 +87,12 @@ class Post(models.Model):
     citizen = models.ForeignKey(
         "citizens.CitizenDevice", on_delete=models.PROTECT, null=True, blank=True, related_name="posts"
     )
+    #: The citizen wallet account signed in on the phone when a citizen post was sent (BVTGC-254): it earns the
+    #: post's points. Null when nobody was signed in, and on every official's post. Never shown to reviewers.
+    citizen_account = models.ForeignKey(
+        "citizens.CitizenAccount", on_delete=models.PROTECT, null=True, blank=True, related_name="+",
+        editable=False,
+    )
     #: A group key, or CITIZEN_ROLE for a citizen post.
     posted_as_role = models.CharField(max_length=20, choices=Role.choices)
     posted_as_level = models.CharField(max_length=10, choices=AreaLevel.choices)

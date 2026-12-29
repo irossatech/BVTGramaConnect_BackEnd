@@ -876,6 +876,10 @@ WELCOME_BONUSES_PER_PHONE = env.int("WELCOME_BONUSES_PER_PHONE", default=3)
 POINTS_PER_RUPEE = env.int("POINTS_PER_RUPEE", default=10)
 if not 1 <= POINTS_PER_RUPEE <= 1000:
     raise ImproperlyConfigured("POINTS_PER_RUPEE must be 1 to 1000.")
+# Points for posts (BVTGC-254): the author of a post that goes live earns these, taken back when it stops being
+# live. Console settings (0 to 10,000, 0 = none); these are the values until one is saved.
+OFFICIAL_POST_POINTS = env.int("OFFICIAL_POST_POINTS", default=50)
+CITIZEN_POST_POINTS = env.int("CITIZEN_POST_POINTS", default=10)
 # Stay-active bonus (BVTGC-217): a citizen (invited, or since 2026-12-18 without an invite code under the welcome
 # bonus's limits per phone) earns each step's points once their lifetime count of active
 # days (days the app was opened) reaches its days. The steps are runtime settings the Super Admin edits in the

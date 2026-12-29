@@ -120,6 +120,8 @@ class AppConfigView(APIView):
                 "official_referrals_per_month": serializers.IntegerField(),
                 "official_referral_multiplier": serializers.IntegerField(),
                 "points_per_rupee": serializers.IntegerField(),
+                "official_post_points": serializers.IntegerField(),
+                "citizen_post_points": serializers.IntegerField(),
             },
         ),
     )
@@ -154,6 +156,9 @@ class AppConfigView(APIView):
                 "official_referral_multiplier": wallet_setting("OFFICIAL_REFERRAL_MULTIPLIER"),
                 # What points are worth (BVTGC-256): this many points are Rs 1. The app works out "= Rs 4.50" itself.
                 "points_per_rupee": wallet_setting("POINTS_PER_RUPEE"),
+                # Points for a post that goes live (BVTGC-254), for the app's "earn points" texts.
+                "official_post_points": wallet_setting("OFFICIAL_POST_POINTS"),
+                "citizen_post_points": wallet_setting("CITIZEN_POST_POINTS"),
             }
         )
 
@@ -662,6 +667,9 @@ WALLET_SETTINGS = {
     "welcome_bonuses_per_phone": "WELCOME_BONUSES_PER_PHONE",
     # What points are worth (BVTGC-256).
     "points_per_rupee": "POINTS_PER_RUPEE",
+    # Points for posts that go live (BVTGC-254).
+    "official_post_points": "OFFICIAL_POST_POINTS",
+    "citizen_post_points": "CITIZEN_POST_POINTS",
     # The stay-active bonus (BVTGC-217).
     "stay_bonus_enabled": "STAY_BONUS_ENABLED",
     "stay_bonus_steps": "STAY_BONUS_STEPS",
