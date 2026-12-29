@@ -24,6 +24,24 @@ REASONS = {
     "rejected": _("Not confirmed by the Super Admin."),
 }
 
+#: Points for a post (BVTGC-254): the entry's `reason` holds the post's title, put into these words when shown.
+POST_REASONS = {
+    "post_reward": _("For your post: %(title)s"),
+    "post_taken_down": _("Taken back, your post is no longer shown: %(title)s"),
+}
+
+
+def entry_reason(entry) -> str:
+    """The words an entry shows, in the active language: a post's reason around its title, else the Super Admin's
+    text, else the reason's own words. Empty when there are none."""
+    words = POST_REASONS.get(entry.reason_key)
+    if words is not None:
+        return str(words) % {"title": entry.reason}
+    if entry.reason:
+        return entry.reason
+    words = REASONS.get(entry.reason_key)
+    return str(words) if words else ""
+
 
 class _EntryList(serializers.ListSerializer):
     """A page of entries: the hold progress of every held referral on it, with one query (#21)."""
@@ -93,10 +111,7 @@ class WalletEntrySerializer(serializers.ModelSerializer):
         return days_of(entry.reason_key)
 
     def get_reason(self, entry) -> str | None:
-        if entry.reason:
-            return entry.reason
-        words = REASONS.get(entry.reason_key)
-        return str(words) if words else None
+        return entry_reason(entry) or None
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_release_at(self, entry):

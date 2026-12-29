@@ -103,6 +103,9 @@ class WalletEntry(models.Model):
         ADJUSTMENT = "ADJUSTMENT"
         #: BVTGC-217: one per step reached, always CONFIRMED; reason_key "stay_<days>", key "stay:<account>:<days>".
         STAY_BONUS = "STAY_BONUS"
+        #: BVTGC-254: points for a post that went live (positive), or taken back when it stopped being live
+        #: (negative). Key "post:<post id>:<n>", n counting the post's entries; reason holds the post's title.
+        POST_REWARD = "POST_REWARD"
 
     class Status(models.TextChoices):
         HELD = "HELD"
@@ -130,9 +133,10 @@ class WalletEntry(models.Model):
         indexes = [models.Index(fields=["wallet", "-created_at"])]
         constraints = [
             models.CheckConstraint(condition=~Q(points=0), name="wallet_entry_points_not_zero"),
-            # Only a Super Admin's adjustment may take points away.
+            # Only a Super Admin's adjustment, or a post's points taken back (BVTGC-254), may take points away.
             models.CheckConstraint(
-                condition=Q(points__gt=0) | Q(kind="ADJUSTMENT"), name="wallet_entry_negative_only_adjustment"
+                condition=Q(points__gt=0) | Q(kind__in=["ADJUSTMENT", "POST_REWARD"]),
+                name="wallet_entry_negative_only_adjustment",
             ),
             models.UniqueConstraint(fields=["wallet", "idempotency_key"], name="wallet_entry_idempotency"),
         ]

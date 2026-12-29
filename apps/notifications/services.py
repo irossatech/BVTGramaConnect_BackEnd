@@ -415,7 +415,9 @@ def alert_escalation(post, level: str, hours: int) -> list[Notification]:
 
 # --- The citizen wallet (BVTGC-129) ----------------------------------------------------------------------------
 
-WALLET_EVENTS = ("referral_joined", "points_confirmed", "points_not_confirmed")
+WALLET_EVENTS = (
+    "referral_joined", "points_confirmed", "points_not_confirmed", "stay_bonus", "post_points", "post_points_taken",
+)
 
 
 def tell_wallets(event: str, referral_id, recipients: list[tuple]) -> int:

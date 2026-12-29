@@ -136,6 +136,7 @@ ACTION_LABELS = {
     "wallet.opened": _("opened the wallet (Distributor)"),
     "wallet.adjusted": _("corrected a citizen's points"),
     "wallet.stay_bonus": _("paid a citizen stay-active bonus points"),
+    "wallet.post_reward": _("gave or took back points for a post"),
     # Reports and delivery
     "report.exported": _("exported a report"),
     "email.failed": _("email not delivered"),

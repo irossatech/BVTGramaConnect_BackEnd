@@ -52,7 +52,9 @@ def test_wallet_report(api, world, referrals):
     assert data["accounts"] == {"new": 4, "total": 4, "deleted": 0}
     assert data["referrals"] == {"confirmed": 3, "rejected": 0, "by_officials": 1, "by_citizens": 2}
     # 2 x 50 for the citizen inviter, 100 for the official (twice the reward); 3 x 20 welcome bonuses.
-    assert data["points_given"] == {"REFERRAL_REWARD": 200, "WELCOME_BONUS": 60, "ADJUSTMENT": 0, "STAY_BONUS": 0}
+    assert data["points_given"] == {
+        "REFERRAL_REWARD": 200, "WELCOME_BONUS": 60, "ADJUSTMENT": 0, "STAY_BONUS": 0, "POST_REWARD": 0,
+    }
     assert data["points_balance"] == 260
 
 

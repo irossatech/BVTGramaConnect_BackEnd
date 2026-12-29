@@ -338,7 +338,10 @@ def test_one_phone_family_nothing_is_held_so_nobody_is_told(world, settings, out
 
 def test_the_texts_are_seeded_and_editable(admin):
     keys = set(NotificationTemplate.objects.filter(recipient="wallet").values_list("key", flat=True))
-    assert keys == {"referral_joined", "points_confirmed", "points_not_confirmed", "stay_bonus"}
+    assert keys == {
+        "referral_joined", "points_confirmed", "points_not_confirmed", "stay_bonus",
+        "post_points", "post_points_taken",  # BVTGC-254
+    }
     bad = admin.patch("/api/v1/admin/notification-templates/referral_joined/",
                       {"text_te": "{points}", "text_en": "{points}"}, format="json")
     assert err(bad) == "validation_error"

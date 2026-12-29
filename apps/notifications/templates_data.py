@@ -183,6 +183,28 @@ DEFAULTS = [
         "variables": ["points", "steps"],
         "editable": True,
     },
+    {
+        "key": "post_points",
+        "name_te": "పోస్ట్ పాయింట్లు",
+        "name_en": "Points for a post",
+        "channel": "push",
+        "recipient": "wallet",
+        "text_te": 'మీ పోస్ట్ "{title}" కోసం {points} పాయింట్లు మీ వాలెట్‌లో చేరాయి.',
+        "text_en": '{points} points are in your wallet for your post "{title}".',
+        "variables": ["points", "title"],
+        "editable": True,
+    },
+    {
+        "key": "post_points_taken",
+        "name_te": "పోస్ట్ పాయింట్లు వెనక్కి",
+        "name_en": "Points for a post taken back",
+        "channel": "push",
+        "recipient": "wallet",
+        "text_te": 'మీ పోస్ట్ "{title}" ఇప్పుడు కనిపించడం లేదు, కాబట్టి {points} పాయింట్లు వెనక్కి తీసుకోబడ్డాయి.',
+        "text_en": '{points} points were taken back: your post "{title}" is no longer shown.',
+        "variables": ["points", "title"],
+        "editable": True,
+    },
 ]
 
 BY_KEY = {item["key"]: item for item in DEFAULTS}
