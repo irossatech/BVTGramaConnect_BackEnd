@@ -150,7 +150,7 @@ def test_rows_show_no_full_email_or_number(admin, citizen):
     assert row["village"]["id"] == citizen.village_id and row["village"]["name"]
     assert (row["mobile_last4"], row["email_hint"], row["referral_code"]) == ("3210", "l***@gmail.com", "ADM00001")
     assert (row["status"], row["confirmed_points"], row["held_points"], row["mobile_missing"]) == ("active", 70, 0, False)
-    assert row["allowed_actions"] == ["set_email", "release_mobile", "block", "delete", "adjust"]
+    assert row["allowed_actions"] == ["set_email", "release_mobile", "block", "subscribe", "delete", "adjust"]
     assert "lakshmi.devi" not in response.content.decode() and "9876543210" not in response.content.decode()
 
 
@@ -181,7 +181,7 @@ def test_allowed_actions_follow_the_state(admin, world, citizen):
     User.objects.filter(pk=blocked.user_id).update(is_active=False)
     accounts.delete_account(gone, via="app")
     rows = {row["id"]: row for row in admin.get(BASE).json()["results"]}
-    assert rows[str(blocked.pk)]["allowed_actions"] == ["set_email", "release_mobile", "unblock", "delete", "adjust"]
+    assert rows[str(blocked.pk)]["allowed_actions"] == ["set_email", "release_mobile", "unblock", "subscribe", "delete", "adjust"]
     gone_row = rows[str(gone.pk)]
     assert gone_row["allowed_actions"] == [] and gone_row["status"] == "deleted"
     assert gone_row["name"] == accounts.DELETED_NAME and gone_row["mobile_missing"] is False

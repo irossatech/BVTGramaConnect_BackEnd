@@ -138,6 +138,9 @@ class CitizenAccount(models.Model):
     #: Keyed hash of the Android ID of the phone used at sign-up: the welcome bonus limit per phone (D10).
     signup_android_id_hash = models.CharField(max_length=64, blank=True, db_index=True)
     deleted_at = models.DateTimeField(null=True, blank=True)
+    #: Set while the citizen is a subscriber (BVTGC-252): subscribers get each service's, product's and bill's
+    #: discount. Only the Super Admin switches it for now (no payment, no end date). Null: a normal citizen.
+    subscribed_at = models.DateTimeField(null=True, blank=True)
     deleted_mobile_hash = models.CharField(max_length=64, blank=True, db_index=True)
     #: Keyed hash of the deleted email's canonical form (services.hash_deleted_email, BVTGC-144), never the
     #: address; the field keeps its first name and size so no schema change was needed.
@@ -153,6 +156,11 @@ class CitizenAccount(models.Model):
 
     def __str__(self):
         return f"citizen account {str(self.user_id)[:8]}"
+
+    @property
+    def is_subscribed(self) -> bool:
+        """A subscriber now (BVTGC-252): subscribed and not deleted."""
+        return self.subscribed_at is not None and self.deleted_at is None
 
     @property
     def wallet(self):

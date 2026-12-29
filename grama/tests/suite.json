@@ -113,6 +113,7 @@
         "apps/citizens/tests/test_phone_hash_key.py",
         "apps/citizens/tests/test_posting.py",
         "apps/citizens/tests/test_registration.py",
+        "apps/citizens/tests/test_subscribers.py",
         "apps/citizens/tests/test_review.py",
         "apps/citizens/tests/test_videos.py",
         "apps/service_requests/tests/test_citizen_cancel.py",

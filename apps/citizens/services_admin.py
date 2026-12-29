@@ -80,6 +80,7 @@ def allowed_actions(account: CitizenAccount, *, can_adjust: bool) -> list[str]:
     if account.mobile_hash:
         actions.append("release_mobile")
     actions.append("block" if state == ACTIVE else "unblock")
+    actions.append("unsubscribe" if account.is_subscribed else "subscribe")  # BVTGC-252
     actions.append("delete")
     if can_adjust:
         actions.append("adjust")
@@ -200,6 +201,29 @@ def unblock(account: CitizenAccount, *, reason: str, by, via: str) -> CitizenAcc
             unblock_user(user)
             record("citizen.account_unblocked", actor=by, target=user, target_label=user.name, via=via, data={"reason": reason})
         forget(user)
+    return _fresh(account)
+
+
+# --- Subscribers (BVTGC-252) ------------------------------------------------------------------------------------
+
+def subscribe(account: CitizenAccount, *, reason: str, by, via: str) -> CitizenAccount:
+    """Make the citizen a subscriber. Already one: nothing changes. One conditional UPDATE, so two Super Admins at
+    once audit it once."""
+    _open(account)
+    with transaction.atomic():
+        if CitizenAccount.objects.filter(pk=account.pk, subscribed_at__isnull=True).update(subscribed_at=timezone.now()):
+            user = account.user
+            record("citizen.subscribed", actor=by, target=user, target_label=user.name, via=via, data={"reason": reason})
+    return _fresh(account)
+
+
+def unsubscribe(account: CitizenAccount, *, reason: str, by, via: str) -> CitizenAccount:
+    """Back to a normal citizen. Not a subscriber: nothing changes."""
+    _open(account)
+    with transaction.atomic():
+        if CitizenAccount.objects.filter(pk=account.pk, subscribed_at__isnull=False).update(subscribed_at=None):
+            user = account.user
+            record("citizen.unsubscribed", actor=by, target=user, target_label=user.name, via=via, data={"reason": reason})
     return _fresh(account)
 
 

@@ -14,6 +14,7 @@ POST /api/v1/admin/citizen-accounts/find/                  {mobile} or {email} a
 POST /api/v1/admin/citizen-accounts/{id}/email/            {email, reason, called_back: true}
 POST /api/v1/admin/citizen-accounts/{id}/release-mobile/   {reason, called_back: true}
 POST /api/v1/admin/citizen-accounts/{id}/block/, /unblock/, /delete/   {reason}
+POST /api/v1/admin/citizen-accounts/{id}/subscribe/, /unsubscribe/   {reason} (BVTGC-252)
 """
 
 from django.db.models import Count
@@ -260,6 +261,30 @@ class UnblockAccountView(AdminAccountsView):
         data = ReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         return self.row(services_admin.unblock(
+            account, reason=data.validated_data["reason"], by=request.user, via=client_via(request)
+        ))
+
+
+class SubscribeAccountView(AdminAccountsView):
+    @extend_schema(summary="Super Admin: make a citizen a subscriber (BVTGC-252)", request=ReasonSerializer,
+                   responses=CitizenAccountRowSerializer)
+    def post(self, request, pk):
+        account = services_admin.account_or_404(pk)
+        data = ReasonSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return self.row(services_admin.subscribe(
+            account, reason=data.validated_data["reason"], by=request.user, via=client_via(request)
+        ))
+
+
+class UnsubscribeAccountView(AdminAccountsView):
+    @extend_schema(summary="Super Admin: make a subscriber a normal citizen again (BVTGC-252)",
+                   request=ReasonSerializer, responses=CitizenAccountRowSerializer)
+    def post(self, request, pk):
+        account = services_admin.account_or_404(pk)
+        data = ReasonSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        return self.row(services_admin.unsubscribe(
             account, reason=data.validated_data["reason"], by=request.user, via=client_via(request)
         ))
 
