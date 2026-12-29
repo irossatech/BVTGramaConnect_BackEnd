@@ -48,6 +48,8 @@ class NotificationKind(models.TextChoices):
     ESCALATION = "ESCALATION", _("Escalated post")
     ACCOUNT = "ACCOUNT", _("Account")
     SERVICE_REQUEST = "SERVICE_REQUEST", _("Service request")
+    #: A product request for the Distributor (BVTGC-248); service_request holds it, as for SERVICE_REQUEST.
+    PRODUCT_REQUEST = "PRODUCT_REQUEST", _("Product request")
     #: Citizen wallet pushes (BVTGC-129): push only, no inbox item; the wallet history is the record.
     WALLET = "WALLET", _("Wallet")
 

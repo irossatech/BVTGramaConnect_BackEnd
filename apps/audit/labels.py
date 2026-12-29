@@ -84,6 +84,13 @@ ACTION_LABELS = {
     "service.shown": _("showed a service on Home"),
     "service.hidden": _("hid a service from Home"),
     "service.reordered": _("changed the order of services"),
+    # Products (BVTGC-248)
+    "product.created": _("added a product"),
+    "product.updated": _("edited a product"),
+    "product.deleted": _("deleted a product"),
+    "product.shown": _("showed a product on Home"),
+    "product.hidden": _("hid a product from Home"),
+    "product.reordered": _("changed the order of products"),
     "bill.created": _("added a bill / recharge"),
     "bill.deleted": _("deleted a bill / recharge"),
     "bill.updated": _("edited a bill / recharge"),

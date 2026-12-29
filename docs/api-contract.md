@@ -229,7 +229,7 @@ Section 21 (citizen accounts and the wallet) adds its own codes, listed there.
 
 | Name | Values |
 |---|---|
-| `role` | A group's key: `SUPER_ADMIN`, `DISTRICT_ADMIN`, `MANDAL_ADMIN`, `VILLAGE_ADMIN`, `PANCHAYAT_MEMBER`, `DISTRIBUTOR` (2026-12-16: a VILLAGE area since 2026-12-17, a mandal before, given only by the Super Admin, who alone holds `accounts.manage_distributor`; Home and Bills & Recharges only, so `posts/`, `users/`, `review/queue/`, `service-requests/`, `stats/` and `admin/contacts/` answer `403 permission_denied`; `me/`, `notifications/`, `devices/`, `bills/`, `ads/`, `app-config/` and `wallet/` work as for every official) (`docs/authorization.md`, section 6). Citizens need no account; the optional wallet account of section 21 holds the group `CITIZEN`, which never appears in officials' lists. `CITIZEN` is also the role a citizen post was written under (`posted_as.role`, `source_role`; section 15). `SYSTEM` appears only as an actor in history and audit. |
+| `role` | A group's key: `SUPER_ADMIN`, `DISTRICT_ADMIN`, `MANDAL_ADMIN`, `VILLAGE_ADMIN`, `PANCHAYAT_MEMBER`, `DISTRIBUTOR` (2026-12-16: a VILLAGE area since 2026-12-17, a mandal before, given only by the Super Admin, who alone holds `accounts.manage_distributor`; Home and Bills & Recharges only, so `posts/`, `users/`, `review/queue/`, `service-requests/`, `stats/` and `admin/contacts/` answer `403 permission_denied`; since BVTGC-248 also `product-requests/`, only those assigned to them (section 16, "Products"); `me/`, `notifications/`, `devices/`, `bills/`, `ads/`, `app-config/` and `wallet/` work as for every official) (`docs/authorization.md`, section 6). Citizens need no account; the optional wallet account of section 21 holds the group `CITIZEN`, which never appears in officials' lists. `CITIZEN` is also the role a citizen post was written under (`posted_as.role`, `source_role`; section 15). `SYSTEM` appears only as an actor in history and audit. |
 | `level` | `STATE`, `DISTRICT`, `MANDAL`, `VILLAGE` |
 | `post.status` | `DRAFT`, `PENDING`, `PUBLISHED`, `RECHECK`, `DISCARDED`, `UNPUBLISHED`, `BLOCKED`. The prototypes call `UNPUBLISHED` "Taken down". `BLOCKED` (added 2026-11-20) is a citizen post closed because the Super Admin blocked its phone (section 15); the citizen API shows it as `DISCARDED`. **Since 2026-11-21** a block changes no post, so no post becomes `BLOCKED` any more; migrations `posts.0013` and `posts.0014` moved the ones there were, and the posts a block discarded before 2026-11-20, back to `PENDING`. Clients keep the value for safety. |
 | `review_action.action` | `SUBMIT`, `RESUBMIT`, `PUBLISH`, `AUTO_PUBLISH`, `RECHECK`, `DISCARD`, `UNPUBLISH`, `ESCALATE`, `REVERSE`, `BLOCK` (a block closed the post, 2026-11-20 to 2026-11-21 only; `last_review` shows it with the block's comment) |
@@ -1449,6 +1449,38 @@ Permission `service_requests.manage_services` (Super Admin only); everyone else 
 | `SERVICE_LOGO_MAX_UPLOAD_MB` | 2 | Largest logo upload |
 | `SERVICE_LOGO_MIN_PX` | 64 | Smallest logo side |
 | `SERVICE_LOGO_PX` | 256 | Longest side of the stored logo |
+
+### Products (BVTGC-248)
+
+A **product** is a list like Services, with a price, sold in chosen areas, and handled by the village's **Distributor** instead of the Village Admin. Products share the services' tables (`Service.kind`, `ServiceRequest.kind`: `SERVICE` or `PRODUCT`), but never mix with them: `/services/`, `/service-requests/` and `/citizen/service-requests/` keep returning services only, and a product (or a product request) opened through a service URL answers `404`, and the other way round. Services stay the same for every village: they have no areas.
+
+```jsonc
+// Product (GET /products/, the admin lists add order, created_at, updated_at)
+{"key": "neem_oil", "name_en": "Neem oil", "name_te": "వేప నూనె", "hint_en": "", "hint_te": "",
+ "icon": "farmer", "logo": null, "color": "green", "is_active": true,
+ "discount_percent": 10,        // % off for subscribed citizens (section 16, "Discounts")
+ "price": 250,                  // one item, whole rupees, 1 to 100,000
+ "areas": [{"level": "MANDAL", "id": 12, "name": "తెనాలి"}]}   // where it is sold; [] = every village
+```
+
+| Method and path | Who | Request | Response |
+|---|---|---|---|
+| `GET /products/?village_id=30` | public, no login | — | The shown products sold in that village, in Home order: `areas` empty, or one of them is the village, its mandal or its district (a `STATE` area is the same as none). **Only while the village has a Distributor** (`distributor_of`); no Distributor, an unknown village or no `village_id`: `[]`. `Cache-Control: max-age=300` |
+| `GET`, `POST /admin/products/` | `service_requests.manage_services` (Super Admin) | As `/admin/services/`, plus `price` (required on create) and `areas` (`[{"level", "id"}]`: `DISTRICT`, `MANDAL`, `VILLAGE`, active; at most 200; repeats dropped). In multipart (with a `logo`), `areas` is a JSON string: `[{"level":"MANDAL","id":12}]` | `201` with the product, last in the products' order. `400 validation_error` on `price` or `areas`; names are unique among products (a product may share a service's name) |
+| `PATCH`, `DELETE /admin/products/{key}/` | same | As `/admin/services/{key}/`: edit or delete only while hidden (`409 switch_off_first`), and no delete once requested (`409 service_in_use`). `price` and `areas` may change; a request keeps the price it was made with | The product; `204` on delete |
+| `POST /admin/products/order/` | same | `{keys}`: every product's key once | Every product, in the new order |
+| `GET`, `POST /citizen/product-requests/` | header `X-Citizen-Token` (optional `Authorization: Bearer …`, the wallet login, for the subscriber discount) | As `/citizen/service-requests/`: `service` is the product's key; the quantity goes in `details` (one character is enough, "2") | `201 CitizenServiceRequest` with `kind` `PRODUCT`, `price`, `discount_percent` and `amount` (one item). `400` on `service` "This product is not available in your village." when it is hidden, not sold there, or the village has no Distributor (rule 1 again on the server). Blocked phones and `client_ref` work as for services. **Daily limit:** the same `service_requests_per_day` number, counted apart from services: with 10, a phone may send 10 service requests and 10 product requests; the message says "product requests" |
+| `POST /citizen/product-requests/{id}/cancel/` | same | As for services | As for services; a service request's id: `404` |
+| `GET /product-requests/` | `service_requests.view_product_requests` | Same filters as `/service-requests/` (`status`, `assigned=me`, `q`, `contact=0`, `page`, `page_size`) and `status_counts` | **The Distributor** sees only the requests assigned to them; **the Super Admin** (`manage_product_requests`) sees every one. District, Mandal and Village Admins and Panchayat members: `403` |
+| `GET`, `PATCH /product-requests/{id}/` | same | As `/service-requests/{id}/` | The assignee (the Distributor) changes status and note, and may pass it to another Distributor of the village; the Super Admin may assign one nobody holds, **only to a Distributor of that village** (else `400` on `assigned_to`). A service request is never given to a Distributor |
+
+**Rules:**
+- A new product request goes at once to the village's Distributor (the one with the oldest assignment), with the history note "Assigned to the Distributor automatically"; none, and it waits unassigned.
+- **When a Distributor leaves the village** (role removed or moved, switched off, or blocked), their open product requests (New, Approved, In progress) go to the same person as their citizens (`move_citizens_to`, else another Distributor of the village); nobody, and they wait, and the next Distributor of the village takes them. Finished and cancelled requests stay. Each move is in the request's history ("Moved to the village's new Distributor") and audited as `service_request.assigned`.
+- `price`, `discount_percent` and `amount` are copied when the request is made; a later price or discount change never changes them. `discount_percent` is 0 unless the citizen is a signed-in subscriber; then `amount` = `price` less the discount, rounded as in "Discounts".
+- **Notifications:** only the Distributor it is assigned to is told (inbox `kind` and push `type` `PRODUCT_REQUEST`, with `request_id`; the app opens its Products page). Admins are not told. The citizen's status pushes stay `SERVICE_REQUEST_UPDATED`; the app's "My requests" lists both.
+- **Audit:** `product.created`, `product.updated`, `product.shown`, `product.hidden`, `product.reordered` (with `keys`), `product.deleted`; the requests use the `service_request.*` codes.
+- Run the role sync after deploying (`migrate` does it): Distributors get `view_product_requests`.
 
 ---
 

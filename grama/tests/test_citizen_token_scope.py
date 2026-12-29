@@ -33,9 +33,11 @@ PUBLIC = {
     "categories/", "app-config/", "feed/", "feed/posts/", "feed/upcoming/", "feed/urgent/", "feed/posts/<uuid:pk>/",
     "^feed/share/(?P<code>[A-Za-z0-9]{1,10})/$", "public/site-config/", "public/contact-messages/",
     "public/showcase/", "contacts/", "contact-types/", "services/", "ads/", "bills/",
+    "products/",  # BVTGC-248
     # Citizen phones (section 15) use X-Citizen-Token and ignore Authorization.
     "citizen/challenge/", "citizen/register/", "citizen/me/", "citizen/posts/", "citizen/service-requests/",
     "citizen/service-requests/<int:pk>/cancel/",
+    "citizen/product-requests/", "citizen/product-requests/<int:pk>/cancel/",  # BVTGC-248
     "ads/<int:pk>/view/",  # ad views (BVTGC-220)
 }
 #: Where the app sends the citizen's JWT (contract section 21).

@@ -7,6 +7,8 @@ The only writer of CitizenAccount.distributor. The link is automatic by village:
 - a Distributor leaving a village (role removed, switched off, moved elsewhere, or blocked) hands their citizens to
   the Distributor the Super Admin picked (`move_citizens_to`), else to another Distributor of the village, else
   the citizens wait for the next one. Unblocking gives nothing back. Blocking is never stopped by this.
+- their open product requests (New, Approved, In progress) go the same way, and a new Distributor takes the
+  village's waiting ones (BVTGC-248, rule 6); finished ones stay.
 
 "A Distributor of a village" is an active, unblocked user with an active assignment AT that village whose group
 grants `bills.make_recharge` (only the Distributor group does; the permission, not the group's name, decides).
@@ -130,6 +132,7 @@ def hand_over(leaving, village_id: int, to=None, *, actor, via: str) -> int:
     """`leaving` no longer serves `village_id`: their citizens go to `to` (already checked), else to another
     Distributor of the village, else they wait (null) for the next one. Inside the caller's transaction."""
     target = to or distributor_of(village_id, exclude=leaving)
+    _move_product_requests(village_id, leaving, target, actor=actor, via=via)
     return _move(citizens_of(leaving, village_id), leaving, target, village_id, actor=actor, via=via)
 
 
@@ -138,7 +141,15 @@ def take_waiting(distributor, village_id: int, *, actor, via: str) -> int:
     if not distributor.is_active:
         return 0
     rows = CitizenAccount.objects.filter(village_id=village_id, distributor__isnull=True, deleted_at__isnull=True)
+    _move_product_requests(village_id, None, distributor, actor=actor, via=via)
     return _move(rows, None, distributor, village_id, actor=actor, via=via)
+
+
+def _move_product_requests(village_id: int, old, new, *, actor, via: str) -> int:
+    """Open product requests go with the citizens (BVTGC-248, rule 6)."""
+    from apps.service_requests.services import move_product_requests  # service_requests builds on citizens
+
+    return move_product_requests(village_id, old, new, actor=actor, via=via)
 
 
 def assign(account: CitizenAccount) -> None:

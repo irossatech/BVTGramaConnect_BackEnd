@@ -122,6 +122,8 @@ VILLAGE_PROBES = USER_PROBES | {
     "posts.block_citizen",
     "service_requests.view_service_requests",
     "service_requests.manage_service_requests",
+    "service_requests.view_product_requests",
+    "service_requests.manage_product_requests",
 }
 
 
@@ -222,6 +224,29 @@ def service_request_at(world, village_key: str, assigned_to=None) -> ServiceRequ
     )
 
 
+def product_request_at(world, village_key: str, assigned_to=None) -> ServiceRequest:
+    """A NEW product request (BVTGC-248) from a fresh phone in that village, for a product sold everywhere."""
+    from apps.service_requests.models import Kind, Service
+
+    product, _new = Service.objects.get_or_create(
+        key="probe_product", defaults={"kind": Kind.PRODUCT, "name_en": "Probe product", "color": "green", "price": 10},
+    )
+    village = world.ref(village_key)
+    phone = CitizenDevice.objects.create(
+        token_hash=uuid.uuid4().hex, platform="android", village_id=village.id, nonce=uuid.uuid4().hex
+    )
+    return ServiceRequest.objects.create(
+        service=product, kind=Kind.PRODUCT, name="Probe", phone="9876543210", address="Probe street",
+        village_id=village.id, device=phone, assigned_to=assigned_to,
+    )
+
+
+def distributor_at(world, village_key: str) -> User:
+    user = User.objects.create_user(username="probe.distributor", name="Probe Distributor", password=TEST_PASSWORD)
+    RoleAssignment.objects.assign(user, "DISTRIBUTOR", world.ref(village_key))
+    return User.objects.get(pk=user.pk)
+
+
 def member_at(world, village_key: str) -> User:
     user = User.objects.create_user(username="probe.member", name="Probe Member", password=TEST_PASSWORD)
     RoleAssignment.objects.assign(user, "PANCHAYAT_MEMBER", world.ref(village_key))
@@ -319,6 +344,18 @@ def probe(world, client, actor: User, perm: str, area_key: str | None) -> bool:
         request = service_request_at(world, area_key)
         body = {"assigned_to": str(member_at(world, area_key).id)}
         return outcome(client.patch(f"/api/v1/service-requests/{request.id}/", body, format="json"))
+    if perm == "service_requests.view_product_requests":
+        # Assigned to the actor: a Distributor sees exactly those, inside their own village (BVTGC-248).
+        request = product_request_at(world, area_key, assigned_to=actor)
+        response = client.get("/api/v1/product-requests/?page_size=100")
+        if not outcome(response):
+            return False
+        return request.id in {row["id"] for row in response.json()["results"]}
+    if perm == "service_requests.manage_product_requests":
+        # It only lets the Super Admin assign a product request nobody holds, to a Distributor of the village.
+        request = product_request_at(world, area_key)
+        body = {"assigned_to": str(distributor_at(world, area_key).id)}
+        return outcome(client.patch(f"/api/v1/product-requests/{request.id}/", body, format="json"))
     if perm == "posts.block_citizen":
         citizen_post = citizen_post_at(world, area_key)
         body = {"comment": "probe", "days": 7}
