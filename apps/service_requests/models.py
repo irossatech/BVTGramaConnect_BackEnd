@@ -12,6 +12,7 @@ starts at 0003.
 """
 
 from django.conf import settings
+from django.core.validators import MaxValueValidator
 from django.db import models
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
@@ -55,6 +56,9 @@ class Service(models.Model):
     logo = models.FileField(upload_to=service_logo_path, max_length=200, blank=True)
     color = models.CharField(max_length=10, choices=[(color, color) for color in COLORS])
     is_active = models.BooleanField(default=True)
+    #: Percent off for subscribed citizens (BVTGC-250), 0 to 100. A service has no price, so citizens only see
+    #: "10% off for subscribers"; each request saves the percent it got (0 for a normal citizen).
+    discount_percent = models.PositiveSmallIntegerField(default=0, validators=[MaxValueValidator(100)])
     order = models.PositiveIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -117,6 +121,12 @@ class ServiceRequest(models.Model):
     # The app's random id for this create (MOB-ERR-004): the same id from the same install is a repeat
     # after a lost answer and gets this request back. Empty for older apps.
     client_ref = models.UUIDField(null=True, blank=True, editable=False)
+    #: Saved when the request is made and never changed after (BVTGC-250; pricing.request_prices): the price of one
+    #: item in whole rupees (null for a service, which has none), the subscriber's discount (0 for a normal citizen)
+    #: and the amount after it. All three null on requests made before.
+    price = models.PositiveIntegerField(null=True, blank=True, editable=False)
+    discount_percent = models.PositiveSmallIntegerField(null=True, blank=True, editable=False)
+    amount = models.PositiveIntegerField(null=True, blank=True, editable=False)
 
     class Meta:
         ordering = ["-updated_at", "-id"]

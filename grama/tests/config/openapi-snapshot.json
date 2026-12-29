@@ -122,6 +122,7 @@
    "200": {
     "[].color": "string",
     "[].created_at": "string",
+    "[].discount_percent": "integer",
     "[].icon": "string",
     "[].is_active": "boolean",
     "[].key": "string",
@@ -497,6 +498,7 @@
    "200": {
     "[].color": "string",
     "[].created_at": "string",
+    "[].discount_percent": "integer",
     "[].hint_en": "string",
     "[].hint_te": "string",
     "[].icon": "string",
@@ -715,6 +717,7 @@
   "responses": {
    "200": {
     "[].color": "string",
+    "[].discount_percent": "integer",
     "[].icon": "string",
     "[].is_active": "boolean",
     "[].key": "string",
@@ -804,9 +807,11 @@
   "responses": {
    "200": {
     "[].address": "string",
+    "[].amount": "integer?",
     "[].can_cancel": "boolean",
     "[].created_at": "string",
     "[].details": "string",
+    "[].discount_percent": "integer?",
     "[].district": "object",
     "[].email": "string",
     "[].id": "integer",
@@ -814,6 +819,7 @@
     "[].name": "string",
     "[].note": "string",
     "[].phone": "string",
+    "[].price": "integer?",
     "[].service": "string",
     "[].service_name": "string",
     "[].status": "string",
@@ -1470,10 +1476,12 @@
     "results": "array<object>",
     "results[].address": "string",
     "results[].allowed_actions": "array<string>",
+    "results[].amount": "integer?",
     "results[].assigned_to": "object",
     "results[].can_cancel": "boolean",
     "results[].created_at": "string",
     "results[].details": "string",
+    "results[].discount_percent": "integer?",
     "results[].district": "object",
     "results[].email": "string",
     "results[].history": "array<object>",
@@ -1482,6 +1490,7 @@
     "results[].name": "string",
     "results[].note": "string",
     "results[].phone": "string",
+    "results[].price": "integer?",
     "results[].service": "string",
     "results[].service_name": "string",
     "results[].status": "string",
@@ -1497,10 +1506,12 @@
    "200": {
     "address": "string",
     "allowed_actions": "array<string>",
+    "amount": "integer?",
     "assigned_to": "object",
     "can_cancel": "boolean",
     "created_at": "string",
     "details": "string",
+    "discount_percent": "integer?",
     "district": "object",
     "email": "string",
     "history": "array<object>",
@@ -1515,6 +1526,7 @@
     "name": "string",
     "note": "string",
     "phone": "string",
+    "price": "integer?",
     "service": "string",
     "service_name": "string",
     "status": "string",
@@ -1529,6 +1541,7 @@
   "responses": {
    "200": {
     "[].color": "string",
+    "[].discount_percent": "integer",
     "[].hint_en": "string",
     "[].hint_te": "string",
     "[].icon": "string",
@@ -1682,6 +1695,7 @@
  "PATCH /api/v1/admin/bills/{key}/": {
   "request": {
    "color": "string",
+   "discount_percent": "integer",
    "icon": "string",
    "is_active": "boolean",
    "name_en": "string",
@@ -1692,6 +1706,7 @@
    "200": {
     "color": "string",
     "created_at": "string",
+    "discount_percent": "integer",
     "icon": "string",
     "is_active": "boolean",
     "key": "string",
@@ -1837,6 +1852,7 @@
  "PATCH /api/v1/admin/services/{key}/": {
   "request": {
    "color": "string",
+   "discount_percent": "integer",
    "hint_en": "string",
    "hint_te": "string",
    "icon": "string",
@@ -1849,6 +1865,7 @@
    "200": {
     "color": "string",
     "created_at": "string",
+    "discount_percent": "integer",
     "hint_en": "string",
     "hint_te": "string",
     "icon": "string",
@@ -2204,10 +2221,12 @@
    "200": {
     "address": "string",
     "allowed_actions": "array<string>",
+    "amount": "integer?",
     "assigned_to": "object",
     "can_cancel": "boolean",
     "created_at": "string",
     "details": "string",
+    "discount_percent": "integer?",
     "district": "object",
     "email": "string",
     "history": "array<object>",
@@ -2222,6 +2241,7 @@
     "name": "string",
     "note": "string",
     "phone": "string",
+    "price": "integer?",
     "service": "string",
     "service_name": "string",
     "status": "string",
@@ -2330,6 +2350,7 @@
  "POST /api/v1/admin/bills/": {
   "request": {
    "color": "string",
+   "discount_percent": "integer",
    "icon": "string",
    "is_active": "boolean",
    "name_en": "string",
@@ -2343,6 +2364,7 @@
    "201": {
     "color": "string",
     "created_at": "string",
+    "discount_percent": "integer",
     "icon": "string",
     "is_active": "boolean",
     "key": "string",
@@ -2365,6 +2387,7 @@
    "200": {
     "[].color": "string",
     "[].created_at": "string",
+    "[].discount_percent": "integer",
     "[].icon": "string",
     "[].is_active": "boolean",
     "[].key": "string",
@@ -2811,6 +2834,7 @@
  "POST /api/v1/admin/services/": {
   "request": {
    "color": "string",
+   "discount_percent": "integer",
    "hint_en": "string",
    "hint_te": "string",
    "icon": "string",
@@ -2826,6 +2850,7 @@
    "201": {
     "color": "string",
     "created_at": "string",
+    "discount_percent": "integer",
     "hint_en": "string",
     "hint_te": "string",
     "icon": "string",
@@ -2850,6 +2875,7 @@
    "200": {
     "[].color": "string",
     "[].created_at": "string",
+    "[].discount_percent": "integer",
     "[].hint_en": "string",
     "[].hint_te": "string",
     "[].icon": "string",
@@ -3427,9 +3453,11 @@
   "responses": {
    "200": {
     "address": "string",
+    "amount": "integer?",
     "can_cancel": "boolean",
     "created_at": "string",
     "details": "string",
+    "discount_percent": "integer?",
     "district": "object",
     "email": "string",
     "id": "integer",
@@ -3437,6 +3465,7 @@
     "name": "string",
     "note": "string",
     "phone": "string",
+    "price": "integer?",
     "service": "string",
     "service_name": "string",
     "status": "string",
@@ -3445,9 +3474,11 @@
    },
    "201": {
     "address": "string",
+    "amount": "integer?",
     "can_cancel": "boolean",
     "created_at": "string",
     "details": "string",
+    "discount_percent": "integer?",
     "district": "object",
     "email": "string",
     "id": "integer",
@@ -3455,6 +3486,7 @@
     "name": "string",
     "note": "string",
     "phone": "string",
+    "price": "integer?",
     "service": "string",
     "service_name": "string",
     "status": "string",
@@ -3471,9 +3503,11 @@
   "responses": {
    "200": {
     "address": "string",
+    "amount": "integer?",
     "can_cancel": "boolean",
     "created_at": "string",
     "details": "string",
+    "discount_percent": "integer?",
     "district": "object",
     "email": "string",
     "id": "integer",
@@ -3481,6 +3515,7 @@
     "name": "string",
     "note": "string",
     "phone": "string",
+    "price": "integer?",
     "service": "string",
     "service_name": "string",
     "status": "string",

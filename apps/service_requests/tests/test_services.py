@@ -38,7 +38,8 @@ def test_the_migration_seeds_the_apps_eight_services_in_order(world):
     assert [row["key"] for row in data] == SEEDED
     assert data[0] == {"key": "aadhaar", "name_en": "Aadhaar Services", "name_te": "ఆధార్ సేవలు",
                        "hint_en": "", "hint_te": "",  # empty: the app shows its own example
-                       "icon": "aadhaar", "logo": None, "color": "orange", "is_active": True}
+                       "icon": "aadhaar", "logo": None, "color": "orange", "is_active": True,
+                       "discount_percent": 0}  # BVTGC-250: no discount until the Super Admin sets one
 
 
 def test_the_public_list_is_cached_and_needs_no_login(world):

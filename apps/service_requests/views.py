@@ -24,6 +24,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.permissions import PLATFORM, HasPerm
 from apps.citizens import services as citizens
+from apps.citizens import services_account
 from apps.citizens.views import TOKEN_PARAM, CitizenView
 from grama.exceptions import ApiError
 from grama.pagination import use_known_count
@@ -88,7 +89,9 @@ class CitizenServiceRequestsView(CitizenView):
         device = citizens.device_from_request(request)
         data = CitizenServiceRequestWriteSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        created = services.create_request(device, **data.validated_data)
+        # The discount goes by the wallet login sent with the phone's token (BVTGC-250); a bad one pays the normal price.
+        subscriber = services_account.subscriber_from_login(request)
+        created = services.create_request(device, **data.validated_data, subscriber=subscriber)
         # 200 for a repeat of an earlier send (same client_ref): the request as it is now.
         code = status.HTTP_200_OK if getattr(created, "repeated", False) else status.HTTP_201_CREATED
         created = with_related(ServiceRequest.objects.filter(pk=created.pk)).get()

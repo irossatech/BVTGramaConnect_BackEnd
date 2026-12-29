@@ -24,7 +24,9 @@ class ServiceSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Service
-        fields = ["key", "name_en", "name_te", "hint_en", "hint_te", "icon", "logo", "color", "is_active"]
+        fields = [
+            "key", "name_en", "name_te", "hint_en", "hint_te", "icon", "logo", "color", "is_active", "discount_percent",
+        ]
 
     def get_logo(self, obj) -> str | None:
         """Absolute URL of the uploaded logo, or null: then the app draws `icon`."""
@@ -49,6 +51,8 @@ class ServiceWriteSerializer(serializers.Serializer):
     icon = serializers.ChoiceField(choices=ICONS, required=False)
     color = serializers.ChoiceField(choices=COLORS)
     is_active = serializers.BooleanField(required=False)
+    #: Percent off for subscribed citizens (BVTGC-250); 0 when left out of a new service.
+    discount_percent = serializers.IntegerField(min_value=0, max_value=100, required=False)
 
     def to_internal_value(self, data):
         if hasattr(data, "dict"):  # multipart: plain values; the logo file is read by the view
@@ -143,6 +147,8 @@ class CitizenServiceRequestSerializer(serializers.ModelSerializer):
         fields = [
             "id", "service", "service_name", "name", "phone", "email", "address", "details",
             "village", "mandal", "district", "status", "note", "can_cancel", "created_at", "updated_at",
+            # BVTGC-250: as saved when the request was made; price and amount null for a service, all null before.
+            "price", "discount_percent", "amount",
         ]
 
     def get_service_name(self, obj) -> str:

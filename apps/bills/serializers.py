@@ -11,7 +11,7 @@ class BillSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Bill
-        fields = ["key", "name_en", "name_te", "icon", "logo", "color", "is_active"]
+        fields = ["key", "name_en", "name_te", "icon", "logo", "color", "is_active", "discount_percent"]
 
     def get_logo(self, obj) -> str | None:
         """Absolute URL of the uploaded logo, or null: then the app draws `icon`."""
@@ -34,6 +34,8 @@ class BillWriteSerializer(serializers.Serializer):
     icon = serializers.ChoiceField(choices=ICONS, required=False)
     color = serializers.ChoiceField(choices=COLORS)
     is_active = serializers.BooleanField(required=False)
+    #: Percent off for subscribed citizens (BVTGC-250); only saved for now, used when recharges start.
+    discount_percent = serializers.IntegerField(min_value=0, max_value=100, required=False)
 
     def to_internal_value(self, data):
         if hasattr(data, "dict"):  # multipart: plain values; the logo file is read by the view

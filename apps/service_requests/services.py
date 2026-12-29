@@ -49,6 +49,7 @@ from apps.posts import services as post_services
 from grama import logos
 from grama.exceptions import ApiError, permission_denied, switch_off_first
 
+from . import pricing
 from .models import CANCELLABLE, RequestStatus, Service, ServiceRequest, ServiceRequestEvent
 from .selectors import MANAGE, VIEW, village_admin_of
 
@@ -75,7 +76,7 @@ def system_note(note: str) -> str:
     """A history note in the reader's language when the system wrote it; an official's or citizen's words as they are."""
     return str(SYSTEM_NOTES[note]) if note in SYSTEM_NOTES else note
 #: Service fields the Super Admin may change.
-SERVICE_FIELDS = ("name_en", "name_te", "hint_en", "hint_te", "icon", "color", "is_active")
+SERVICE_FIELDS = ("name_en", "name_te", "hint_en", "hint_te", "icon", "color", "is_active", "discount_percent")
 
 
 def area_of(request: ServiceRequest) -> AreaRef:
@@ -302,18 +303,20 @@ def _earlier_request(device, client_ref) -> ServiceRequest | None:
 
 
 def create_request(device, *, service: str, name: str, phone: str, address: str, email: str = "",
-                   details: str = "", client_ref=None) -> ServiceRequest:
+                   details: str = "", client_ref=None, subscriber=None) -> ServiceRequest:
     """A citizen's request for the phone's village, assigned to its Village Admin. Officials are told after commit.
 
     `client_ref`: the app's id for this request. Sent again by this install, it returns the first request
     (`repeated`) before any check, with nothing created, counted or notified again (MOB-ERR-004).
+    `subscriber`: the signed-in subscriber (citizens.services_account.subscriber_from_login), or None; the request
+    saves the service's discount for a subscriber, else 0 (BVTGC-250).
     """
     earlier = _earlier_request(device, client_ref)
     if earlier is not None:
         return earlier
     try:
         return _create_request(device, service=service, name=name, phone=phone, address=address, email=email,
-                               details=details, client_ref=client_ref)
+                               details=details, client_ref=client_ref, subscriber=subscriber)
     except IntegrityError:
         # The same repeat arrived twice at the same moment: the first one's request is the answer.
         earlier = _earlier_request(device, client_ref)
@@ -322,7 +325,7 @@ def create_request(device, *, service: str, name: str, phone: str, address: str,
         return earlier
 
 
-def _create_request(device, *, service, name, phone, address, email, details, client_ref) -> ServiceRequest:
+def _create_request(device, *, service, name, phone, address, email, details, client_ref, subscriber) -> ServiceRequest:
     now = timezone.now()
     block = citizens.active_block(device, now)
     if block is not None:
@@ -346,6 +349,7 @@ def _create_request(device, *, service, name, phone, address, email, details, cl
         request = ServiceRequest.objects.create(
             service=chosen, name=name, phone=phone, email=email, address=address, details=details,
             village_id=device.village_id, device=device, assigned_to=assignee, client_ref=client_ref,
+            **pricing.request_prices(chosen, subscriber),
         )
         if limit:
             # Again after the write, still holding the lock: two requests sent at the same moment cannot
