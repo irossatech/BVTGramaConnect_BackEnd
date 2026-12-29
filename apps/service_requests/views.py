@@ -10,9 +10,12 @@ and the other way round (404).
 """
 
 
+from datetime import timedelta
+
 from django.conf import settings
 from django.db.models import Count, Prefetch, Q
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
@@ -31,6 +34,7 @@ from apps.citizens import services_account
 from apps.citizens.views import TOKEN_PARAM, CitizenView
 from grama.exceptions import ApiError
 from grama.pagination import use_known_count
+from grama.params import is_number
 
 from . import selectors, services
 from .models import Kind, RequestStatus, Service, ServiceRequest, ServiceRequestEvent
@@ -154,6 +158,9 @@ VIEW_PERM = HasPerm(selectors.VIEW, message=gettext_lazy("Your role cannot see s
 #: Finished requests.
 CLOSED = (RequestStatus.COMPLETED, RequestStatus.REJECTED, RequestStatus.CANCELLED)
 
+#: The largest ?older_than= (days): about ten years, so the date stays in range on every database.
+MAX_OLDER_THAN_DAYS = 3650
+
 
 class ServiceRequestListView(generics.ListAPIView):
     permission_classes = [IsAuthenticated, VIEW_PERM]
@@ -164,7 +171,11 @@ class ServiceRequestListView(generics.ListAPIView):
         summary="Service requests you may see, newest change first, with counts per status",
         parameters=[
             OpenApiParameter("status", OpenApiTypes.STR, enum=RequestStatus.values),
-            OpenApiParameter("assigned", OpenApiTypes.STR, enum=["me"], description="me: only those assigned to you"),
+            OpenApiParameter("assigned", OpenApiTypes.STR, enum=["me", "none"],
+                             description="me: only those assigned to you; none: those with no official assigned"),
+            OpenApiParameter("older_than", OpenApiTypes.INT,
+                             description="Open requests (New, Approved, In progress) made more than this many days ago"),
+            OpenApiParameter("district", OpenApiTypes.INT, description="Requests from villages in this district"),
             OpenApiParameter("q", OpenApiTypes.STR, description="The citizen's name or phone"),
             OpenApiParameter("contact", OpenApiTypes.STR, enum=["0"],
                              description="0: leave out the citizen's phone, email and address (the console's table)"),
@@ -185,6 +196,21 @@ class ServiceRequestListView(generics.ListAPIView):
         queryset = selectors.visible_requests(self.request.user, self.kind)
         if params.get("assigned") == "me":
             queryset = queryset.filter(assigned_to=self.request.user)
+        elif params.get("assigned") == "none":  # console review item 2: nobody is working on it
+            queryset = queryset.filter(assigned_to__isnull=True)
+        older_than = params.get("older_than", "").strip()
+        if older_than:
+            if not is_number(older_than) or int(older_than) > MAX_OLDER_THAN_DAYS:
+                message = _("Give a number of days from 0 to %(n)d.") % {"n": MAX_OLDER_THAN_DAYS}
+                raise ApiError("validation_error", message, fields={"older_than": [message]})
+            since = timezone.now() - timedelta(days=int(older_than))
+            queryset = queryset.exclude(status__in=CLOSED).filter(created_at__lt=since)
+        district = params.get("district", "").strip()
+        if district:
+            if not is_number(district):
+                message = _("Give a district id.")
+                raise ApiError("validation_error", message, fields={"district": [message]})
+            queryset = queryset.filter(village__mandal__district_id=int(district))
         query = " ".join(params.get("q", "").split())
         if query:
             digits = "".join(ch for ch in query if ch.isdigit())

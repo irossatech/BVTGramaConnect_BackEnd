@@ -477,6 +477,7 @@ def test_only_ones_own_referrals_are_listed(api, world, pair):
 
 def test_an_official_sees_their_own_with_twice_the_points(api, world, wallet_on):
     official = world.users["va_kolakaluru"]
+    RoleAssignment.objects.assign(official, "DISTRIBUTOR", world.ref("kolakaluru"))  # only Distributors earn (BVTGC-258)
     User.objects.filter(pk=official.pk).update(referral_code="OFFMINE1", wallet_android_id_hash=hash_android_id("off"))
     official.refresh_from_db()
     Wallet.objects.create(holder=official)

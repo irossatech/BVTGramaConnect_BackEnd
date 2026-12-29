@@ -3,7 +3,7 @@
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import ProtectedError
-from django.db.models import BooleanField, Case, Count, Prefetch, Q, Value, When
+from django.db.models import BooleanField, Case, Count, F, IntegerField, Prefetch, Q, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -314,6 +314,17 @@ def source_counts(queryset) -> dict:
     return {"official": found.get(False, 0), "citizen": found.get(True, 0)}
 
 
+def list_order(queryset, wanted: list[str]):
+    """The list's order. Pending only (owner's rule of 2026-12-19, console review item 1): waiting posts first, then
+    escalated ones, each oldest submitted first, the same on every page; any other status: newest first."""
+    if wanted != [PostStatus.PENDING]:
+        return queryset.order_by("-created_at", "id")
+    escalated = Case(When(escalated_at__isnull=False, then=Value(1)), default=Value(0), output_field=IntegerField())
+    return queryset.annotate(escalated_last=escalated).order_by(
+        "escalated_last", F("submitted_at").asc(nulls_last=True), "created_at", "id"
+    )
+
+
 def area_filter(request, queryset):
     params = request.query_params
     level, area_id = params.get("level"), params.get("area_id")
@@ -425,7 +436,7 @@ class PostViewSet(viewsets.GenericViewSet):
             total = sum(counts.values())
         # The page total comes from the status counts above: no second COUNT(*) (audit finding BE-DB-009).
         use_known_count(self.paginator, total)
-        page = self.paginate_queryset(queryset.order_by("-created_at", "id"))
+        page = self.paginate_queryset(list_order(queryset, wanted))
         context = self.get_serializer_context()
         prime_posts(context, page)
         response = self.get_paginated_response(PostSerializer(page, many=True, context=context).data)

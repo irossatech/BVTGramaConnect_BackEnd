@@ -34,7 +34,7 @@ from grama.params import UUID_REGEX, is_number
 
 from . import services
 from .models import Contact, ContactSection, ContactType
-from .selectors import manageable_contacts
+from .selectors import manageable_contacts, needs_recheck_q
 from .serializers import (
     AdminContactSerializer,
     AdminContactTypeSerializer,
@@ -50,6 +50,8 @@ LIST_FILTERS = [
     OpenApiParameter("area_id", OpenApiTypes.INT),
     OpenApiParameter("type", OpenApiTypes.STR, description="Type key"),
     OpenApiParameter("q", OpenApiTypes.STR, description="Name, or digits of the phone"),
+    OpenApiParameter("needs_recheck", OpenApiTypes.STR, enum=["1"],
+                     description="1: only numbers never verified or verified too long ago"),
 ]
 
 
@@ -97,8 +99,16 @@ class AdminContactViewSet(viewsets.GenericViewSet):
 
     @extend_schema(summary="Important numbers I manage (AREA) or the statewide helplines (HELPLINE)", parameters=LIST_FILTERS)
     def list(self, request):
-        page = self.paginate_queryset(self.filtered())
-        return self.get_paginated_response(AdminContactSerializer(page, many=True, context=self.describe(page)).data)
+        contacts = self.filtered()
+        # Console review item 4 (2026-12-29): how many need a check, with every other filter applied.
+        recheck = contacts.filter(needs_recheck_q())
+        recheck_count = recheck.count()
+        if request.query_params.get("needs_recheck") in ("1", "true", "True"):
+            contacts = recheck
+        page = self.paginate_queryset(contacts)
+        response = self.get_paginated_response(AdminContactSerializer(page, many=True, context=self.describe(page)).data)
+        response.data["recheck_count"] = recheck_count
+        return response
 
     @extend_schema(summary="Add an important number", request=ContactWriteSerializer, responses={201: AdminContactSerializer})
     def create(self, request):
