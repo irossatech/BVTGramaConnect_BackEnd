@@ -428,7 +428,7 @@ msgstr "level, area_id రెండూ ఇవ్వండి."
 msgid "Give a number of days from 1 to %(n)d."
 msgstr "1 నుండి %(n)d వరకు రోజుల సంఖ్య ఇవ్వండి."
 
-#: apps/accounts/views_users.py:300 apps/accounts/views_users.py:300 apps/posts/views.py:407 apps/service_requests/views.py:228
+#: apps/accounts/views_users.py:300 apps/accounts/views_users.py:300 apps/posts/views.py:407 apps/service_requests/views.py:229
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
@@ -488,7 +488,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:792 apps/service_requests/views.py:288 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
+#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:197 apps/posts/views.py:792 apps/service_requests/views.py:290 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -1074,7 +1074,7 @@ msgstr "తేదీ సరైనది కాదు."
 msgid "Not a user id."
 msgstr "ఇది యూజర్ ఐడి కాదు."
 
-#: apps/bills/serializers.py:48 apps/service_requests/serializers.py:65 apps/service_requests/serializers.py:160
+#: apps/bills/serializers.py:48 apps/service_requests/serializers.py:65 apps/service_requests/serializers.py:168
 msgid "Write at least 2 letters."
 msgstr "కనీసం 2 అక్షరాలు రాయండి."
 
@@ -1108,11 +1108,11 @@ msgstr "కోడ్ తప్పు. మిగిలిన ప్రయత్�
 msgid "We could not send the email just now. Try again in a few minutes."
 msgstr "ఇప్పుడు ఈమెయిల్ పంపలేకపోయాము. కొన్ని నిమిషాల తర్వాత మళ్లీ ప్రయత్నించండి."
 
-#: apps/citizens/distributors.py:65
+#: apps/citizens/distributors.py:70
 msgid "Choose an active Distributor of this village, other than the one leaving."
 msgstr "వెళ్లిపోతున్నవారు కాకుండా, ఈ గ్రామంలోని సక్రియ డిస్ట్రిబ్యూటర్‌ను ఎంచుకోండి."
 
-#: apps/citizens/distributors.py:92 apps/citizens/distributors.py:101 apps/citizens/distributors.py:107 apps/citizens/distributors.py:105
+#: apps/citizens/distributors.py:97 apps/citizens/distributors.py:106 apps/citizens/distributors.py:112 apps/citizens/distributors.py:110
 msgid "Send one choice per village."
 msgstr "ఒక్కో గ్రామానికి ఒక ఎంపిక పంపండి."
 
@@ -1307,7 +1307,7 @@ msgstr "active విలువ 1 లేదా 0."
 msgid "status is active, blocked or deleted."
 msgstr "status విలువ active, blocked లేదా deleted."
 
-#: apps/citizens/views_admin.py:83 apps/service_requests/views.py:211
+#: apps/citizens/views_admin.py:83 apps/service_requests/views.py:212
 msgid "Give a district id."
 msgstr "జిల్లా ఐడి ఇవ్వండి."
 
@@ -2366,15 +2366,15 @@ msgstr "తిరస్కరించారు"
 msgid "Cancelled"
 msgstr "రద్దు చేయబడింది"
 
-#: apps/service_requests/serializers.py:151 apps/service_requests/serializers.py:152 apps/service_requests/serializers.py:175
+#: apps/service_requests/serializers.py:159 apps/service_requests/serializers.py:160 apps/service_requests/serializers.py:183
 msgid "Enter your address."
 msgstr "మీ చిరునామా ఇవ్వండి."
 
-#: apps/service_requests/serializers.py:166
+#: apps/service_requests/serializers.py:174
 msgid "Give a 10-digit Indian mobile number starting with 6, 7, 8 or 9."
 msgstr "6, 7, 8 లేదా 9తో మొదలయ్యే 10 అంకెల భారత మొబైల్ నంబర్ ఇవ్వండి."
 
-#: apps/service_requests/serializers.py:139
+#: apps/service_requests/serializers.py:142
 msgid "Send the areas as a JSON list."
 msgstr "ప్రాంతాలను JSON జాబితాగా పంపండి."
 
@@ -2402,113 +2402,113 @@ msgstr "గ్రామ కొత్త డిస్ట్రిబ్యూట�
 msgid "Cancelled by the citizen"
 msgstr "పౌరుడు రద్దు చేశారు"
 
-#: apps/service_requests/services.py:190
+#: apps/service_requests/services.py:204
 msgid "Choose active districts, mandals or villages."
 msgstr "యాక్టివ్ జిల్లాలు, మండలాలు లేదా గ్రామాలను ఎంచుకోండి."
 
-#: apps/service_requests/services.py:139
+#: apps/service_requests/services.py:153
 msgid "The citizen cancelled this request; it cannot be changed."
 msgstr "పౌరుడు ఈ అభ్యర్థనను రద్దు చేశారు; దీన్ని మార్చలేరు."
 
-#: apps/service_requests/services.py:177
+#: apps/service_requests/services.py:191
 msgid "A service with this name already exists."
 msgstr "ఈ పేరుతో సేవ ఇప్పటికే ఉంది."
 
-#: apps/service_requests/services.py:238 apps/service_requests/services.py:276
+#: apps/service_requests/services.py:252 apps/service_requests/services.py:290
 msgid "Give the price in rupees."
 msgstr "ధరను రూపాయలలో ఇవ్వండి."
 
-#: apps/service_requests/services.py:324
+#: apps/service_requests/services.py:338
 #, python-format
 msgid "%(count)d requests use this product, and requests are never deleted. Keep the product switched off instead."
 msgstr "%(count)d అభ్యర్థనలు ఈ ఉత్పత్తిని ఉపయోగిస్తున్నాయి, అభ్యర్థనలు ఎప్పటికీ తొలగించబడవు. బదులుగా ఉత్పత్తిని ఆఫ్‌లో ఉంచండి."
 
-#: apps/service_requests/services.py:327
+#: apps/service_requests/services.py:341
 #, python-format
 msgid "%(count)d requests use this service, and requests are never deleted. Keep the service switched off instead."
 msgstr "%(count)d అభ్యర్థనలు ఈ సేవను వాడుతున్నాయి, అభ్యర్థనలు ఎప్పటికీ తొలగించబడవు. బదులుగా ఈ సేవను ఆపివేసి ఉంచండి."
 
-#: apps/service_requests/services.py:359
+#: apps/service_requests/services.py:373
 msgid "Send every service's key exactly once."
 msgstr "ప్రతి సేవ కీని ఒక్కసారి మాత్రమే పంపండి."
 
-#: apps/service_requests/services.py:437
+#: apps/service_requests/services.py:451
 msgid "Your village is not available any more. Choose your village again."
 msgstr "మీ గ్రామం ఇప్పుడు అందుబాటులో లేదు. మీ గ్రామాన్ని మళ్ళీ ఎంచుకోండి."
 
-#: apps/service_requests/services.py:483
+#: apps/service_requests/services.py:497
 msgid "No such request."
 msgstr "ఈ అభ్యర్థన లేదు."
 
-#: apps/service_requests/services.py:535
+#: apps/service_requests/services.py:549
 msgid "Assign the request to an active official of this village."
 msgstr "ఈ గ్రామంలోని యాక్టివ్ అధికారికి అభ్యర్థనను కేటాయించండి."
 
-#: apps/service_requests/services.py:548
+#: apps/service_requests/services.py:562
 msgid "Only the citizen who sent the request can cancel it."
 msgstr "అభ్యర్థన పంపిన పౌరుడు మాత్రమే దాన్ని రద్దు చేయగలరు."
 
-#: apps/service_requests/services.py:551
+#: apps/service_requests/services.py:565
 msgid "Only the person this request is assigned to can change it."
 msgstr "ఈ అభ్యర్థన కేటాయించిన వ్యక్తి మాత్రమే దాన్ని మార్చగలరు."
 
-#: apps/service_requests/services.py:554
+#: apps/service_requests/services.py:568
 msgid "Assign the request first; then the assignee changes its status."
 msgstr "ముందు అభ్యర్థనను కేటాయించండి; తర్వాత కేటాయించిన వ్యక్తి దాని స్థితి మారుస్తారు."
 
-#: apps/service_requests/services.py:556
+#: apps/service_requests/services.py:570
 msgid "Only the person this request is assigned to can assign it."
 msgstr "ఈ అభ్యర్థన కేటాయించిన వ్యక్తి మాత్రమే దాన్ని వేరొకరికి కేటాయించగలరు."
 
-#: apps/service_requests/services.py:176
+#: apps/service_requests/services.py:190
 msgid "A product with this name already exists."
 msgstr "ఈ పేరుతో ఉత్పత్తి ఇప్పటికే ఉంది."
 
-#: apps/service_requests/services.py:208
+#: apps/service_requests/services.py:222
 #, python-format
 msgid "At most %(n)d areas."
 msgstr "గరిష్టం %(n)d ప్రాంతాలు."
 
-#: apps/service_requests/services.py:358
+#: apps/service_requests/services.py:372
 msgid "Send every product's key exactly once."
 msgstr "ప్రతి ఉత్పత్తి కీని ఒక్కసారి మాత్రమే పంపండి."
 
-#: apps/service_requests/services.py:380
+#: apps/service_requests/services.py:394
 #, python-format
 msgid "You can send at most %(n)d product requests a day."
 msgstr "మీరు రోజుకు గరిష్టం %(n)d ఉత్పత్తి అభ్యర్థనలు పంపవచ్చు."
 
-#: apps/service_requests/services.py:382
+#: apps/service_requests/services.py:396
 #, python-format
 msgid "You can send at most %(n)d service requests a day."
 msgstr "మీరు రోజుకు గరిష్టం %(n)d సేవా అభ్యర్థనలు పంపవచ్చు."
 
-#: apps/service_requests/services.py:430
+#: apps/service_requests/services.py:444
 msgid "This product is not available in your village."
 msgstr "ఈ ఉత్పత్తి మీ గ్రామంలో అందుబాటులో లేదు."
 
-#: apps/service_requests/services.py:432
+#: apps/service_requests/services.py:446
 msgid "This service is not available."
 msgstr "ఈ సేవ అందుబాటులో లేదు."
 
-#: apps/service_requests/services.py:534
+#: apps/service_requests/services.py:548
 msgid "Assign the request to an active Distributor of this village."
 msgstr "ఈ గ్రామంలోని యాక్టివ్ డిస్ట్రిబ్యూటర్‌కు అభ్యర్థనను కేటాయించండి."
 
-#: apps/service_requests/services.py:496
+#: apps/service_requests/services.py:510
 #, python-format
 msgid "This request is already %(status)s and cannot be cancelled."
 msgstr "ఈ అభ్యర్థన ఇప్పటికే '%(status)s' స్థితిలో ఉంది, కాబట్టి రద్దు చేయలేరు."
 
-#: apps/service_requests/views.py:156
+#: apps/service_requests/views.py:157
 msgid "Your role cannot see service requests."
 msgstr "మీ పాత్ర సేవా అభ్యర్థనలను చూడలేదు."
 
-#: apps/service_requests/views.py:365
+#: apps/service_requests/views.py:367
 msgid "Your role cannot see product requests."
 msgstr "మీ పాత్ర ఉత్పత్తి అభ్యర్థనలను చూడలేదు."
 
-#: apps/service_requests/views.py:204
+#: apps/service_requests/views.py:205
 #, python-format
 msgid "Give a number of days from 0 to %(n)d."
 msgstr "0 నుండి %(n)d వరకు రోజుల సంఖ్య ఇవ్వండి."

@@ -88,7 +88,8 @@ def system_note(note: str) -> str:
     return str(SYSTEM_NOTES[note]) if note in SYSTEM_NOTES else note
 #: Service fields the Super Admin may change; a product also has a price (and its areas, kept apart).
 SERVICE_FIELDS = ("name_en", "name_te", "hint_en", "hint_te", "icon", "color", "is_active", "discount_percent")
-PRODUCT_FIELDS = (*SERVICE_FIELDS, "price")
+#: A product has no colour, only a photo (the app and console, 2026-12-30): `color` stays empty for products.
+PRODUCT_FIELDS = (*(name for name in SERVICE_FIELDS if name != "color"), "price")
 
 
 def _fields(kind: str) -> tuple[str, ...]:
@@ -129,6 +130,19 @@ def allowed_actions(user, request: ServiceRequest) -> list[str]:
     if authz.can(user, rules.manage, area) and _holder_id(request) is None:
         return ["assign"]
     return []
+
+
+def assignable_to(user, request: ServiceRequest) -> list:
+    """Who this user may give a product request to: the village's other active Distributors, by name (the app's
+    "pass it on" list; a Distributor cannot read /users/). Empty for a service request or without "assign"."""
+    from apps.citizens.distributors import distributors_of
+
+    if request.kind != Kind.PRODUCT or "assign" not in allowed_actions(user, request):
+        return []
+    return [
+        official for official in distributors_of(request.village_id).exclude(pk=request.assigned_to_id)
+        if _works_in_village(official, request)
+    ]
 
 
 def _validation(field: str, message) -> ApiError:
