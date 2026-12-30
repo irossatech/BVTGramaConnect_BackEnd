@@ -303,7 +303,7 @@ msgstr "మీ పాత్ర యూజర్లను నిర్వహిం
 msgid "Only Super Admins can read the API documentation here."
 msgstr "ఇక్కడ API డాక్యుమెంటేషన్‌ను సూపర్ అడ్మిన్లు మాత్రమే చదవగలరు."
 
-#: apps/accounts/serializers.py:44 apps/accounts/views_users.py:291 apps/accounts/views_users.py:291
+#: apps/accounts/serializers.py:44 apps/accounts/views_users.py:295 apps/accounts/views_users.py:295
 msgid "Unknown role."
 msgstr "తెలియని పాత్ర."
 
@@ -382,23 +382,23 @@ msgstr "ఇలాంటి యాక్టివ్ ప్రాంతం లే
 msgid "Your role cannot give this role."
 msgstr "మీ పాత్ర ఈ పాత్రను ఇవ్వలేదు."
 
-#: apps/accounts/views_users.py:283 apps/citizens/views_admin.py:191
+#: apps/accounts/views_users.py:287 apps/citizens/views_admin.py:191
 msgid "Unknown ordering."
 msgstr "తెలియని క్రమం."
 
-#: apps/accounts/views_users.py:454
+#: apps/accounts/views_users.py:458
 msgid "Your role cannot block this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను బ్లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:480
+#: apps/accounts/views_users.py:484
 msgid "Your role cannot unblock this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌బ్లాక్ చేయలేదు."
 
-#: apps/accounts/views_users.py:502
+#: apps/accounts/views_users.py:506
 msgid "Your role cannot reset this password."
 msgstr "మీ పాత్ర ఈ పాస్‌వర్డ్‌ను రీసెట్ చేయలేదు."
 
-#: apps/accounts/views_users.py:521
+#: apps/accounts/views_users.py:525
 msgid "Your role cannot unlock this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌లాక్ చేయలేదు."
 
@@ -407,32 +407,32 @@ msgstr "మీ పాత్ర ఈ యూజర్‌ను అన్‌లా�
 msgid "This role is assigned to a %(level)s."
 msgstr "ఈ పాత్రను %(level)s స్థాయిలో మాత్రమే ఇస్తారు."
 
-#: apps/accounts/views_users.py:255
+#: apps/accounts/views_users.py:259
 msgid "Use signed_in=never."
 msgstr "signed_in=never ఉపయోగించండి."
 
-#: apps/accounts/views_users.py:367 apps/accounts/views_users.py:417 apps/accounts/views_users.py:127 apps/accounts/views_users.py:403
+#: apps/accounts/views_users.py:371 apps/accounts/views_users.py:421 apps/accounts/views_users.py:127 apps/accounts/views_users.py:407
 msgid "This username is taken."
 msgstr "ఈ యూజర్ పేరు ఇప్పటికే వాడుకలో ఉంది."
 
-#: apps/accounts/views_users.py:597
+#: apps/accounts/views_users.py:601
 msgid "Your role cannot move this user."
 msgstr "మీ పాత్ర ఈ యూజర్‌ను వేరే ప్రాంతానికి మార్చలేదు."
 
-#: apps/accounts/views_users.py:233 apps/ads/views.py:59 apps/contacts/views_admin.py:87 apps/posts/views.py:321 apps/posts/views.py:632
+#: apps/accounts/views_users.py:237 apps/ads/views.py:59 apps/contacts/views_admin.py:87 apps/posts/views.py:326 apps/posts/views.py:637
 msgid "Give both level and area_id."
 msgstr "level, area_id రెండూ ఇవ్వండి."
 
-#: apps/accounts/views_users.py:261
+#: apps/accounts/views_users.py:265
 #, python-format
 msgid "Give a number of days from 1 to %(n)d."
 msgstr "1 నుండి %(n)d వరకు రోజుల సంఖ్య ఇవ్వండి."
 
-#: apps/accounts/views_users.py:300 apps/accounts/views_users.py:300 apps/posts/views.py:393 apps/service_requests/views.py:229
+#: apps/accounts/views_users.py:304 apps/accounts/views_users.py:304 apps/posts/views.py:398 apps/service_requests/views.py:229
 msgid "Unknown status."
 msgstr "తెలియని స్థితి."
 
-#: apps/accounts/views_users.py:571 apps/accounts/views_users.py:630
+#: apps/accounts/views_users.py:575 apps/accounts/views_users.py:634
 msgid "The user already has this role in this area."
 msgstr "ఈ యూజర్‌కు ఈ ప్రాంతంలో ఇప్పటికే ఈ పాత్ర ఉంది."
 
@@ -441,7 +441,7 @@ msgstr "ఈ యూజర్‌కు ఈ ప్రాంతంలో ఇప్�
 msgid "Must be a %(level)s."
 msgstr "%(level)s అయి ఉండాలి."
 
-#: apps/accounts/views_users.py:234 apps/ads/views.py:59
+#: apps/accounts/views_users.py:238 apps/ads/views.py:59
 msgid "Give a level and a numeric area_id."
 msgstr "level, అంకెల్లో area_id ఇవ్వండి."
 
@@ -488,7 +488,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:188 apps/posts/views.py:784 apps/service_requests/views.py:290 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
+#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:188 apps/posts/views.py:789 apps/service_requests/views.py:290 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -1050,7 +1050,7 @@ msgstr "%(n)d కంటే ఎక్కువ ఎంట్రీలు సరి
 msgid "Use a date like 2026-10-14."
 msgstr "2026-10-14 లాంటి తేదీ ఇవ్వండి."
 
-#: apps/audit/views.py:130 apps/posts/views.py:368
+#: apps/audit/views.py:130 apps/posts/views.py:373
 msgid "Give a user id."
 msgstr "యూజర్ ఐడి ఇవ్వండి."
 
@@ -1070,7 +1070,7 @@ msgstr "CSV ఎగుమతి మాత్రమే అందుబాటుల
 msgid "Invalid date."
 msgstr "తేదీ సరైనది కాదు."
 
-#: apps/audit/views.py:130 apps/posts/views.py:368
+#: apps/audit/views.py:130 apps/posts/views.py:373
 msgid "Not a user id."
 msgstr "ఇది యూజర్ ఐడి కాదు."
 
@@ -1597,7 +1597,7 @@ msgstr "ఫైల్‌ను UTF-8 CSVగా సేవ్ చేయండి."
 msgid "Required."
 msgstr "తప్పనిసరి."
 
-#: apps/contacts/views_admin.py:87 apps/posts/views.py:321
+#: apps/contacts/views_admin.py:87 apps/posts/views.py:326
 msgid "Required with level."
 msgstr "level ఇచ్చినప్పుడు తప్పనిసరి."
 
@@ -2161,7 +2161,7 @@ msgstr "శీర్షిక ఇవ్వండి."
 msgid "Enter the post text."
 msgstr "పోస్ట్ వివరాలు రాయండి."
 
-#: apps/posts/serializers.py:499
+#: apps/posts/serializers.py:500
 #, python-format
 msgid "From %(a)d to %(b)d seconds."
 msgstr "%(a)d నుండి %(b)d సెకన్ల వరకు."
@@ -2249,7 +2249,7 @@ msgstr "ఈ పోస్ట్‌ను రచయిత మాత్రమే �
 msgid "Only the author can delete this post."
 msgstr "ఈ పోస్ట్‌ను రచయిత మాత్రమే తొలగించగలరు."
 
-#: apps/posts/services.py:803 apps/posts/views.py:579
+#: apps/posts/services.py:803 apps/posts/views.py:584
 msgid "Your role cannot review posts."
 msgstr "మీ పాత్ర పోస్టులను సమీక్షించలేదు."
 
@@ -2296,7 +2296,7 @@ msgstr "%(s)s లో ఒకటి, ప్రస్తుతది కాకు�
 msgid "Another reviewer already acted on this post."
 msgstr "ఈ పోస్ట్‌పై మరో సమీక్షకులు ఇప్పటికే నిర్ణయం తీసుకున్నారు."
 
-#: apps/posts/views.py:755
+#: apps/posts/views.py:760
 msgid "Someone else changed Settings. Check and save again."
 msgstr "సెట్టింగ్‌లను వేరొకరు మార్చారు. చూసి మళ్ళీ సేవ్ చేయండి."
 
@@ -2304,20 +2304,20 @@ msgstr "సెట్టింగ్‌లను వేరొకరు మార�
 msgid "Unknown source."
 msgstr "తెలియని మూలం."
 
-#: apps/posts/views.py:333
+#: apps/posts/views.py:338
 msgid "Only the Super Admin can list a citizen's posts."
 msgstr "పౌరుడి పోస్టుల జాబితాను సూపర్ అడ్మిన్ మాత్రమే చూడగలరు."
 
-#: apps/posts/views.py:336
+#: apps/posts/views.py:341
 msgid "Give a citizen id."
 msgstr "పౌరుడి ఐడి ఇవ్వండి."
 
-#: apps/posts/views.py:717
+#: apps/posts/views.py:722
 #, python-format
 msgid "These are not active mandals: %(ids)s."
 msgstr "ఇవి యాక్టివ్ మండలాలు కావు: %(ids)s."
 
-#: apps/posts/views.py:814
+#: apps/posts/views.py:819
 msgid "Telugu cannot be switched off."
 msgstr "తెలుగును ఆపివేయలేరు."
 
@@ -2325,11 +2325,11 @@ msgstr "తెలుగును ఆపివేయలేరు."
 msgid "official or citizen"
 msgstr "official లేదా citizen"
 
-#: apps/posts/views.py:336
+#: apps/posts/views.py:341
 msgid "Not a citizen id."
 msgstr "ఇది పౌరుడి ఐడి కాదు."
 
-#: apps/posts/views.py:814
+#: apps/posts/views.py:819
 msgid "Telugu is required."
 msgstr "తెలుగు తప్పనిసరి."
 
