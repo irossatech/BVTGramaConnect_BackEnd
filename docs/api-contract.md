@@ -1585,6 +1585,8 @@ The app works out "Running", "Scheduled", "Paused" and "Ended" itself from the d
 
 The citizen's Home has a second row next to Services: Electricity, Water, Mobile, DTH, Broadband and so on. It is **a list of its own** (`apps/bills`, table `Bill`), separate from services: its own endpoints, keys, names and order. The Super Admin manages it exactly like services (section 16): add, edit, upload a logo, hide or show, reorder. Tapping a bill in the app shows "coming soon": there is no payment, request, assignment or notification behind a bill yet.
 
+**Who sends recharges (BVTGC-260):** the permission `bills.send_recharge`, in `GET /me/` (`permissions` and `permissions_by_area`), for the Distributor (their village) and District, Mandal and Village Admins (their own area); not Panchayat members or the Super Admin. The app shows the official's "Bills & Recharges" Home row from it. Admins never hold `bills.make_recharge`, the Distributor's own mark: they get no citizens, product requests or referral points from it. Recharges themselves are not built yet (owner's decision of 2026-12-16): once they are, sending one outside the holder's area answers `403 out_of_area`.
+
 ### Bill
 
 ```jsonc

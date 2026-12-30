@@ -47,6 +47,9 @@ class Bill(models.Model):
             ("manage_bills", "Add, change, hide and reorder the bills and recharges on Home"),
             # The Distributor's (owner's decision of 2026-12-16); recharges themselves are not built yet.
             ("make_recharge", "Make a bill payment or recharge (Distributor)"),
+            # BVTGC-260: who may send a recharge in their own area (the Distributor and District, Mandal and Village
+            # Admins). Not make_recharge, which makes its holder the village's Distributor.
+            ("send_recharge", "Send a bill payment or recharge in one's own area"),
         ]
 
     def __str__(self):
