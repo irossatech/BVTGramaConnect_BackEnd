@@ -162,28 +162,59 @@ def is_distributor(user) -> bool:
     return authz.can(user, DISTRIBUTOR_PERMISSION, pending_change_ok=True)
 
 
+def referral_reward(referral) -> int:
+    """The inviter's reward a referral was started with: kept on it since 2026-12-30; on an older one, the referral
+    setting × its multiplier."""
+    if referral.reward_points is not None:
+        return referral.reward_points
+    return setting("REFERRAL_REWARD_POINTS") * referral.reward_multiplier
+
+
+def referrer_points(referrals) -> dict:
+    """{referral id: what its inviter earns or earned}, in one query: their reward entry's points, 0 when that entry
+    was not paid (CANCELLED: same phone, or a rejected referral), else the referral's reward. "My referrals", the
+    Super Admin's list and the CSV export show the same number."""
+    referrals = list(referrals)
+    entries = {
+        entry.referral_id: entry
+        for entry in WalletEntry.objects.filter(
+            referral__in=referrals, kind=WalletEntry.Kind.REFERRAL_REWARD
+        ).only("referral_id", "points", "status")
+    }
+    points = {}
+    for referral in referrals:
+        entry = entries.get(referral.pk)
+        if entry is None:
+            points[referral.pk] = referral_reward(referral)
+        else:
+            points[referral.pk] = 0 if entry.status == WalletEntry.Status.CANCELLED else entry.points
+    return points
+
+
 def start_referral(referee, referrer, *, now=None) -> Referral:
     """A friend signed up with `referrer`'s code. Call inside the sign-up transaction, after the wallet exists.
 
     `referee` is the new citizen account; `referrer` a user (or a citizen account): a citizen's, or an
-    official's. Among officials only a Distributor earns (BVTGC-258): OFFICIAL_REFERRAL_MULTIPLIER × the setting
-    (official wallet, OW7; the Super Admin's setting since 2026-12-12, kept on the referral so a later change does not
-    touch it). Any other official's referral is still recorded and the friend still gets the welcome bonus, but the
-    official gets no reward entry (multiplier 0, so "My referrals" shows 0 points)."""
+    official's. A citizen earns REFERRAL_REWARD_POINTS. Among officials only a Distributor earns (BVTGC-258):
+    DISTRIBUTOR_REFERRAL_POINTS, plain points (owner's decision of 2026-12-30; was OFFICIAL_REFERRAL_MULTIPLIER × the
+    citizen reward). The points are kept on the referral, so a later change of either setting does not touch it.
+    Any other official's referral is still recorded and the friend still gets the welcome bonus, but the official
+    gets no reward entry (0 points, multiplier 0, so "My referrals" shows 0 points)."""
     now = now or timezone.now()
     referrer = as_user(referrer)
     official = citizen_of(referrer) is None
     if not official:
-        multiplier = 1
+        multiplier, reward = 1, setting("REFERRAL_REWARD_POINTS")
     elif is_distributor(referrer):
-        multiplier = setting("OFFICIAL_REFERRAL_MULTIPLIER")
+        # 1, so lists that still multiply show no "x 2"; the points are reward_points.
+        multiplier, reward = 1, setting("DISTRIBUTOR_REFERRAL_POINTS")
     else:
-        multiplier = 0
+        multiplier, reward = 0, 0
     referral = Referral.objects.create(
         referrer=referrer, referee=referee, pending_at=now, confirm_after=now,
-        created_at=now, referrer_is_official=official, reward_multiplier=multiplier,
+        created_at=now, referrer_is_official=official, reward_multiplier=multiplier, reward_points=reward,
     )
-    reward, welcome = setting("REFERRAL_REWARD_POINTS") * multiplier, setting("WELCOME_BONUS_POINTS")
+    welcome = setting("WELCOME_BONUS_POINTS")
     referrer_phone = holder_phone(referrer)
     # The same-phone rule runs only when the inviter's phone ID is known. An official without one (a Distributor
     # before their first Android login, or on an iPhone) is paid at once without it (owner, 2026-12-18).

@@ -61,10 +61,15 @@ class Referral(models.Model):
     referrer = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="referrals_made", db_column="referrer_id"
     )
-    #: Kept when the referral starts: an official's reward is 2 × the referral setting (OW7); 0 for an official who is
-    #: not a Distributor (BVTGC-258: among officials only Distributors earn referral points).
+    #: Kept when the referral starts: 0 for an official who is not a Distributor (BVTGC-258: among officials only
+    #: Distributors earn referral points). Until 2026-12-30 a Distributor's reward was this × the referral setting;
+    #: since then it is 1 for every new referral that pays, and reward_points holds the points.
     referrer_is_official = models.BooleanField(default=False)
     reward_multiplier = models.PositiveSmallIntegerField(default=1)
+    #: The inviter's reward, kept when the referral starts (owner's decision of 2026-12-30): REFERRAL_REWARD_POINTS
+    #: for a citizen, DISTRIBUTOR_REFERRAL_POINTS for a Distributor, 0 for any other official. Null on older referrals,
+    #: whose reward is the setting × reward_multiplier (services.referral_reward).
+    reward_points = models.PositiveIntegerField(null=True, blank=True)
     #: A citizen is referred at most once (FR-22).
     referee = models.OneToOneField("citizens.CitizenAccount", on_delete=models.PROTECT, related_name="referral")
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING)

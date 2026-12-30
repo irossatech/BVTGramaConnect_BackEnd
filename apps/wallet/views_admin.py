@@ -16,6 +16,7 @@ off too. Nothing here shows a full number or email: names, the last 4 digits and
 from __future__ import annotations
 
 import io
+from itertools import islice
 from datetime import datetime, time, timedelta
 
 from django.db.models import Count, Q, Sum
@@ -142,7 +143,8 @@ class ReferralsView(APIView):
             rows = rows.filter(status=chosen)
         paginator = PageNumberPagination()
         page = paginator.paginate_queryset(rows.order_by("-pending_at", "-pk"), request, view=self)
-        response = paginator.get_paginated_response(ReferralRowSerializer(page, many=True).data)
+        context = {"_points": services.referrer_points(page)}
+        response = paginator.get_paginated_response(ReferralRowSerializer(page, many=True, context=context).data)
         response.data["status_counts"] = counts
         return response
 
@@ -367,20 +369,25 @@ def referral_rows(params):
         "id", "started", "confirm_after", "status", "reason", "decided_at", "decided_by", "comment",
         "referrer_id", "referrer_name", "referrer_mobile_last4", "referrer_email", "referrer_code",
         "referee_id", "referee_name", "referee_mobile_last4", "referee_email", "referrer_official",
-        "reward_multiplier",
+        "reward_multiplier", "points",
     ]
 
-    def lines(chunk):
-        for r in chunk:
-            referrer = services.holder_card(r.referrer)
-            yield [
-                r.id, _time(r.pending_at), _time(r.confirm_after), r.status, r.reason_key, _time(r.decided_at),
-                r.decided_by.name if r.decided_by else "", r.comment,
-                r.referrer_id, referrer["name"], referrer["mobile_last4"], referrer["email_hint"],
-                referrer["referral_code"] or "",
-                r.referee_id, r.referee.user.name, r.referee.mobile_last4, mask_email(r.referee.email),
-                "yes" if r.referrer_is_official else "no", r.reward_multiplier,
-            ]
+    def lines(rows):
+        rows = iter(rows)
+        while chunk := list(islice(rows, 2000)):  # the points of 2,000 referrals in one query
+            points = services.referrer_points(chunk)
+            yield from (line(r, points) for r in chunk)
+
+    def line(r, points):
+        referrer = services.holder_card(r.referrer)
+        return [
+            r.id, _time(r.pending_at), _time(r.confirm_after), r.status, r.reason_key, _time(r.decided_at),
+            r.decided_by.name if r.decided_by else "", r.comment,
+            r.referrer_id, referrer["name"], referrer["mobile_last4"], referrer["email_hint"],
+            referrer["referral_code"] or "",
+            r.referee_id, r.referee.user.name, r.referee.mobile_last4, mask_email(r.referee.email),
+            "yes" if r.referrer_is_official else "no", r.reward_multiplier, points[r.pk],
+        ]
 
     return rows.order_by("-pending_at", "-pk"), header, lines
 
