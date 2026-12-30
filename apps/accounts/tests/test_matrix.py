@@ -136,9 +136,9 @@ def target_for(perm: str, position: str, home: str) -> str | None:
     return where
 
 
-#: Permissions no endpoint uses yet: recharges are deferred (owner, 2026-12-16), so bills.make_recharge has no probe.
-#: test_authz.py still checks which group holds it.
-NOT_BUILT = {"bills.make_recharge"}
+#: Permissions no endpoint uses yet: recharges are deferred (owner, 2026-12-16), so bills.make_recharge and
+#: bills.send_recharge (BVTGC-260) have no probe. test_authz.py and test_send_recharge.py check who holds them and where.
+NOT_BUILT = {"bills.make_recharge", "bills.send_recharge"}
 
 CASES = []
 for _key, _name in ACTOR.items():

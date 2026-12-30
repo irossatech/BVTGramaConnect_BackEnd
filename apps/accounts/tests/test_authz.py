@@ -69,7 +69,7 @@ def expected_permissions(key: str, super_admin_can_post: bool = False) -> set[st
         # Owner's decisions of 2026-12-16: Home and Bills & Recharges only, plus what every official keeps (login, the
         # inbox, the wallet). No posts, reviews, users, service requests or important numbers. Product requests
         # assigned to them since BVTGC-248.
-        return {"accounts.use_official_api", "wallet.use_wallet", "bills.make_recharge",
+        return {"accounts.use_official_api", "wallet.use_wallet", "bills.make_recharge", "bills.send_recharge",
                 "service_requests.view_product_requests"}
     # Every official manages important numbers in their own area (contacts plan, decision C1).
     perms = {MANAGE_PERMISSION[role] for role in MANAGES[key]} | {"posts.view_stats", "contacts.manage_contact"}
@@ -81,6 +81,9 @@ def expected_permissions(key: str, super_admin_can_post: bool = False) -> set[st
     perms |= {"service_requests.view_service_requests"}
     if key != "PANCHAYAT_MEMBER":
         perms |= REVIEW | USER_ACTIONS | {"service_requests.manage_service_requests"}
+    if key in ("DISTRICT_ADMIN", "MANDAL_ADMIN", "VILLAGE_ADMIN"):
+        # BVTGC-260: they send recharges in their own area; never make_recharge (that is the Distributor's mark).
+        perms |= {"bills.send_recharge"}
     else:
         # Owner's rule of 2026-11-17: Panchayat members take down citizen posts and their own; no other review.
         perms |= {"posts.takedown_post"}

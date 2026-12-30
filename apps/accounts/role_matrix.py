@@ -70,6 +70,10 @@ SERVICE_REQUESTS = [*SERVICE_REQUESTS_VIEW, "service_requests.manage_service_req
 # sees every one. District, Mandal and Village Admins and Panchayat members do not see them.
 PRODUCT_REQUESTS_VIEW = ["service_requests.view_product_requests"]
 PRODUCT_REQUESTS = [*PRODUCT_REQUESTS_VIEW, "service_requests.manage_product_requests"]
+# Bills & Recharges (BVTGC-260): sending a recharge in one's own area, for the Distributor and District, Mandal and
+# Village Admins; the app shows them the Home row. Not bills.make_recharge, which marks the village's Distributor
+# (citizens, product requests, referral points). Recharges themselves wait for the owner (2026-12-16).
+RECHARGES = ["bills.send_recharge"]
 # Every official holds it, and no citizen account does: "any official role" (BVTGC-121). Since the official
 # wallet (lead's decision of 2026-12-10, OW5) every official also uses their own wallet, as citizens do.
 OFFICIAL = ["accounts.use_official_api", "wallet.use_wallet"]
@@ -158,6 +162,7 @@ ROLE_GROUPS: dict[str, dict] = {
             *USER_ACTIONS,
             *CONTACTS,
             *SERVICE_REQUESTS,
+            *RECHARGES,
             *OFFICIAL,
         ],
     },
@@ -178,6 +183,7 @@ ROLE_GROUPS: dict[str, dict] = {
             *USER_ACTIONS,
             *CONTACTS,
             *SERVICE_REQUESTS,
+            *RECHARGES,
             *OFFICIAL,
         ],
     },
@@ -197,6 +203,7 @@ ROLE_GROUPS: dict[str, dict] = {
             *USER_ACTIONS,
             *CONTACTS,
             *SERVICE_REQUESTS,
+            *RECHARGES,
             *OFFICIAL,
         ],
     },
@@ -227,7 +234,7 @@ ROLE_GROUPS: dict[str, dict] = {
         "platform_wide": False,
         "manage_permission": "accounts.manage_distributor",
         "password_min_length": PASSWORD_MIN_LENGTH,
-        "permissions": [*OFFICIAL, "bills.make_recharge", *PRODUCT_REQUESTS_VIEW],
+        "permissions": [*OFFICIAL, "bills.make_recharge", *RECHARGES, *PRODUCT_REQUESTS_VIEW],
     },
     "CITIZEN": {
         # A citizen's wallet account (BVTGC-106): given at sign-up for the village chosen in the app,

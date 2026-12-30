@@ -87,6 +87,7 @@ def test_me_names_the_role(api, world, distributor):
     assert set(data["permissions"]) == {
         "accounts.use_official_api", "wallet.use_wallet", "bills.make_recharge",
         "service_requests.view_product_requests",  # the product requests assigned to them (BVTGC-248)
+        "bills.send_recharge",  # sending recharges in their village (BVTGC-260)
     }
 
 
