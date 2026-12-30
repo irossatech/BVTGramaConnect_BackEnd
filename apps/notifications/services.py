@@ -23,6 +23,8 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
+from django.utils import translation
+from django.utils.translation import gettext
 from django_q.tasks import async_task
 
 from apps.accounts import authz
@@ -95,12 +97,18 @@ def reviewers_for(post):
     return admins_over_targets(dict.fromkeys(refs), include_super_admins=everyone).exclude(pk=post.author_id)
 
 
+def _no_category(language: str) -> str:
+    """The word used for {category} when the post's category was deleted (2026-12-30): "Tenali: new post"."""
+    with translation.override(language or "te"):
+        return gettext("post")
+
+
 def _values(post, language: str, **extra) -> dict:
     area = AreaDescriber(language).describe(post.target)
     return {
         "title": post.title,
         "area": area["name"] if area else "",
-        "category": post.category.display_name(language),
+        "category": post.category.display_name(language) if post.category else _no_category(language),
         **extra,
     }
 

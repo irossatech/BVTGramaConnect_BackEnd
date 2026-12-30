@@ -60,7 +60,7 @@ class FeedMediaSerializer(serializers.Serializer):
 
 class FeedItemSerializer(serializers.Serializer):
     id = serializers.UUIDField()
-    category = serializers.CharField(source="category.key")
+    category = serializers.CharField(source="category.key", allow_null=True)  # null: category deleted (2026-12-30)
     language = serializers.CharField()
     title = serializers.CharField()
     body = serializers.CharField()

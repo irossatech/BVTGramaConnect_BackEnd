@@ -66,7 +66,8 @@ def published_posts():
     return (
         # A category the Super Admin switched off hides its posts from every citizen read and the
         # public pages; officials' lists (posts.views) still show them.
-        Post.objects.filter(status=PostStatus.PUBLISHED, category__is_active=True)
+        # A post whose category was deleted (2026-12-30) has none and is still shown.
+        Post.objects.filter(Q(category__isnull=True) | Q(category__is_active=True), status=PostStatus.PUBLISHED)
         .select_related("category")
         .prefetch_related("translations", "targets")
         .annotate(

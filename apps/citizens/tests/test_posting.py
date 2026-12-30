@@ -185,6 +185,14 @@ def test_my_posts_are_mine_only_newest_first(world, phone):
     assert titles == ["రెండవ", "మొదటి"]
 
 
+def test_my_post_whose_category_was_deleted_shows_no_category(world, phone):
+    """Owner's decision of 2026-12-30: a deleted category leaves its posts with none; "category" is null."""
+    citizen = phone()
+    citizen.post()
+    Post.objects.update(category=None)
+    assert [row["category"] for row in citizen.client.get(POSTS).json()] == [None]
+
+
 def test_a_blocked_phone_cannot_post_but_can_read(world, phone):
     citizen = phone()
     citizen.post()

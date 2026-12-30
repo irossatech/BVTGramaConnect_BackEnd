@@ -56,7 +56,8 @@ def preview_url(post, media) -> str | None:
     if media is not None:
         name = _from_media(post, media)
         return default_storage.url(name) if name else None
-    for path in (f"share/og-{post.category.key}.jpg", "share/og-default.jpg"):
+    own = [f"share/og-{post.category.key}.jpg"] if post.category else []  # no category: deleted (2026-12-30)
+    for path in (*own, "share/og-default.jpg"):
         if finders.find(path):
             return static(path)
     return None
