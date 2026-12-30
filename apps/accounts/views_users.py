@@ -142,6 +142,9 @@ def assignments_prefetch() -> Prefetch:
 
 #: ?ordering= of the users list (console review item 5, 2026-12-29).
 ORDERINGS = {
+    # Newest first is the default (2026-12-30: a user just added is the first row); by name on request.
+    "-created_at": ("-created_at", "-id"),
+    "name": ("name", "id"),
     "last_login_at": (F("last_login").asc(nulls_first=True), "name", "id"),
     "-last_login_at": (F("last_login").desc(nulls_last=True), "name", "id"),
 }
@@ -170,7 +173,8 @@ LIST_PARAMETERS = [
     OpenApiParameter("locked", OpenApiTypes.STR, enum=["1"], description="1: officials locked out right now"),
     OpenApiParameter(
         "ordering", OpenApiTypes.STR, enum=list(ORDERINGS),
-        description="By last sign-in. Never signed in: last for -last_login_at, first for last_login_at. Default: name",
+        description="Newest added first by default (-created_at); name; or by last sign-in. Never signed in: last for "
+        "-last_login_at, first for last_login_at",
     ),
 ]
 
@@ -196,7 +200,7 @@ class UserViewSet(
             authz.manageable_users(self.request.user)
             .select_related("created_by")
             .prefetch_related(assignments_prefetch())
-            .order_by("name", "id")
+            .order_by("-created_at", "-id")
         )
 
     def _data(self, users, *, many=False, hide_contact=False):

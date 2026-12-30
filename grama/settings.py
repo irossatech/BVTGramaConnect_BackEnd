@@ -872,14 +872,14 @@ OFFICIAL_REFERRALS_PER_MONTH = env.int("OFFICIAL_REFERRALS_PER_MONTH", default=3
 OFFICIAL_REFERRAL_MULTIPLIER = env.int("OFFICIAL_REFERRAL_MULTIPLIER", default=2)
 if not 1 <= OFFICIAL_REFERRAL_MULTIPLIER <= 10:
     raise ImproperlyConfigured("OFFICIAL_REFERRAL_MULTIPLIER must be 1 to 10.")
-# A Distributor's referral reward in plain points, 1 to 100 (owner's decision of 2026-12-30): no longer a multiple of
+# A Distributor's referral reward in plain points, 1 to 500 (owner's decision of 2026-12-30; 500 since the same day): no longer a multiple of
 # REFERRAL_REWARD_POINTS. Kept on each referral when it starts. The multiplier above is still sent for older apps
 # and pays nothing any more. Until a value is saved: the multiplier x the citizen reward, at most 100.
 DISTRIBUTOR_REFERRAL_POINTS = env.int(
     "DISTRIBUTOR_REFERRAL_POINTS", default=max(1, min(OFFICIAL_REFERRAL_MULTIPLIER * REFERRAL_REWARD_POINTS, 100))
 )
-if not 1 <= DISTRIBUTOR_REFERRAL_POINTS <= 100:
-    raise ImproperlyConfigured("DISTRIBUTOR_REFERRAL_POINTS must be 1 to 100.")
+if not 1 <= DISTRIBUTOR_REFERRAL_POINTS <= 500:
+    raise ImproperlyConfigured("DISTRIBUTOR_REFERRAL_POINTS must be 1 to 500.")
 WELCOME_BONUSES_PER_PHONE = env.int("WELCOME_BONUSES_PER_PHONE", default=3)
 # What points are worth (BVTGC-256): this many points are Rs 1. Only shown next to every wallet's points; points
 # are never paid out as cash. A console setting (1 to 1,000, never 0); this is the value until one is saved.

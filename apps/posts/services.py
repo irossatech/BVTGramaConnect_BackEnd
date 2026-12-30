@@ -941,16 +941,11 @@ def lowest_level(refs: list[AreaRef]) -> str:
 
 
 def _can_climb() -> Q:
-    """Posts with a level left above them: escalated below the state, or not escalated yet with an area
-    below the state (older posts without target rows: their first area). Posts for Everyone and posts at
-    the state already stay out of the batch, so they can never fill it and stop every other post (BE-DB-201)."""
+    """Posts that can still be escalated: not escalated yet (posts for Everyone too, once, since 2026-12-30), or
+    escalated below the state. Posts already at the state stay out of the batch, so they can never fill it and
+    stop every other post (BE-DB-201)."""
     below_state = [AreaLevel.VILLAGE, AreaLevel.MANDAL, AreaLevel.DISTRICT]
-    targets = PostTarget.objects.filter(post=OuterRef("pk"))
-    not_escalated = Q(escalation_level="") & (
-        Exists(targets.filter(area_level__in=below_state))
-        | (~Exists(targets) & Q(target_level__in=below_state))
-    )
-    return Q(escalation_level__in=below_state) | not_escalated
+    return Q(escalation_level__in=below_state) | Q(escalation_level="")
 
 
 def escalate_overdue(now=None) -> int:
@@ -958,7 +953,8 @@ def escalate_overdue(now=None) -> int:
 
     Each run moves an overdue post one level up: a village post first alerts
     the mandal's admins, REVIEW_ESCALATION_HOURS later the district's, then
-    the state's. Lower reviewers keep the post in their queue. A post for
+    the state's. A post for Everyone is escalated once, at the state, and
+    alerts the Super Admins (2026-12-30). Lower reviewers keep the post in their queue. A post for
     several areas climbs from its lowest one; the alert reaches the admins
     above each of its areas (notifications.services.alert_escalation).
 
@@ -978,6 +974,11 @@ def escalate_overdue(now=None) -> int:
     for post in candidates:
         current = post.escalation_level or lowest_level(post.target_refs)
         next_level = NEXT_LEVEL_UP.get(current)
+        if next_level is None and not post.escalation_level:
+            # A post for Everyone (or only the state) has no level above it: past the time limit it is still
+            # escalated, once, at the state, which alerts the Super Admins (2026-12-30: every pending post follows
+            # the console's time limit).
+            next_level = AreaLevel.STATE
         if next_level is None:
             continue
         with transaction.atomic():
