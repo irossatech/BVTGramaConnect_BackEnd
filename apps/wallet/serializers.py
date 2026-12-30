@@ -216,14 +216,14 @@ class MyReferralSerializer(serializers.ModelSerializer):
         return progress["active_days_needed"] if progress else None
 
     def get_points(self, referral) -> int:
-        """What the inviter earns or earned: their reward entry (2 x for an official), 0 when that entry was not paid
-        (CANCELLED: same phone, or a rejected referral), else the rule's amount."""
+        """What the inviter earns or earned: their reward entry, 0 when that entry was not paid (CANCELLED: same
+        phone, or a rejected referral), else the reward kept on the referral."""
         entry = self.context.get("_entries", {}).get(referral.pk)
         if entry is not None:
             return 0 if entry.status == WalletEntry.Status.CANCELLED else entry.points
-        from .services import setting
+        from .services import referral_reward
 
-        return setting("REFERRAL_REWARD_POINTS") * referral.reward_multiplier
+        return referral_reward(referral)
 
 
 # --- The Super Admin (BVTGC-128) ---------------------------------------------------------------------------
@@ -264,9 +264,19 @@ class ReferralRowSerializer(serializers.Serializer):
     decided_at = serializers.DateTimeField(allow_null=True)
     decided_by = serializers.DictField(allow_null=True)
     reward_multiplier = serializers.IntegerField(
-        help_text="official_referral_multiplier for a Distributor, 0 for any other official (BVTGC-258), 1 for a citizen"
+        help_text="1 for a citizen and, since 2026-12-30, a Distributor; 0 for any other official (BVTGC-258); "
+        "older Distributor referrals keep the multiplier they started with"
     )
+    points = serializers.IntegerField(help_text="What the inviter earns or earned; 0 when the reward was not paid")
     allowed_actions = serializers.ListField(child=serializers.CharField())
+
+    def _points(self, referral) -> int:
+        from .services import referrer_points
+
+        known = self.context.get("_points")
+        if known is not None and referral.pk in known:
+            return known[referral.pk]
+        return referrer_points([referral])[referral.pk]
 
     def to_representation(self, referral) -> dict:
         pending = referral.status == referral.Status.PENDING
@@ -282,6 +292,7 @@ class ReferralRowSerializer(serializers.Serializer):
             "decided_at": referral.decided_at,
             "decided_by": person(referral.decided_by),
             "reward_multiplier": referral.reward_multiplier,
+            "points": self._points(referral),
             "allowed_actions": ["confirm", "reject"] if pending else [],
         }
 

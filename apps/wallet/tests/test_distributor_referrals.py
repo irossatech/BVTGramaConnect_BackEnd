@@ -60,11 +60,11 @@ def test_my_referrals_shows_0_points_for_an_admin(api, world):
     assert row["points"] == 0
 
 
-def test_a_distributor_earns_twice_the_reward(world):
+def test_a_distributor_earns_the_distributor_points(world):
     distributor = with_wallet(make_official(world, "dist_kolakaluru", "DISTRIBUTOR", "kolakaluru", "9000011111"), "DIST0001")
     referral = services.start_referral(make_citizen(world, 1, phone="friend"), distributor)
-    assert reward_entries(distributor) == [(100, S.CONFIRMED)]  # 2 x 50 by default
-    assert referral.reward_multiplier == 2
+    assert reward_entries(distributor) == [(100, S.CONFIRMED)]  # DISTRIBUTOR_REFERRAL_POINTS, 100 by default
+    assert (referral.reward_multiplier, referral.reward_points) == (1, 100)  # 1: no "x 2" in the lists (2026-12-30)
 
 
 def test_an_admin_who_is_also_a_distributor_earns(world):

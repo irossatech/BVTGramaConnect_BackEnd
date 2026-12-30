@@ -116,6 +116,8 @@ RUNTIME_SETTINGS = {
     "REFERRALS_PER_MONTH": int,
     "OFFICIAL_REFERRALS_PER_MONTH": int,
     "OFFICIAL_REFERRAL_MULTIPLIER": int,
+    #: A Distributor's referral reward in plain points (owner's decision of 2026-12-30).
+    "DISTRIBUTOR_REFERRAL_POINTS": int,
     "WELCOME_BONUSES_PER_PHONE": int,
     #: What points are worth: this many points are Rs 1, shown next to every wallet (BVTGC-256).
     "POINTS_PER_RUPEE": int,

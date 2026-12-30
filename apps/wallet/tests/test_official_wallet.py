@@ -75,13 +75,14 @@ def sign_up(api, world, mailoutbox, code: str, **changes):
 
 # --- The double reward ----------------------------------------------------------------------------------------
 
-def test_a_citizen_with_an_officials_code_gives_the_official_twice_the_reward(api, world, wallet_on, official, mailoutbox):
+def test_a_citizen_with_an_officials_code_gives_the_official_the_distributor_points(api, world, wallet_on, official, mailoutbox):
     done = sign_up(api, world, mailoutbox, "offcode2")
     assert done.status_code == 201, done.json()
     # The citizen's welcome bonus is unchanged (OW10), and confirmed at once since BVTGC-217.
     assert done.json()["account"]["wallet"]["confirmed_points"] == 20
     referral = Referral.objects.get()
-    assert (referral.referrer_id, referral.referrer_is_official, referral.reward_multiplier) == (official.pk, True, 2)
+    assert (referral.referrer_id, referral.referrer_is_official, referral.reward_multiplier) == (official.pk, True, 1)
+    assert referral.reward_points == 100  # DISTRIBUTOR_REFERRAL_POINTS (owner's decision of 2026-12-30)
     # No hold since 2026-12-16: the official's reward is confirmed at sign-up too.
     assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.CONFIRMED, "")]
     assert held(official) == (0, 100)
@@ -95,13 +96,14 @@ def test_a_citizens_code_still_pays_once(world, wallet_on):
 
 
 def test_the_reward_follows_the_setting_and_is_fixed_at_the_start(world, wallet_on, official):
-    wallet_on.REFERRAL_REWARD_POINTS = 60
+    wallet_on.DISTRIBUTOR_REFERRAL_POINTS = 60
+    wallet_on.REFERRAL_REWARD_POINTS = 7  # the citizen reward no longer changes a Distributor's (2026-12-30)
     first = held_referral(make_citizen(world, 2, phone="b"), official)
-    wallet_on.REFERRAL_REWARD_POINTS = 10
+    wallet_on.DISTRIBUTOR_REFERRAL_POINTS = 10
     held_referral(make_citizen(world, 3, phone="c"), official)
-    assert sorted(points for _k, points, _s, _r in official_entries(official)) == [20, 120]
+    assert sorted(points for _k, points, _s, _r in official_entries(official)) == [10, 60]
     services.decide(first, confirm=True)
-    assert held(official) == (20, 120)
+    assert held(official) == (10, 60)
 
 
 def test_after_the_hold_the_officials_points_are_confirmed_and_pushed(
@@ -244,7 +246,8 @@ def test_referrals_show_and_filter_the_official_referrer(api, world, wallet_on, 
     admin = api(world.users["super"])
     officials = admin.get("/api/v1/admin/referrals/?referrer_type=official").json()["results"]
     assert len(officials) == 1
-    assert (officials[0]["referrer"]["is_official"], officials[0]["reward_multiplier"]) == (True, 2)
+    assert (officials[0]["referrer"]["is_official"], officials[0]["reward_multiplier"]) == (True, 1)
+    assert officials[0]["points"] == 100
     assert officials[0]["referrer"]["mobile_last4"] == official.mobile[-4:]
     citizens = admin.get("/api/v1/admin/referrals/?referrer_type=citizen").json()["results"]
     assert [row["referrer"]["is_official"] for row in citizens] == [False]
@@ -382,21 +385,24 @@ def test_an_old_build_does_not_reach_an_unconfirmed_wallet(api, world, wallet_on
     assert not Wallet.objects.filter(holder=user).exists()
 
 
-# --- The multiplier as a console setting (2026-12-12; was fixed at 2, OW7) --------------------------------------
+# --- The Distributor's points as a console setting (owner's decision of 2026-12-30; was a multiplier) -------------
 
-def test_the_super_admin_changes_the_multiplier_for_new_referrals_only(api, world, wallet_on, official):
+def test_the_super_admin_changes_the_points_for_new_referrals_only(api, world, wallet_on, official):
     before = held_referral(make_citizen(world, 2, phone="b"), official)
+    admin = api(world.users["super"])
+    saved = admin.patch("/api/v1/admin/settings/", {"distributor_referral_points": 30}, format="json")
+    assert saved.status_code == 200 and saved.json()["distributor_referral_points"] == 30
+    after = held_referral(make_citizen(world, 3, phone="c"), official)
+    before.refresh_from_db()
+    assert (before.reward_points, after.reward_points) == (100, 30)
+    assert sorted(points for _k, points, _s, _r in official_entries(official)) == [30, 100]  # 100 kept; 30 for the new
+    assert api().get("/api/v1/app-config/").json()["distributor_referral_points"] == 30
+
+
+def test_the_old_multiplier_is_still_saved_and_sent_but_pays_nothing(api, world, wallet_on, official):
     admin = api(world.users["super"])
     saved = admin.patch("/api/v1/admin/settings/", {"official_referral_multiplier": 3}, format="json")
     assert saved.status_code == 200 and saved.json()["official_referral_multiplier"] == 3
-    after = held_referral(make_citizen(world, 3, phone="c"), official)
-    before.refresh_from_db()
-    assert (before.reward_multiplier, after.reward_multiplier) == (2, 3)
-    assert sorted(points for _k, points, _s, _r in official_entries(official)) == [100, 150]  # 2 x 50 kept; 3 x 50
-    assert api().get("/api/v1/app-config/").json()["official_referral_multiplier"] == 3
-
-
-def test_one_makes_officials_earn_as_citizens(api, world, wallet_on, official):
-    wallet_on.OFFICIAL_REFERRAL_MULTIPLIER = 1
+    assert api().get("/api/v1/app-config/").json()["official_referral_multiplier"] == 3  # older apps read it
     held_referral(make_citizen(world, 2, phone="b"), official)
-    assert official_entries(official) == [(K.REFERRAL_REWARD, 50, S.HELD, "")]
+    assert official_entries(official) == [(K.REFERRAL_REWARD, 100, S.HELD, "")]

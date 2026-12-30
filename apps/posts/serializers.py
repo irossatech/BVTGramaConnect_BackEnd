@@ -461,8 +461,11 @@ class SettingsSerializer(serializers.Serializer):
     referrals_per_month = serializers.IntegerField(min_value=0, max_value=1000, help_text="0 is no limit")
     #: Officials' own monthly limit (lead's decision of 2026-12-12).
     official_referrals_per_month = serializers.IntegerField(min_value=0, max_value=1000, help_text="0 is no limit")
-    #: An official's reward = this × referral_reward_points (2026-12-12; was fixed at 2, OW7).
+    #: Was a Distributor's reward = this × referral_reward_points (2026-12-12). Still saved and sent for older apps;
+    #: pays nothing since distributor_referral_points (2026-12-30).
     official_referral_multiplier = serializers.IntegerField(min_value=1, max_value=10)
+    #: A Distributor's referral reward in plain points (owner's decision of 2026-12-30), kept on each new referral.
+    distributor_referral_points = serializers.IntegerField(min_value=1, max_value=100)
     welcome_bonuses_per_phone = serializers.IntegerField(min_value=0, max_value=10)
     #: What points are worth: this many points are Rs 1 (BVTGC-256). Never 0, so the clients can always divide.
     points_per_rupee = serializers.IntegerField(min_value=1, max_value=1000)

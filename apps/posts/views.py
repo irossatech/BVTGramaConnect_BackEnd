@@ -118,6 +118,7 @@ class AppConfigView(APIView):
                 "referrals_per_month": serializers.IntegerField(),
                 "official_referrals_per_month": serializers.IntegerField(),
                 "official_referral_multiplier": serializers.IntegerField(),
+                "distributor_referral_points": serializers.IntegerField(),
                 "points_per_rupee": serializers.IntegerField(),
                 "official_post_points": serializers.IntegerField(),
                 "citizen_post_points": serializers.IntegerField(),
@@ -150,9 +151,10 @@ class AppConfigView(APIView):
                 "referrals_per_month": wallet_setting("REFERRALS_PER_MONTH"),
                 # Officials' own limit (lead's decision of 2026-12-12), for the invite text in an official's wallet.
                 "official_referrals_per_month": wallet_setting("OFFICIAL_REFERRALS_PER_MONTH"),
-                # Officials earn this many times referral_reward_points (official wallet, OW7; the Super Admin's
-                # setting since 2026-12-12), for the app's invite text in an official's wallet.
+                # Older apps' invite text in an official's wallet (OW7, 2026-12-12); pays nothing since 2026-12-30.
                 "official_referral_multiplier": wallet_setting("OFFICIAL_REFERRAL_MULTIPLIER"),
+                # What a Distributor earns for each friend who joins with their code (owner's decision of 2026-12-30).
+                "distributor_referral_points": wallet_setting("DISTRIBUTOR_REFERRAL_POINTS"),
                 # What points are worth (BVTGC-256): this many points are Rs 1. The app works out "= Rs 4.50" itself.
                 "points_per_rupee": wallet_setting("POINTS_PER_RUPEE"),
                 # Points for a post that goes live (BVTGC-254), for the app's "earn points" texts.
@@ -663,6 +665,8 @@ WALLET_SETTINGS = {
     "referrals_per_month": "REFERRALS_PER_MONTH",
     "official_referrals_per_month": "OFFICIAL_REFERRALS_PER_MONTH",
     "official_referral_multiplier": "OFFICIAL_REFERRAL_MULTIPLIER",
+    # A Distributor's referral reward in plain points, 1 to 100 (owner's decision of 2026-12-30).
+    "distributor_referral_points": "DISTRIBUTOR_REFERRAL_POINTS",
     "welcome_bonuses_per_phone": "WELCOME_BONUSES_PER_PHONE",
     # What points are worth (BVTGC-256).
     "points_per_rupee": "POINTS_PER_RUPEE",
