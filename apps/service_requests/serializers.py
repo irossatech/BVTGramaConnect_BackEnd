@@ -94,7 +94,8 @@ class ProductSerializer(ServiceSerializer):
     areas = serializers.SerializerMethodField()
 
     class Meta(ServiceSerializer.Meta):
-        fields = [*ServiceSerializer.Meta.fields, "price", "areas"]
+        # No `color`: a product shows its photo, or the drawn icon (2026-12-30).
+        fields = [*(name for name in ServiceSerializer.Meta.fields if name != "color"), "price", "areas"]
 
     @extend_schema_field(ProductAreaSerializer(many=True))
     def get_areas(self, obj):
@@ -124,6 +125,8 @@ class ProductWriteSerializer(ServiceWriteSerializer):
     """A service's form plus `price` (whole rupees, required on create) and `areas` ([{level, id}]: districts, mandals
     or villages; [] or STATE = every village). In multipart, `areas` arrives as a JSON string."""
 
+    #: Products have no colour (2026-12-30): not asked for, and ignored when an older client sends it.
+    color = None
     price = serializers.IntegerField(min_value=MIN_PRICE, max_value=MAX_PRICE)
     areas = ProductAreaInputSerializer(many=True, required=False)
 
@@ -138,6 +141,11 @@ class ProductWriteSerializer(ServiceWriteSerializer):
                 except ValueError:
                     raise serializers.ValidationError({"areas": [_("Send the areas as a JSON list.")]}) from None
         return super().to_internal_value(data)
+
+
+class AssigneeSerializer(serializers.Serializer):
+    id = serializers.CharField()
+    name = serializers.CharField()
 
 
 # --- Requests --------------------------------------------------------------------------------------
@@ -290,6 +298,23 @@ class ServiceRequestSerializer(CitizenServiceRequestSerializer):
                 )
             rows.append(row)
         return rows
+
+
+class ProductRequestSerializer(ServiceRequestSerializer):
+    """One product request: also `assignable_to`, the village's other Distributors it may be passed to (id and name
+    only; empty without "assign" in allowed_actions). Lists leave it out."""
+
+    assignable_to = serializers.SerializerMethodField()
+
+    class Meta(ServiceRequestSerializer.Meta):
+        fields = [*ServiceRequestSerializer.Meta.fields, "assignable_to"]
+
+    @extend_schema_field(AssigneeSerializer(many=True))
+    def get_assignable_to(self, obj):
+        request = self.context.get("request")
+        if request is None:
+            return []
+        return [{"id": str(user.pk), "name": user.name} for user in services.assignable_to(request.user, obj)]
 
 
 #: The citizen's contact details: left out of the list with `contact=0` (audit WEB-DP-001).

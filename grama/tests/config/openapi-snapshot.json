@@ -425,7 +425,6 @@
   "responses": {
    "200": {
     "[].areas": "array<object>",
-    "[].color": "string",
     "[].created_at": "string",
     "[].discount_percent": "integer",
     "[].hint_en": "string",
@@ -1485,6 +1484,9 @@
     "address": "string",
     "allowed_actions": "array<string>",
     "amount": "integer?",
+    "assignable_to": "array<object>",
+    "assignable_to[].id": "string",
+    "assignable_to[].name": "string",
     "assigned_to": "object",
     "can_cancel": "boolean",
     "created_at": "string",
@@ -1520,7 +1522,6 @@
   "responses": {
    "200": {
     "[].areas": "array<object>",
-    "[].color": "string",
     "[].discount_percent": "integer",
     "[].hint_en": "string",
     "[].hint_te": "string",
@@ -2010,7 +2011,6 @@
    "areas": "array<object>",
    "areas[].id": "integer",
    "areas[].level": "string",
-   "color": "string",
    "discount_percent": "integer",
    "hint_en": "string",
    "hint_te": "string",
@@ -2027,7 +2027,6 @@
     "areas[].id": "integer",
     "areas[].level": "string",
     "areas[].name": "string",
-    "color": "string",
     "created_at": "string",
     "discount_percent": "integer",
     "hint_en": "string",
@@ -2413,6 +2412,9 @@
     "address": "string",
     "allowed_actions": "array<string>",
     "amount": "integer?",
+    "assignable_to": "array<object>",
+    "assignable_to[].id": "string",
+    "assignable_to[].name": "string",
     "assigned_to": "object",
     "can_cancel": "boolean",
     "created_at": "string",
@@ -3022,7 +3024,6 @@
    "areas": "array<object>",
    "areas[].id": "integer",
    "areas[].level": "string",
-   "color": "string",
    "discount_percent": "integer",
    "hint_en": "string",
    "hint_te": "string",
@@ -3033,7 +3034,6 @@
    "price": "integer"
   },
   "required": [
-   "color",
    "name_en",
    "price"
   ],
@@ -3043,7 +3043,6 @@
     "areas[].id": "integer",
     "areas[].level": "string",
     "areas[].name": "string",
-    "color": "string",
     "created_at": "string",
     "discount_percent": "integer",
     "hint_en": "string",
@@ -3070,7 +3069,6 @@
   "responses": {
    "200": {
     "[].areas": "array<object>",
-    "[].color": "string",
     "[].created_at": "string",
     "[].discount_percent": "integer",
     "[].hint_en": "string",
