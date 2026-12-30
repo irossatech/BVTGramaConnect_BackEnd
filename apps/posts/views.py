@@ -637,7 +637,11 @@ class StatsView(APIView):
         posts = Post.objects.all() if global_view else Post.objects.filter(services.targets_within(area))
         today = timezone.localtime().replace(hour=0, minute=0, second=0, microsecond=0)
         assignment_q = Q() if global_view else within_q(area)
-        users = User.objects.filter(id__in=RoleAssignment.objects.filter(assignment_q).values("user_id"))
+        # Officials only: citizens' wallet accounts hold the Citizen group for their village and are left out, as on
+        # the console dashboard (Mohit's report of 2026-12-30).
+        users = User.objects.filter(
+            id__in=RoleAssignment.objects.filter(assignment_q).values("user_id"), citizen_account__isnull=True
+        )
         return Response(
             {
                 "area": {"level": area.level, "id": area.id},

@@ -151,6 +151,7 @@ class MyReferralSerializer(serializers.ModelSerializer):
     friend = serializers.SerializerMethodField()
     started_at = serializers.DateTimeField(source="pending_at")
     release_at = serializers.SerializerMethodField()
+    reason_key = serializers.SerializerMethodField()
     reason = serializers.SerializerMethodField()
     points = serializers.SerializerMethodField()
     active_days = serializers.SerializerMethodField()
@@ -177,10 +178,23 @@ class MyReferralSerializer(serializers.ModelSerializer):
             return None
         return serializers.DateTimeField().to_representation(referral.confirm_after)
 
+    def _unpaid(self, referral):
+        """The inviter's reward entry when it was not paid (CANCELLED), else None."""
+        entry = self.context.get("_entries", {}).get(referral.pk)
+        return entry if entry is not None and entry.status == WalletEntry.Status.CANCELLED else None
+
+    def get_reason_key(self, referral) -> str:
+        """The referral's reason; for a confirmed referral whose reward was not paid, the entry's (`same_phone`)."""
+        if referral.status != Referral.Status.REJECTED:
+            unpaid = self._unpaid(referral)
+            return unpaid.reason_key if unpaid is not None else referral.reason_key
+        return referral.reason_key
+
     @extend_schema_field(serializers.CharField(allow_null=True))
     def get_reason(self, referral):
         if referral.status != Referral.Status.REJECTED:
-            return None
+            unpaid = self._unpaid(referral)  # confirmed, but no reward: say why (Mohit's report of 2026-12-30)
+            return (entry_reason(unpaid) or None) if unpaid is not None else None
         if referral.reason_key == "rejected" and referral.comment:
             return referral.comment
         words = REASONS.get(referral.reason_key)
@@ -202,10 +216,11 @@ class MyReferralSerializer(serializers.ModelSerializer):
         return progress["active_days_needed"] if progress else None
 
     def get_points(self, referral) -> int:
-        """What the inviter earns or earned: their reward entry (2 x for an official), else the rule's amount."""
-        points = self.context.get("_points", {}).get(referral.pk)
-        if points is not None:
-            return points
+        """What the inviter earns or earned: their reward entry (2 x for an official), 0 when that entry was not paid
+        (CANCELLED: same phone, or a rejected referral), else the rule's amount."""
+        entry = self.context.get("_entries", {}).get(referral.pk)
+        if entry is not None:
+            return 0 if entry.status == WalletEntry.Status.CANCELLED else entry.points
         from .services import setting
 
         return setting("REFERRAL_REWARD_POINTS") * referral.reward_multiplier
