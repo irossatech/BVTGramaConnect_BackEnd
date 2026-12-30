@@ -488,7 +488,7 @@ msgstr "వీడియోను కనీసం %(n)d సెకన్లు చ
 msgid "Give a village id."
 msgstr "గ్రామం ఐడి ఇవ్వండి."
 
-#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:186 apps/posts/views.py:776 apps/service_requests/views.py:290 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
+#: apps/ads/views.py:212 apps/bills/views.py:25 apps/contacts/views_admin.py:154 apps/contacts/views_admin.py:184 apps/geography/views_admin.py:51 apps/posts/views.py:186 apps/posts/views.py:780 apps/service_requests/views.py:290 apps/web_admin/api.py:218 apps/web_admin/api.py:242 apps/web_public/api.py:186
 msgid "Only Super Admins can do this."
 msgstr "దీనిని సూపర్ అడ్మిన్లు మాత్రమే చేయగలరు."
 
@@ -2296,7 +2296,7 @@ msgstr "%(s)s లో ఒకటి, ప్రస్తుతది కాకు�
 msgid "Another reviewer already acted on this post."
 msgstr "ఈ పోస్ట్‌పై మరో సమీక్షకులు ఇప్పటికే నిర్ణయం తీసుకున్నారు."
 
-#: apps/posts/views.py:747
+#: apps/posts/views.py:751
 msgid "Someone else changed Settings. Check and save again."
 msgstr "సెట్టింగ్‌లను వేరొకరు మార్చారు. చూసి మళ్ళీ సేవ్ చేయండి."
 
@@ -2312,12 +2312,12 @@ msgstr "పౌరుడి పోస్టుల జాబితాను సూ
 msgid "Give a citizen id."
 msgstr "పౌరుడి ఐడి ఇవ్వండి."
 
-#: apps/posts/views.py:709
+#: apps/posts/views.py:713
 #, python-format
 msgid "These are not active mandals: %(ids)s."
 msgstr "ఇవి యాక్టివ్ మండలాలు కావు: %(ids)s."
 
-#: apps/posts/views.py:806
+#: apps/posts/views.py:810
 msgid "Telugu cannot be switched off."
 msgstr "తెలుగును ఆపివేయలేరు."
 
@@ -2329,7 +2329,7 @@ msgstr "official లేదా citizen"
 msgid "Not a citizen id."
 msgstr "ఇది పౌరుడి ఐడి కాదు."
 
-#: apps/posts/views.py:806
+#: apps/posts/views.py:810
 msgid "Telugu is required."
 msgstr "తెలుగు తప్పనిసరి."
 
@@ -2562,7 +2562,7 @@ msgstr "మీ పోస్ట్ కోసం: %(title)s"
 msgid "Taken back, your post is no longer shown: %(title)s"
 msgstr "వెనక్కి తీసుకోబడ్డాయి, మీ పోస్ట్ ఇప్పుడు కనిపించడం లేదు: %(title)s"
 
-#: apps/wallet/serializers.py:286
+#: apps/wallet/serializers.py:301
 msgid "Give a number of points other than 0."
 msgstr "0 కాకుండా వేరే పాయింట్ల సంఖ్య ఇవ్వండి."
 

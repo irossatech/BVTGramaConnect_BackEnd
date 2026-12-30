@@ -461,6 +461,24 @@ def test_decided_referrals_give_the_reason_and_no_progress(api, pair):
     (row,) = api(pair.referrer).get(MINE).json()["results"]
     assert (row["status"], row["reason_key"], row["release_at"], row["active_days"]) == ("REJECTED", "referee_blocked", None, None)
     assert row["reason"]
+    assert row["points"] == 0  # rejected: the reward was not paid
+
+
+def test_a_same_phone_referral_shows_no_points_and_why(api, world, wallet_on):
+    """Mohit's report of 2026-12-30: the referral is CONFIRMED, but the inviter's reward was never paid (CANCELLED,
+    same_phone), so My referrals shows 0 and the reason, never +50."""
+    referrer, friend = make_citizen(world, 1, phone="family"), make_citizen(world, 2, phone="family")
+    services.start_referral(friend, referrer)  # decided at sign-up, no hold
+    (row,) = api(referrer.user).get(MINE).json()["results"]
+    assert (row["status"], row["points"], row["reason_key"]) == ("CONFIRMED", 0, "same_phone")
+    assert row["reason"]
+
+
+def test_a_paid_referral_shows_its_points_and_no_reason(api, world, wallet_on):
+    referrer, friend = make_citizen(world, 1, phone="a"), make_citizen(world, 2, phone="b")
+    services.start_referral(friend, referrer)  # decided at sign-up, no hold
+    (row,) = api(referrer.user).get(MINE).json()["results"]
+    assert (row["status"], row["points"], row["reason_key"], row["reason"]) == ("CONFIRMED", 50, "", None)
 
 
 def test_a_deleted_friend_shows_no_name(api, pair):

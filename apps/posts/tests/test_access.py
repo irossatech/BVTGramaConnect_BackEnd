@@ -104,3 +104,23 @@ def test_area_stats(api, world, make_post, actor, expected):
     assert response.status_code == expected
     if expected == 200 and actor != "pm_kolakaluru":
         assert response.json()["pending_review"] == 1
+
+
+def test_stats_count_officials_only_not_citizens(api, world):
+    """Mohit's report of 2026-12-30: citizens' wallet accounts hold the Citizen group for their village; /stats/
+    leaves them out of active_users and blocked_users, as the console dashboard does."""
+    from apps.accounts.models import User
+    from apps.wallet.tests.test_referrals import make_citizen
+
+    client = api(world.users["va_kolakaluru"])
+    before = client.get("/api/v1/stats/").json()
+    officials = User.objects.filter(
+        role_assignments__area_level="VILLAGE", role_assignments__area_id=world.ref("kolakaluru").id,
+        citizen_account__isnull=True,
+    ).distinct()
+    assert before["active_users"] == officials.filter(is_active=True).count()
+    make_citizen(world, 1, phone="a")
+    blocked = make_citizen(world, 2, phone="b")
+    User.objects.filter(pk=blocked.user_id).update(is_active=False)
+    after = client.get("/api/v1/stats/").json()
+    assert (after["active_users"], after["blocked_users"]) == (before["active_users"], before["blocked_users"])

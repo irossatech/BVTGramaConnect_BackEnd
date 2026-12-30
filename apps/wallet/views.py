@@ -112,11 +112,14 @@ class MyReferralsView(APIView):
         context = {
             "request": request,
             "_progress": services.hold_progress_many(r for r in page if r.status == Referral.Status.PENDING),
-            "_points": dict(
-                WalletEntry.objects.filter(
+            # The inviter's reward entry of each referral: its points, and whether it was paid (a CANCELLED entry,
+            # such as same_phone, paid nothing although the referral is CONFIRMED).
+            "_entries": {
+                entry.referral_id: entry
+                for entry in WalletEntry.objects.filter(
                     referral__in=page, kind=WalletEntry.Kind.REFERRAL_REWARD, wallet__holder=request.user,
-                ).values_list("referral_id", "points")
-            ),
+                ).only("referral_id", "points", "status", "reason_key", "reason")
+            },
         }
         return Response(
             {
