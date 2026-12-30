@@ -57,6 +57,11 @@ def distributor_of(village_id: int, *, exclude=None) -> User | None:
     return row.user if row else None
 
 
+def distributors_of(village_id: int):
+    """Every active Distributor of the village, by name (the "pass it on" list of a product request)."""
+    return User.objects.filter(pk__in=_assignments(village_id).values("user_id")).order_by("name", "pk")
+
+
 def citizens_of(user, village_id: int):
     return CitizenAccount.objects.filter(distributor=user, village_id=village_id, deleted_at__isnull=True)
 

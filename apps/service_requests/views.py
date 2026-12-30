@@ -43,6 +43,7 @@ from .serializers import (
     AdminServiceSerializer,
     CitizenServiceRequestSerializer,
     CitizenServiceRequestWriteSerializer,
+    ProductRequestSerializer,
     ProductSerializer,
     ProductWriteSerializer,
     ServiceOrderSerializer,
@@ -248,13 +249,14 @@ class ServiceRequestListView(generics.ListAPIView):
 class ServiceRequestDetailView(APIView):
     permission_classes = [IsAuthenticated, VIEW_PERM]
     kind = Kind.SERVICE
+    serializer = ServiceRequestSerializer
 
     def get_object(self, pk) -> ServiceRequest:
         # Outside the official's reach answers 404, so its existence stays hidden; so does a request of the other kind.
         return get_object_or_404(with_related(selectors.visible_requests(self.request.user, self.kind)), pk=pk)
 
     def _out(self, pk):
-        return Response(ServiceRequestSerializer(self.get_object(pk), context={"request": self.request}).data)
+        return Response(self.serializer(self.get_object(pk), context={"request": self.request}).data)
 
     @extend_schema(summary="One service request with its history", responses=ServiceRequestSerializer)
     def get(self, request, pk):
@@ -280,7 +282,7 @@ class ServiceRequestDetailView(APIView):
         # Not through visible_requests again: a Panchayat member who passed it on no longer sees it,
         # but still gets the saved request (with no allowed_actions) instead of a 404.
         saved = with_related(ServiceRequest.objects.all()).get(pk=target.pk)
-        return Response(ServiceRequestSerializer(saved, context={"request": request}).data)
+        return Response(self.serializer(saved, context={"request": request}).data)
 
 
 # --- Super Admin: the services list -------------------------------------------------------------------
@@ -395,6 +397,17 @@ class ProductRequestListView(ServiceRequestListView):
 class ProductRequestDetailView(ServiceRequestDetailView):
     permission_classes = [IsAuthenticated, VIEW_PRODUCT_PERM]
     kind = Kind.PRODUCT
+    serializer = ProductRequestSerializer
+
+    @extend_schema(summary="One product request with its history and who it may be passed to",
+                   responses=ProductRequestSerializer)
+    def get(self, request, pk):
+        return super().get(request, pk)
+
+    @extend_schema(summary="Change the status, pass it to another Distributor, or write a note to the citizen",
+                   request=ServiceRequestUpdateSerializer, responses=ProductRequestSerializer)
+    def patch(self, request, pk):
+        return super().patch(request, pk)
 
 
 class AdminProductsView(AdminServicesView):

@@ -38,7 +38,7 @@ def distributor(world):
 
 
 def make_product(admin, world, *, name="Neem oil", price=250, areas=None, discount=0):
-    body = {"name_en": name, "name_te": "వేప నూనె", "color": "green", "icon": "farmer", "price": price,
+    body = {"name_en": name, "name_te": "వేప నూనె", "icon": "farmer", "price": price,
             "discount_percent": discount}
     if areas is not None:
         body["areas"] = areas
@@ -76,10 +76,31 @@ def test_the_super_admin_adds_a_product_with_a_price_and_areas(admin, world):
 
 
 def test_a_multipart_form_sends_the_areas_as_a_json_string(admin, world):
-    body = {"name_en": "Seeds", "color": "green", "price": "120", "areas": json.dumps(tenali(world))}
+    body = {"name_en": "Seeds", "price": "120", "areas": json.dumps(tenali(world))}
     response = admin.post(ADMIN, body, format="multipart")
     assert response.status_code == 201, response.json()
     assert response.json()["areas"][0]["level"] == "MANDAL"
+
+
+def test_a_product_has_no_colour(admin, world):
+    """The app and console send no colour (2026-12-30): not required, not returned, ignored when sent."""
+    created = make_product(admin, world)
+    assert "color" not in created
+    assert all("color" not in row for row in admin.get(ADMIN).json())
+    assert all("color" not in row for row in admin.get("/api/v1/products/", {"village_id": world.ref("kolakaluru").id}).json())
+    old_client = admin.post(ADMIN, {"name_en": "Seeds", "color": "blue", "price": 10}, format="json")
+    assert old_client.status_code == 201, old_client.json()
+    assert "color" not in old_client.json()
+    patched = admin.patch(f"{ADMIN}neem_oil/", {"is_active": False}, format="json")
+    assert patched.status_code == 200
+    assert admin.patch(f"{ADMIN}neem_oil/", {"price": 300, "color": "blue"}, format="json").status_code == 200
+    assert Service.objects.get(key="neem_oil").color == ""
+
+
+def test_services_still_need_a_colour(admin):
+    response = admin.post("/api/v1/admin/services/", {"name_en": "Pension help"}, format="json")
+    assert response.status_code == 400
+    assert "color" in response.json()["error"]["fields"]
 
 
 def test_no_areas_or_the_state_means_every_village(admin, world):
@@ -90,11 +111,11 @@ def test_no_areas_or_the_state_means_every_village(admin, world):
 
 @pytest.mark.parametrize("body, field", [
     ({"name_en": "Oil", "color": "green"}, "price"),
-    ({"name_en": "Oil", "color": "green", "price": 0}, "price"),
-    ({"name_en": "Oil", "color": "green", "price": 100_001}, "price"),
-    ({"name_en": "Oil", "color": "green", "price": 10, "areas": [{"level": "VILLAGE", "id": 999_999}]}, "areas"),
-    ({"name_en": "Oil", "color": "green", "price": 10, "areas": [{"level": "HAMLET", "id": 1}]}, "areas"),
-    ({"name_en": "Oil", "color": "green", "price": 10, "discount_percent": 101}, "discount_percent"),
+    ({"name_en": "Oil", "price": 0}, "price"),
+    ({"name_en": "Oil", "price": 100_001}, "price"),
+    ({"name_en": "Oil", "price": 10, "areas": [{"level": "VILLAGE", "id": 999_999}]}, "areas"),
+    ({"name_en": "Oil", "price": 10, "areas": [{"level": "HAMLET", "id": 1}]}, "areas"),
+    ({"name_en": "Oil", "price": 10, "discount_percent": 101}, "discount_percent"),
 ])
 def test_bad_products_are_refused(admin, world, body, field):
     response = admin.post(ADMIN, body, format="json")
@@ -104,7 +125,7 @@ def test_bad_products_are_refused(admin, world, body, field):
 
 def test_a_product_may_share_a_services_name_but_not_another_products(admin, world):
     make_product(admin, world, name="Aadhaar Services")  # a seeded service's name
-    again = admin.post(ADMIN, {"name_en": "aadhaar services", "color": "green", "price": 5}, format="json")
+    again = admin.post(ADMIN, {"name_en": "aadhaar services", "price": 5}, format="json")
     assert again.status_code == 400 and "name_en" in again.json()["error"]["fields"]
 
 
@@ -142,7 +163,7 @@ def test_only_the_super_admin_manages_products(api, world, distributor, who):
     for user in (world.users[who], distributor):
         client = api(user)
         assert client.get(ADMIN).status_code == 403
-        assert client.post(ADMIN, {"name_en": "Oil", "color": "green", "price": 5}, format="json").status_code == 403
+        assert client.post(ADMIN, {"name_en": "Oil", "price": 5}, format="json").status_code == 403
 
 
 # --- Which products a village sees -----------------------------------------------------------------------------
@@ -316,6 +337,45 @@ def test_the_super_admin_assigns_an_unheld_product_request_only_to_a_distributor
     assert to_member.status_code == 400
     assert admin.patch(f"{OFFICIALS}{product_id}/", {"assigned_to": str(first.pk)}, format="json").status_code == 200
     assert ServiceRequest.objects.get(pk=product_id).assigned_to_id == first.pk
+
+
+def test_the_distributor_gets_the_village_s_other_distributors_to_pass_it_to(api, admin, world, distributor, phone):
+    """`assignable_to` on one product request (2026-12-30): a Distributor cannot read /users/, so the app takes the
+    names from here. Only the other active Distributors of the request's village, id and name only."""
+    make_product(admin, world)
+    product_id = order(phone()).json()["id"]
+    second = make_official(world, "dist_two", "DISTRIBUTOR", "kolakaluru", "9000033333")
+    make_official(world, "dist_kaza", "DISTRIBUTOR", "kaza", "9000022222")  # another village: never offered
+    blocked = make_official(world, "dist_gone", "DISTRIBUTOR", "kolakaluru", "9000055555")
+    blocked.is_active = False
+    blocked.save(update_fields=["is_active"])
+
+    body = api(distributor).get(f"{OFFICIALS}{product_id}/").json()
+    assert body["assignable_to"] == [{"id": str(second.pk), "name": second.name}]
+    assert "assignable_to" not in api(distributor).get(OFFICIALS).json()["results"][0]  # lists leave it out
+
+    passed = api(distributor).patch(f"{OFFICIALS}{product_id}/", {"assigned_to": str(second.pk)}, format="json")
+    assert passed.status_code == 200
+    assert passed.json()["assignable_to"] == []  # passed on: no "assign" any more
+    assert api(second).get(f"{OFFICIALS}{product_id}/").json()["assignable_to"] == [
+        {"id": str(distributor.pk), "name": distributor.name}
+    ]
+
+
+def test_assignable_to_is_empty_without_assign_and_lists_everyone_for_an_unheld_one(api, admin, world, phone):
+    make_product(admin, world)
+    first = make_official(world, "dist_kolakaluru", "DISTRIBUTOR", "kolakaluru", "9000011111")
+    product_id = order(phone()).json()["id"]
+    assert admin.get(f"{OFFICIALS}{product_id}/").json()["assignable_to"] == []  # held: the Super Admin may not assign
+    ServiceRequest.objects.filter(pk=product_id).update(assigned_to=None)
+    assert admin.get(f"{OFFICIALS}{product_id}/").json()["assignable_to"] == [{"id": str(first.pk), "name": first.name}]
+    ServiceRequest.objects.filter(pk=product_id).update(status=RequestStatus.CANCELLED)
+    assert admin.get(f"{OFFICIALS}{product_id}/").json()["assignable_to"] == []
+
+
+def test_a_service_request_has_no_assignable_to(api, world, phone):
+    service_id = ask(phone()).json()["id"]
+    assert "assignable_to" not in api(world.users["va_kolakaluru"]).get(f"/api/v1/service-requests/{service_id}/").json()
 
 
 # --- A Distributor leaving (rule 6) ------------------------------------------------------------------------------
