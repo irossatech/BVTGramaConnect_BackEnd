@@ -2,7 +2,7 @@
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import BooleanField, Case, Count, F, IntegerField, Prefetch, Q, Value, When
+from django.db.models import BooleanField, Case, Count, DateTimeField, F, IntegerField, Prefetch, Q, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.utils.decorators import method_decorator
@@ -301,13 +301,18 @@ def source_counts(queryset) -> dict:
 
 
 def list_order(queryset, wanted: list[str]):
-    """The list's order. Pending only (owner's rule of 2026-12-19, console review item 1): waiting posts first, then
-    escalated ones, each oldest submitted first, the same on every page; any other status: newest first."""
+    """The list's order. Pending only (owner's rule of 2026-12-19, console review item 1): waiting posts first, the
+    newest submitted first (2026-12-30, so a post just sent is the first row), then escalated ones, the oldest
+    submitted first; the same on every page (id breaks ties). Any other status: newest first."""
     if wanted != [PostStatus.PENDING]:
         return queryset.order_by("-created_at", "id")
-    escalated = Case(When(escalated_at__isnull=False, then=Value(1)), default=Value(0), output_field=IntegerField())
-    return queryset.annotate(escalated_last=escalated).order_by(
-        "escalated_last", F("submitted_at").asc(nulls_last=True), "created_at", "id"
+    is_escalated = Q(escalated_at__isnull=False)
+    escalated = Case(When(is_escalated, then=Value(1)), default=Value(0), output_field=IntegerField())
+    # Each group's own submitted_at, null in the other group, so one ORDER BY sorts the two groups both ways.
+    waiting_at = Case(When(is_escalated, then=Value(None)), default=F("submitted_at"), output_field=DateTimeField())
+    escalated_at = Case(When(is_escalated, then=F("submitted_at")), default=Value(None), output_field=DateTimeField())
+    return queryset.annotate(escalated_last=escalated, waiting_at=waiting_at, escalated_since=escalated_at).order_by(
+        "escalated_last", F("waiting_at").desc(nulls_last=True), F("escalated_since").asc(nulls_last=True), "id"
     )
 
 
