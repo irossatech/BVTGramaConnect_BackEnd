@@ -212,7 +212,7 @@ def translation_of(post) -> dict | None:
 
 
 class PostSerializer(serializers.ModelSerializer):
-    category = CategorySerializer()
+    category = CategorySerializer(allow_null=True)  # null: its category was deleted (2026-12-30)
     translation = serializers.SerializerMethodField()
     target_area = serializers.SerializerMethodField()
     targets = serializers.SerializerMethodField()

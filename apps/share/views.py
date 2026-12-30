@@ -116,7 +116,7 @@ def post_page(request, code: str):
         "post": post,
         "language": language,
         "words": WORDS[language],
-        "category": post.category.display_name(language),
+        "category": post.category.display_name(language) if post.category else "",
         "area": area["path"] if area else "",
         "date": _date(post.published_at, language),
         "source": source,

@@ -213,7 +213,7 @@ All errors share one shape:
 | 409 | `type_in_use` | A contact type that active numbers use cannot be deleted; `count` gives how many (section 14) |
 | 409 | `switch_off_first` | A post category, a service or a bill is edited (anything but the on/off switch and the order) or deleted only while switched off (2026-11-26) |
 | 409 | `service_in_use` | A service that requests use cannot be deleted (keep it hidden); `count` gives how many (section 16) |
-| 409 | `category_in_use` | A post category that posts use cannot be deleted (switch it off instead); `count` gives how many (section 5, "Categories") |
+| 409 | ~~`category_in_use`~~ | No longer sent since 2026-12-30: a category with posts can be deleted, and its posts stay with no category (section 5, "Categories") |
 | 409 | `protected` | The "Other" contact type cannot be deleted (section 14) |
 | 409 | `last_super_admin` | Blocking a Super Admin, or removing or switching off their role, would leave no active Super Admin (section 3) |
 | 409 | `super_admin_limit` | There are already `MAX_SUPER_ADMINS` active Super Admins (section 3); `limit` gives the number |
@@ -344,7 +344,7 @@ Returned by `GET /me/`, inside the app login response and inside the console ses
 {
   "id": "c2d4…",
   "status": "PENDING",
-  "category": Category,
+  "category": Category,          // null once its category was deleted (2026-12-30)
   "language": "te",
   "title": "గ్రామ సభ సమావేశం – అక్టోబర్ 20",
   "body": "…",
@@ -383,7 +383,7 @@ Lean on purpose, for 2G.
 ```json
 {
   "id": "c2d4…",
-  "category": "announce",
+  "category": "announce",        // null once its category was deleted (2026-12-30); the post is still shown
   "language": "te",
   "title": "…",
   "body": "…",
@@ -580,7 +580,7 @@ Rules:
 | `GET /admin/categories` | Super Admin | `[Category with admin fields]` |
 | `POST /admin/categories` | Super Admin | `{"key", "name_te", "name_en", "short_name_te"?, "short_name_en"?}` → `201` (Pending Q6). JSON, or multipart with an optional `icon` image file |
 | `PATCH /admin/categories/{id}` | Super Admin | `{"name_te"?, "name_en"?, "short_name_te"?, "short_name_en"?, "is_active"?, "order"?}` (Pending Q6). Multipart with `icon` replaces the icon; `"icon": null` (or an empty `icon` form field) removes it. The `key` never changes once added: a different `key` answers `400 validation_error` on `key` (2026-11-26; the same key is accepted). Names, short names and the icon change only while the category is switched off; switched on, only `is_active` and `order` may change, else `409 switch_off_first` (values sent unchanged are fine). Audited as `category.updated`. The console's Edit (2026-11-26) |
-| `DELETE /admin/categories/{id}` | Super Admin | `204`. Only for a switched-off category no post uses, such as one added by mistake (2026-11-26). Checked in this order: a switched-on category answers `409 switch_off_first`, whether posts use it or not; then, posts being kept permanently with their category, a switched-off category with posts answers `409 category_in_use` with `count` ("N posts use this category… Switch the category off instead.") and stays. Audited as `category.deleted` with the key and names; an uploaded icon file is removed after the delete is saved. The key may then be used again |
+| `DELETE /admin/categories/{id}` | Super Admin | `204`. Only for a switched-off category: a switched-on one answers `409 switch_off_first`. **Posts that use it stay, with no category** (owner's decision of 2026-12-30; before, it answered `409 category_in_use`): every post shape then sends `"category": null`, and the citizen feed, saved posts, upcoming, urgent and the website still show them (a post in a *switched-off* category stays hidden). The push for such a post says "new post". Audited as `category.deleted` with the key, names and `posts` (how many posts lost it); an uploaded icon file is removed after the delete is saved. The key may then be used again. Apps older than this change skip posts with no category until they are updated |
 
 **Category icon** (2026-11-24, BVTGC-91): the same checks as service and bill logos (section 16). JPEG, PNG or WebP, judged from the content; at most `SERVICE_LOGO_MAX_UPLOAD_MB` (2 MB) and at least `SERVICE_LOGO_MIN_PX` (64) pixels a side; stored as WebP with the longest side at most 256 px, transparency kept, EXIF removed. A bad file answers `400 validation_error` with `fields.icon`, and nothing is saved. Every new icon gets a new file name (phones cache `/media/`); a replaced or removed file is deleted once the change is saved. The audit entry says `"icon": true` on `category.created` and `"icon": "replaced"` or `"removed"` on `category.updated`. `GET /categories` is cached for up to an hour, so a new icon reaches the apps within the hour.
 
@@ -722,7 +722,7 @@ No login. These views ignore any `Authorization` header, so a stale token on a c
 ```json
 {
   "id": "c2d4…",
-  "category": "announce",
+  "category": "announce",        // null once its category was deleted (2026-12-30); the post is still shown
   "language": "te",
   "title": "గ్రామ సభ సమావేశం – అక్టోబర్ 20",
   "body": "…",
@@ -1214,7 +1214,7 @@ Every citizen endpoint answers `401 citizen_token_invalid` without a valid token
  "created_at": "2026-10-27T10:00:00+05:30"}
 
 // CitizenPost
-{"id": "c2d4…", "status": "PENDING", "category": "news", "language": "te",
+{"id": "c2d4…", "status": "PENDING", "category": "news", "language": "te",   // category null: deleted (2026-12-30)
  "title": "…", "body": "…",
  "translation": null,     // once published: the post in its other language (section 1, "Language")
  "area": {"level": "VILLAGE", "id": 1042, "name": "కొలకలూరు"},   // the phone's village it was sent from

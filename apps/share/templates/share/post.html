@@ -18,7 +18,7 @@
 {% block content %}
 <article>
   <div class="meta">
-    <span class="pill">{{ category }}</span>
+    {% if category %}<span class="pill">{{ category }}</span>{% endif %}
     {% if post.is_urgent %}<span class="pill urgent">{% if language == "te" %}అత్యవసరం{% else %}Urgent{% endif %}</span>{% endif %}
     {% if area %}<span>{{ area }}</span>{% endif %}
     <span>{{ date }}</span>

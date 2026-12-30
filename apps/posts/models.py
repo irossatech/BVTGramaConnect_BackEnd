@@ -97,7 +97,9 @@ class Post(models.Model):
     posted_as_role = models.CharField(max_length=20, choices=Role.choices)
     posted_as_level = models.CharField(max_length=10, choices=AreaLevel.choices)
     posted_as_area_id = models.PositiveIntegerField()
-    category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="posts")
+    #: Empty once the Super Admin deleted the post's category (owner's decision of 2026-12-30): the post stays,
+    #: with no category, and the citizen feed still shows it.
+    category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name="posts")
     language = models.CharField(max_length=2, choices=[("te", "తెలుగు"), ("en", "English")], default="te")
     title = models.CharField(max_length=150)
     body = models.TextField(max_length=5000)

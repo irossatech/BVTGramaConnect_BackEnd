@@ -2,7 +2,6 @@
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import ProtectedError
 from django.db.models import BooleanField, Case, Count, F, IntegerField, Prefetch, Q, Value, When
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -174,25 +173,15 @@ def _new_icon(request) -> bytes | None:
     return logos.process_logo(upload, field="icon") if upload is not None else None
 
 
-def _category_in_use(count: int) -> ApiError:
-    return ApiError(
-        "category_in_use",
-        _("%(count)d posts use this category, and posts are never deleted. Switch the category off instead.")
-        % {"count": count},
-        status=status.HTTP_409_CONFLICT,
-        count=count,
-    )
-
-
 class AdminCategoryViewSet(
     mixins.ListModelMixin, mixins.CreateModelMixin, mixins.UpdateModelMixin, mixins.DestroyModelMixin,
     viewsets.GenericViewSet,
 ):
     """Super Admin categories. JSON, or multipart with an `icon` image (BVTGC-91): POST adds the icon,
     PATCH replaces it, and `"icon": null` on PATCH removes it. A replaced or removed file is deleted
-    only after the change is saved. DELETE removes a category no post uses, such as one added by
-    mistake; with posts it answers 409 category_in_use (posts are kept permanently). Names, icon and
-    delete only while the category is switched off (409 switch_off_first otherwise; 2026-11-26)."""
+    only after the change is saved. DELETE removes a category even when posts use it (owner's decision of
+    2026-12-30): the posts stay, with no category. Names, icon and delete only while the category is
+    switched off (409 switch_off_first otherwise; 2026-11-26)."""
 
     permission_classes = [IsAuthenticated, HasPerm("posts.manage_categories", PLATFORM, gettext_lazy("Only Super Admins can do this."))]
     serializer_class = AdminCategorySerializer
@@ -240,7 +229,7 @@ class AdminCategoryViewSet(
             via=client_via(self.request), data=changes,
         )
 
-    @extend_schema(summary="Delete a category no post uses (409 category_in_use otherwise)")
+    @extend_schema(summary="Delete a switched-off category; its posts stay, with no category (409 switch_off_first while on)")
     def destroy(self, request, *args, **kwargs):
         category = self.get_object()
         self.perform_destroy(category)
@@ -250,21 +239,16 @@ class AdminCategoryViewSet(
     def perform_destroy(self, category):
         if category.is_active:
             raise switch_off_first()
-        count = Post.objects.filter(category=category).count()
-        if count:
-            raise _category_in_use(count)
+        # Its posts are kept and lose the category (Post.category is SET_NULL; 2026-12-30). The count goes in the
+        # audit entry, so the log says how many posts were left without one.
+        posts = Post.objects.filter(category=category).count()
         record(
             "category.deleted", actor=self.request.user, target=category, target_label=category.name_en,
             via=client_via(self.request),
-            data={"key": category.key, "name_en": category.name_en, "name_te": category.name_te},
+            data={"key": category.key, "name_en": category.name_en, "name_te": category.name_te, "posts": posts},
         )
         icon_name = category.icon.name
-        try:
-            # Post.category is PROTECT: a post saved in this category a moment ago stops the delete here.
-            with transaction.atomic():
-                category.delete()
-        except (ProtectedError, IntegrityError):
-            raise _category_in_use(Post.objects.filter(category=category).count() or 1) from None
+        category.delete()
         logos.delete_after_commit(icon_name, Category._meta.get_field("icon").storage)
 
 

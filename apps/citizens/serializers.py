@@ -249,7 +249,7 @@ class CitizenPostSerializer(serializers.Serializer):
     id = serializers.UUIDField()
     #: BLOCKED (decision of 2026-11-20) is told to the phone as DISCARDED: the citizen app knows no BLOCKED.
     status = serializers.SerializerMethodField()
-    category = serializers.CharField(source="category.key")
+    category = serializers.CharField(source="category.key", allow_null=True)  # null: category deleted (2026-12-30)
     language = serializers.CharField()
     title = serializers.CharField()
     body = serializers.CharField()

@@ -3,15 +3,13 @@
 PATCH /admin/categories/{id}/ changes the names, short names and icon only while the category is
 switched off; on, it answers 409 switch_off_first (2026-11-26). The switch itself and the order work
 any time. The key never changes once added (400 validation_error on `key`).
-DELETE /admin/categories/{id}/ removes a switched-off category no post uses, such as one added by
-mistake: 204, audited as category.deleted, its icon file removed after the delete is saved. Switched
-on: 409 switch_off_first. With posts: 409 category_in_use with `count`, and it stays (posts are kept
-permanently and every post keeps its category). Only holders of posts.manage_categories (the Super
+DELETE /admin/categories/{id}/ removes a switched-off category: 204, audited as category.deleted
+(with how many posts it had), its icon file removed after the delete is saved. Switched on: 409
+switch_off_first. Its posts stay, with no category (owner's decision of 2026-12-30). Only holders of posts.manage_categories (the Super
 Admin) may do either; everyone else gets 403 permission_denied.
 """
 
 import io
-from types import SimpleNamespace
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -20,7 +18,6 @@ from rest_framework.test import APIClient
 
 from apps.accounts.roles import Role
 from apps.audit.models import AuditLog
-from apps.posts import views
 from apps.posts.models import Category, Post, PostStatus
 from conftest import OFFICIALS, make_bare_post
 
@@ -72,7 +69,7 @@ def test_a_switched_off_category_without_posts_is_deleted_and_audited(admin):
     assert not Category.objects.filter(pk=category_id).exists()
     entry = AuditLog.objects.get(action="category.deleted")
     assert entry.target_id == str(category_id) and entry.target_label == "Added by mistake"
-    assert entry.data == {"key": "mistake", "name_en": "Added by mistake", "name_te": "తప్పు"}
+    assert entry.data == {"key": "mistake", "name_en": "Added by mistake", "name_te": "తప్పు", "posts": 0}
 
 
 def test_a_switched_on_category_is_not_deleted(admin, english):
@@ -93,36 +90,29 @@ def test_the_key_of_a_deleted_category_can_be_used_again(admin):
     assert again.status_code == 201, again.json()
 
 
-def test_a_switched_off_category_with_posts_is_kept(admin, world, english):
+def test_a_switched_off_category_with_posts_is_deleted_and_the_posts_stay(admin, world):
+    """Owner's decision of 2026-12-30: the posts are kept, with no category."""
     news = off("news")
-    a_post_in(world, news)
-    a_post_in(world, news)
+    first, second = a_post_in(world, news), a_post_in(world, news)
     response = admin.delete(f"{ADMIN}{news.id}/")
-    assert response.status_code == 409
-    error = response.json()["error"]
-    assert error["code"] == "category_in_use" and error["count"] == 2
-    assert error["message"].startswith("2 posts use this category")
-    assert Category.objects.filter(pk=news.pk).exists() and Post.objects.filter(category=news).count() == 2
-    assert not AuditLog.objects.filter(action="category.deleted").exists()
+    assert response.status_code == 204, response.content
+    assert not Category.objects.filter(pk=news.pk).exists()
+    for post in (first, second):
+        post.refresh_from_db()
+        assert post.category_id is None and post.status == PostStatus.PUBLISHED
+    entry = AuditLog.objects.get(action="category.deleted")
+    assert entry.data["key"] == "news" and entry.data["posts"] == 2
 
 
-def test_a_post_saved_at_the_same_moment_stops_the_delete(admin, world, monkeypatch):
-    """The count says 0, but a post arrived before the DELETE: Post.category is PROTECT, so 409."""
+def test_a_post_without_a_category_reads_as_null_for_officials(admin, world, api):
     news = off("news")
-    a_post_in(world, news)
-    real = Post.objects
-    calls = {"n": 0}
-
-    class FirstCountSaysNone:
-        def filter(self, **kwargs):
-            calls["n"] += 1
-            return real.none() if calls["n"] == 1 else real.filter(**kwargs)
-
-    monkeypatch.setattr(views, "Post", SimpleNamespace(objects=FirstCountSaysNone()))
-    response = admin.delete(f"{ADMIN}{news.id}/")
-    assert response.status_code == 409 and response.json()["error"]["code"] == "category_in_use"
-    assert Category.objects.filter(pk=news.pk).exists()
-    assert not AuditLog.objects.filter(action="category.deleted").exists()  # rolled back with it
+    post = a_post_in(world, news)
+    assert admin.delete(f"{ADMIN}{news.id}/").status_code == 204
+    for official in ("super", "va_kolakaluru"):
+        client = api(world.users[official])
+        assert client.get(f"/api/v1/posts/{post.pk}/").json()["category"] is None
+        rows = client.get("/api/v1/posts/", {"page_size": 100}).json()["results"]
+        assert [row["category"] for row in rows if row["id"] == str(post.pk)] == [None]
 
 
 def test_the_icon_file_goes_after_the_delete(admin, media_root, django_capture_on_commit_callbacks):
