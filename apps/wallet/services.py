@@ -502,12 +502,12 @@ def settle_post_points(post) -> WalletEntry | None:
     user = post_earner(post)
     if user is None:
         return None
-    wallet = Wallet.objects.filter(holder=user).first()
-    if wallet is None:
-        return None  # no wallet yet: nothing to give, and so nothing was given before
-    entries = _post_entries(wallet, post)
-    holding = bool(entries) and entries[-1].points > 0
     live = post.status == "PUBLISHED"
+    wallet = Wallet.objects.filter(holder=user).first()
+    if wallet is None and not live:
+        return None  # no wallet: nothing was given, so nothing to take back
+    entries = _post_entries(wallet, post) if wallet is not None else []
+    holding = bool(entries) and entries[-1].points > 0
     key = f"post:{post.pk}:{len(entries)}"
     if live and not holding:
         went_live_now = post.published_at is not None and post.decided_at is not None and post.published_at >= post.decided_at
@@ -518,6 +518,9 @@ def settle_post_points(post) -> WalletEntry | None:
         points = setting("CITIZEN_POST_POINTS" if post.citizen_id else "OFFICIAL_POST_POINTS")
         if points <= 0:
             return None
+        # An official whose email or phone ID is not confirmed yet has no wallet: it is made now, so the points wait
+        # for them. Seeing the wallet still waits for both (wallet_open; owner's decision of 2026-12-30).
+        wallet = wallet or ensure_wallet(user)
         entry = _add_entry(
             wallet, points=points, kind=WalletEntry.Kind.POST_REWARD, status=WalletEntry.Status.CONFIRMED, key=key,
             reason_key="post_reward", reason=post.title,
@@ -526,6 +529,11 @@ def settle_post_points(post) -> WalletEntry | None:
         entry = _take_back(wallet, entries[-1].points, key=key, title=post.title)
     else:
         return None
+    return _post_entry_written(user, post, entry)
+
+
+def _post_entry_written(user, post, entry: WalletEntry | None) -> WalletEntry | None:
+    """Audit a post's reward or take-back and tell the earner after commit. None when nothing was written."""
     if entry is None:
         return None
     record(
@@ -537,6 +545,60 @@ def settle_post_points(post) -> WalletEntry | None:
     if shown:
         transaction.on_commit(lambda: _tell(event, None, [(user, {"points": shown, "title": post.title})]))
     return entry
+
+
+# --- Paying officials' posts missed before 2026-12-30 (once) ------------------------------------------------------
+
+POST_POINTS_MIGRATION = ("wallet", "0005_walletentry_kind_post_reward")
+
+
+def post_points_started():
+    """When post points (BVTGC-254) went live on this server: the time its migration was applied, else None."""
+    from django.db.migrations.recorder import MigrationRecorder
+
+    app, name = POST_POINTS_MIGRATION
+    row = MigrationRecorder.Migration.objects.filter(app=app, name=name).first()
+    return row.applied if row is not None else None
+
+
+def missed_post_points(since) -> list:
+    """Officials' posts that earned nothing because the author had no wallet yet (before 2026-12-30): still
+    PUBLISHED, published on or after `since`, an active author, and no post reward entry at all. Oldest first."""
+    from apps.posts.models import Post
+
+    prefix = "post:"
+    rewarded = {
+        key[len(prefix):].split(":", 1)[0]
+        for key in WalletEntry.objects.filter(kind=WalletEntry.Kind.POST_REWARD).values_list("idempotency_key", flat=True)
+        if key and key.startswith(prefix)
+    }
+    posts = (
+        Post.objects.filter(status="PUBLISHED", citizen__isnull=True, author__is_active=True, published_at__gte=since)
+        .select_related("author").order_by("published_at", "pk")
+    )
+    return [post for post in posts if str(post.pk) not in rewarded]
+
+
+def pay_missed_post_points(since, *, apply: bool) -> dict:
+    """Pay each missed post once (owner's decision of 2026-12-30), with the key a live payment uses
+    ("post:<id>:0"), so a second run pays nothing. Dry run unless `apply`. Returns the counts."""
+    points = setting("OFFICIAL_POST_POINTS")
+    due = [post for post in missed_post_points(since) if _may_earn(post.author, post)] if points > 0 else []
+    paid = 0
+    if apply:
+        for post in due:
+            with transaction.atomic():
+                wallet = ensure_wallet(post.author)
+                entry = _add_entry(
+                    wallet, points=points, kind=WalletEntry.Kind.POST_REWARD, status=WalletEntry.Status.CONFIRMED,
+                    key=f"post:{post.pk}:0", reason_key="post_reward", reason=post.title,
+                )
+                if _post_entry_written(post.author, post, entry) is not None:
+                    paid += 1
+    return {
+        "posts": len(due), "officials": len({post.author_id for post in due}), "points": points * len(due),
+        "paid": paid,
+    }
 
 
 def _take_back(wallet: Wallet, points: int, *, key: str, title: str) -> WalletEntry | None:

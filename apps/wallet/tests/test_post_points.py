@@ -159,11 +159,9 @@ def test_two_approvals_at_the_same_moment_pay_once(world, announce):
     assert rewards(author) == [(50, "CONFIRMED")]
 
 
-@pytest.mark.parametrize("why", ["wallet_off", "zero", "no_wallet", "blocked"])
+@pytest.mark.parametrize("why", ["wallet_off", "zero", "blocked"])
 def test_no_points_when_rule_6_says_so(world, announce, settings, why):
     author = world.users["pm_kolakaluru"]
-    if why != "no_wallet":
-        wallet_of(author)
     if why == "wallet_off":
         settings.WALLET_ENABLED = False
     if why == "zero":
@@ -173,6 +171,30 @@ def test_no_points_when_rule_6_says_so(world, announce, settings, why):
         User.objects.filter(pk=author.pk).update(is_active=False)
     review(world.users["va_kolakaluru"], post, "publish")
     assert rewards(author) == []
+
+
+def test_an_official_without_a_wallet_yet_is_paid_and_still_cannot_open_it(world, announce, api):
+    """Owner's decision of 2026-12-30: the wallet is made when the post goes live, so the 50 points wait for the
+    official; seeing the wallet still waits for the confirmed email and the phone ID."""
+    author = world.users["pm_kolakaluru"]
+    assert not Wallet.objects.filter(holder=author).exists()
+    review(world.users["va_kolakaluru"], official_post(world, announce, "pm_kolakaluru", "kolakaluru"), "publish")
+    assert rewards(author) == [(50, "CONFIRMED")] and balance(author) == 50
+    assert api(author).get("/api/v1/wallet/").status_code == 403
+
+
+@pytest.mark.parametrize("why", ["pending", "wallet_off", "zero", "blocked"])
+def test_no_wallet_is_made_when_nothing_is_paid(world, announce, settings, why):
+    author = world.users["pm_kolakaluru"]
+    settings.WALLET_ENABLED = why != "wallet_off"
+    if why == "zero":
+        settings.OFFICIAL_POST_POINTS = 0
+    post = official_post(world, announce, "pm_kolakaluru", "kolakaluru")
+    if why == "blocked":
+        User.objects.filter(pk=author.pk).update(is_active=False)
+    if why != "pending":
+        review(world.users["va_kolakaluru"], post, "publish")
+    assert not Wallet.objects.filter(holder=author).exists()
 
 
 def test_a_post_live_before_this_release_earns_nothing_when_shown_again(world, announce, settings):

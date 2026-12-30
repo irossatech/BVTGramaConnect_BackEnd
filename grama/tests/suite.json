@@ -134,6 +134,7 @@
         "apps/wallet/tests/test_entries_points_total.py",
         "apps/wallet/tests/test_official_wallet.py",
         "apps/wallet/tests/test_post_points.py",
+        "apps/wallet/tests/test_missed_post_points.py",
         "apps/wallet/tests/test_referral_no_hold.py",
         "apps/wallet/tests/test_distributor_wallet.py",
         "apps/wallet/tests/test_distributor_referrals.py",
