@@ -456,22 +456,23 @@ class SettingsSerializer(serializers.Serializer):
         child=DbIdField(), allow_empty=True, max_length=1000,
         help_text="Mandal ids where sign-up is open; empty: everywhere",
     )
-    referral_reward_points = serializers.IntegerField(min_value=0, max_value=10_000)
-    welcome_bonus_points = serializers.IntegerField(min_value=0, max_value=10_000)
-    referrals_per_month = serializers.IntegerField(min_value=0, max_value=1000, help_text="0 is no limit")
+    # Points and monthly limits: at most 500 (2026-12-30; were 10,000 and 1,000).
+    referral_reward_points = serializers.IntegerField(min_value=0, max_value=500)
+    welcome_bonus_points = serializers.IntegerField(min_value=0, max_value=500)
+    referrals_per_month = serializers.IntegerField(min_value=0, max_value=500, help_text="0 is no limit")
     #: Officials' own monthly limit (lead's decision of 2026-12-12).
-    official_referrals_per_month = serializers.IntegerField(min_value=0, max_value=1000, help_text="0 is no limit")
+    official_referrals_per_month = serializers.IntegerField(min_value=0, max_value=500, help_text="0 is no limit")
     #: Was a Distributor's reward = this × referral_reward_points (2026-12-12). Still saved and sent for older apps;
     #: pays nothing since distributor_referral_points (2026-12-30).
     official_referral_multiplier = serializers.IntegerField(min_value=1, max_value=10)
     #: A Distributor's referral reward in plain points (owner's decision of 2026-12-30), kept on each new referral.
-    distributor_referral_points = serializers.IntegerField(min_value=1, max_value=100)
+    distributor_referral_points = serializers.IntegerField(min_value=1, max_value=500)
     welcome_bonuses_per_phone = serializers.IntegerField(min_value=0, max_value=10)
     #: What points are worth: this many points are Rs 1 (BVTGC-256). Never 0, so the clients can always divide.
     points_per_rupee = serializers.IntegerField(min_value=1, max_value=1000)
     #: Points for a post that goes live, to its author (BVTGC-254); 0 gives none.
-    official_post_points = serializers.IntegerField(min_value=0, max_value=10_000)
-    citizen_post_points = serializers.IntegerField(min_value=0, max_value=10_000)
+    official_post_points = serializers.IntegerField(min_value=0, max_value=500)
+    citizen_post_points = serializers.IntegerField(min_value=0, max_value=500)
     # The stay-active bonus (BVTGC-217; contract section 21, "Stay-active bonus").
     stay_bonus_enabled = serializers.BooleanField()
     #: [{"days": 1 to 3,650, "points": 1 to 100,000}], at most 20, no repeated days; checked one by one in

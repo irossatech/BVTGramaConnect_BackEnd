@@ -52,18 +52,49 @@ def test_a_run_takes_at_most_the_batch_oldest_first(world, settings, django_capt
 
 
 def test_posts_with_no_level_left_never_fill_the_batch(world, settings, django_capture_on_commit_callbacks):
-    # BE-DB-201: posts for Everyone, and posts already escalated to the state, have no level above them.
-    # Older than every village post, they used to take the whole batch on every run, so nothing climbed.
+    # BE-DB-201: posts already escalated to the state have no level above them. Older than every village post,
+    # they used to take the whole batch on every run, so nothing climbed.
     settings.ESCALATION_BATCH_SIZE = 2
-    for hours in (100, 90, 80):
-        overdue(world, hours, area="ap")  # for Everyone
-    overdue(world, 95, escalation_level="STATE", escalated_at=timezone.now() - timedelta(hours=70))
+    for hours in (100, 95, 90):
+        overdue(world, hours, area="ap", escalation_level="STATE", escalated_at=timezone.now() - timedelta(hours=70))
     overdue(world, 30)
     with django_capture_on_commit_callbacks(execute=True):
         assert escalate_overdue() == 1
     assert Post.objects.get(title="30 h").escalation_level == "MANDAL"
-    assert not Post.objects.filter(title__in=["100 h", "90 h", "80 h"], escalated_at__isnull=False).exists()
-    assert Post.objects.get(title="95 h").escalation_level == "STATE"
+
+
+# --- Posts for Everyone follow the time limit too (2026-12-30) ----------------------------------------------------
+
+def test_a_post_for_everyone_is_escalated_once_past_the_limit(world, django_capture_on_commit_callbacks):
+    late, early = overdue(world, 30, area="ap"), overdue(world, 10, area="ap")  # for Everyone; the limit is 24 h
+    with django_capture_on_commit_callbacks(execute=True):
+        assert escalate_overdue() == 1
+    late.refresh_from_db()
+    early.refresh_from_db()
+    assert (late.status, late.escalation_level, late.escalated_at is not None) == (PostStatus.PENDING, "STATE", True)
+    assert early.escalated_at is None  # not past the limit yet
+    Post.objects.filter(pk=late.pk).update(escalated_at=timezone.now() - timedelta(hours=48))
+    with django_capture_on_commit_callbacks(execute=True):
+        assert escalate_overdue() == 0  # once only: there is no level above the state
+
+
+def test_the_console_time_limit_applies_to_posts_for_everyone(world, django_capture_on_commit_callbacks):
+    from apps.posts.models import SettingOverride
+
+    SettingOverride.objects.create(key="REVIEW_ESCALATION_HOURS", value=6)
+    post = overdue(world, 7, area="ap")
+    with django_capture_on_commit_callbacks(execute=True):
+        assert escalate_overdue() == 1
+    post.refresh_from_db()
+    assert post.escalation_level == "STATE"
+
+
+def test_the_alert_for_a_post_for_everyone_tells_the_super_admins(world):
+    post = overdue(world, 30, area="ap")
+    assert tasks.alert_escalation(str(post.pk), "STATE", 24) >= 1
+    told = set(Notification.objects.filter(kind=NotificationKind.ESCALATION).values_list("user__username", flat=True))
+    assert "super" in told
+    assert not told & {"da_guntur", "ma_tenali", "va_kolakaluru"}  # only Super Admins review a post for Everyone
 
 
 def test_an_older_post_without_target_rows_climbs_from_its_first_area(world, django_capture_on_commit_callbacks):

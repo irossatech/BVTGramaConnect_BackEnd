@@ -670,7 +670,7 @@ WALLET_SETTINGS = {
     "referrals_per_month": "REFERRALS_PER_MONTH",
     "official_referrals_per_month": "OFFICIAL_REFERRALS_PER_MONTH",
     "official_referral_multiplier": "OFFICIAL_REFERRAL_MULTIPLIER",
-    # A Distributor's referral reward in plain points, 1 to 100 (owner's decision of 2026-12-30).
+    # A Distributor's referral reward in plain points, 1 to 500 (owner's decision of 2026-12-30).
     "distributor_referral_points": "DISTRIBUTOR_REFERRAL_POINTS",
     "welcome_bonuses_per_phone": "WELCOME_BONUSES_PER_PHONE",
     # What points are worth (BVTGC-256).

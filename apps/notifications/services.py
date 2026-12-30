@@ -407,6 +407,9 @@ def escalation_levels(refs: list[AreaRef], level: str) -> dict[AreaRef, str]:
     alerted once, at its own next level up, on the first escalation only.
     """
     lowest = max((ref.level for ref in refs), key=lambda lv: DEPTH[lv])
+    if lowest == AreaLevel.STATE:
+        # A post for Everyone, escalated once at the state (2026-12-30): its reviewers, the Super Admins.
+        return {ref: AreaLevel.STATE for ref in refs}
     first = level == NEXT_LEVEL_UP.get(lowest)
     alerts = {}
     for ref in refs:

@@ -111,7 +111,7 @@ def test_locked_none(api, world):
 
 
 @pytest.mark.parametrize("query", ["?signed_in=yesterday", "?inactive_days=0", "?inactive_days=abc",
-                                   "?inactive_days=99999", "?ordering=name"])
+                                   "?inactive_days=99999", "?ordering=title"])
 def test_bad_values_are_a_400(api, world, query):
     response = api(world.users["super"]).get(USERS + query)
     assert response.status_code == 400

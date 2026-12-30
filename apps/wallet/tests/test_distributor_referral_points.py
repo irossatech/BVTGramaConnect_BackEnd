@@ -1,6 +1,6 @@
 """A Distributor's referral reward in plain points (owner's decision of 2026-12-30; contract section 21).
 
-distributor_referral_points (1 to 100) replaces "official_referral_multiplier x referral_reward_points": it is in
+distributor_referral_points (1 to 500 since 2026-12-30; first 1 to 100) replaces "official_referral_multiplier x referral_reward_points": it is in
 GET and PATCH /admin/settings/ and GET /app-config/, kept on each referral when it starts, and new referrals carry
 reward_multiplier 1. Older referrals keep what they started with. "My referrals", the Super Admin's list and the
 CSV export show the real points.
@@ -50,16 +50,16 @@ def test_the_settings_and_app_config_carry_it(api, world):
     assert api().get(APP_CONFIG).json()["distributor_referral_points"] == 100
 
 
-@pytest.mark.parametrize("value", [1, 37, 100])
-def test_the_super_admin_saves_1_to_100(api, world, value):
+@pytest.mark.parametrize("value", [1, 37, 100, 500])
+def test_the_super_admin_saves_1_to_500(api, world, value):
     saved = api(world.users["super"]).patch(SETTINGS, {"distributor_referral_points": value}, format="json")
     assert saved.status_code == 200, saved.json()
     assert saved.json()["distributor_referral_points"] == value
     assert api().get(APP_CONFIG).json()["distributor_referral_points"] == value
 
 
-@pytest.mark.parametrize("value", [0, -5, 101, 1000, 2.5, "lots"])
-def test_outside_1_to_100_is_refused_on_the_field(api, world, value):
+@pytest.mark.parametrize("value", [0, -5, 501, 1000, 2.5, "lots"])
+def test_outside_1_to_500_is_refused_on_the_field(api, world, value):
     refused = api(world.users["super"]).patch(SETTINGS, {"distributor_referral_points": value}, format="json")
     assert refused.status_code == 400
     error = refused.json()["error"]
