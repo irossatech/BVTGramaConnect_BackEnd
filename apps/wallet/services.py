@@ -455,11 +455,15 @@ def check_wallets() -> int:
 MAX_ADJUSTMENT = 100_000
 
 
-def adjust(holder, points: int, *, reason: str, by, via: str) -> dict:
+def adjust(holder, points: int, *, reason: str, by, via: str, client_ref=None) -> dict:
     """An ADJUSTMENT entry, CONFIRMED at once, with the Super Admin's reason shown in the holder's history.
     `holder` is a citizen account or a user (an official). Taking points away is one conditional UPDATE
     (confirmed_points >= n), so the balance never goes below zero, even with two corrections at once:
-    409 not_enough_points. Returns the wallet summary."""
+    409 not_enough_points. Returns the wallet summary.
+
+    `client_ref`: the console's id for one opened Adjust dialog (a UUID). Sent again after a lost answer, or by
+    two clicks at once, it changes nothing and returns the summary as it is now, so the points count once. It
+    is the entry's idempotency key (unique per wallet); without it every call is a new adjustment."""
     user = as_user(holder)
     account = citizen_of(user)
     if account is not None and account.deleted_at is not None:
@@ -467,6 +471,24 @@ def adjust(holder, points: int, *, reason: str, by, via: str) -> dict:
             "invalid_transition", _("This account was deleted; it cannot be changed."), status=http.HTTP_409_CONFLICT
         )
     wallet = Wallet.objects.get(holder=user)
+    key = f"adj:{client_ref.hex}" if client_ref else f"adj:{uuid.uuid4().hex}"
+    done = WalletEntry.objects.filter(wallet=wallet, idempotency_key=key)
+    if client_ref and done.exists():
+        return summary(wallet)
+    try:
+        return _adjust_once(wallet, user, points, key=key, reason=reason, by=by, via=via)
+    except IntegrityError:
+        if client_ref and done.exists():  # the same Save at the same moment: the other request wrote it
+            return summary(wallet)
+        raise
+    except ApiError as error:
+        if error.error_code == "not_enough_points" and client_ref and done.exists():
+            return summary(wallet)  # a taking-away whose first try already took the points
+        raise
+
+
+def _adjust_once(wallet, user, points: int, *, key: str, reason: str, by, via: str) -> dict:
+    """One adjustment in one transaction: a duplicate key rolls the balance change back with it."""
     with transaction.atomic():
         if points < 0:
             taken = Wallet.objects.filter(pk=wallet.pk, confirmed_points__gte=-points).update(
@@ -484,7 +506,7 @@ def adjust(holder, points: int, *, reason: str, by, via: str) -> dict:
             Wallet.objects.filter(pk=wallet.pk).update(confirmed_points=F("confirmed_points") + points)
         WalletEntry.objects.create(
             wallet=wallet, points=points, kind=WalletEntry.Kind.ADJUSTMENT, status=WalletEntry.Status.CONFIRMED,
-            reason_key="adjustment", reason=reason, created_by=by, idempotency_key=f"adj:{uuid.uuid4().hex}",
+            reason_key="adjustment", reason=reason, created_by=by, idempotency_key=key,
             decided_at=timezone.now(),
         )
         record(

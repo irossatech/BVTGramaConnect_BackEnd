@@ -3200,6 +3200,7 @@
  },
  "POST /api/v1/admin/wallets/{account_id}/adjust/": {
   "request": {
+   "client_ref": "string",
    "points": "integer",
    "reason": "string"
   },

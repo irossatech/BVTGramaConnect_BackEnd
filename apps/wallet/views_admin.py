@@ -5,7 +5,7 @@ GET  /api/v1/admin/referrals/                       wallet.review_referrals: ?st
 POST /api/v1/admin/referrals/{id}/confirm/, /reject/   wallet.review_referrals: {comment}; 409 already_decided
 GET  /api/v1/admin/wallets/{account_id}/            wallet.view_wallets: one citizen's balance and history
 GET  /api/v1/admin/wallet/entries/                  wallet.view_wallets: every entry, with the export's filters (BVTGC-151)
-POST /api/v1/admin/wallets/{account_id}/adjust/     wallet.adjust_points: {points, reason}; 409 not_enough_points
+POST /api/v1/admin/wallets/{account_id}/adjust/     wallet.adjust_points: {points, reason, client_ref?}; 409 not_enough_points
 GET  /api/v1/admin/wallet/export/?type=referrals|entries&format=csv   wallet.view_wallets
 GET  /api/v1/admin/wallet/stay-bonus/summary/       wallet.view_wallets: citizens per step, points this month (BVTGC-217)
 
@@ -233,7 +233,7 @@ class AdjustWalletView(APIView):
             )
         return Response(services.adjust(
             holder, data.validated_data["points"], reason=data.validated_data["reason"], by=request.user,
-            via=client_via(request),
+            via=client_via(request), client_ref=data.validated_data.get("client_ref"),
         ))
 
 
