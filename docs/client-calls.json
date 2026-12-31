@@ -46,15 +46,6 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/admin/bills/",
-      "used_by": {
-        "app": [
-          "lib/features/grama/state/service_catalog.dart"
-        ]
-      }
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/admin/categories/",
       "used_by": {
         "app": [
@@ -98,6 +89,15 @@
         ],
         "web": [
           "src/console/logic/settings.ts"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/citizen-accounts/{}/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/wallet_admin.dart"
         ]
       }
     },
@@ -311,24 +311,26 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/admin/referrals/",
+      "path": "/api/v1/admin/official-wallets/",
       "used_by": {
         "app": [
-          "lib/features/grama/state/wallet_admin.dart"
+          "lib/features/grama/state/remote.dart"
         ],
         "web": [
-          "src/console/logic/wallet.ts"
+          "src/console/logic/users.ts"
         ]
       }
     },
     {
-      "method": "POST",
-      "path": "/api/v1/admin/referrals/{}/{}/",
+      "method": "GET",
+      "path": "/api/v1/admin/referrals/",
       "used_by": {
         "app": [
+          "lib/features/grama/state/ref_tree.dart",
           "lib/features/grama/state/wallet_admin.dart"
         ],
         "web": [
+          "src/console/logic/referralTree.ts",
           "src/console/logic/wallet.ts"
         ]
       }
@@ -375,6 +377,27 @@
         ],
         "web": [
           "src/console/logic/reports.ts"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/reports/top-referrers/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/reports_more.dart"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/reports/wallet/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/reports_more.dart"
+        ],
+        "web": [
+          "src/console/logic/dashboard.ts"
         ]
       }
     },
@@ -456,6 +479,18 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/admin/wallet/stay-bonus/summary/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/remote.dart"
+        ],
+        "web": [
+          "src/console/logic/settings.ts"
+        ]
+      }
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/admin/wallets/{}/",
       "used_by": {
         "app": [
@@ -475,6 +510,15 @@
         ],
         "web": [
           "src/console/logic/wallet.ts"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/{}/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/service_catalog.dart"
         ]
       }
     },
@@ -515,6 +559,24 @@
       }
     },
     {
+      "method": "POST",
+      "path": "/api/v1/ads/{}/click/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/ads.dart"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/ads/{}/view/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/ads.dart"
+        ]
+      }
+    },
+    {
       "method": "GET",
       "path": "/api/v1/app-config/",
       "used_by": {
@@ -522,6 +584,7 @@
           "lib/features/grama/state/remote.dart"
         ],
         "web": [
+          "src/console/logic/wallet.ts",
           "src/website/Site.tsx"
         ]
       }
@@ -570,6 +633,7 @@
       "path": "/api/v1/auth/logout/",
       "used_by": {
         "app": [
+          "lib/features/grama/data/api_client.dart",
           "lib/features/grama/state/remote.dart"
         ]
       }
@@ -818,7 +882,7 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/citizen/service-requests/",
+      "path": "/api/v1/citizen/{}",
       "used_by": {
         "app": [
           "lib/features/grama/state/service_requests.dart"
@@ -827,7 +891,7 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/citizen/service-requests/",
+      "path": "/api/v1/citizen/{}",
       "used_by": {
         "app": [
           "lib/features/grama/state/service_requests.dart"
@@ -836,7 +900,7 @@
     },
     {
       "method": "POST",
-      "path": "/api/v1/citizen/service-requests/{}/cancel/",
+      "path": "/api/v1/citizen/{}/cancel/",
       "used_by": {
         "app": [
           "lib/features/grama/state/service_requests.dart"
@@ -884,6 +948,24 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/distributor/recharges/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/distributor.dart"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/distributor/recharges/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/distributor.dart"
+        ]
+      }
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/feed/posts/",
       "used_by": {
         "app": [
@@ -896,6 +978,7 @@
       "path": "/api/v1/feed/posts/{}/",
       "used_by": {
         "app": [
+          "lib/features/grama/state/push.dart",
           "lib/features/grama/state/remote.dart"
         ]
       }
@@ -1058,6 +1141,9 @@
         "app": [
           "lib/features/grama/state/push.dart",
           "lib/features/grama/state/remote.dart"
+        ],
+        "web": [
+          "src/console/Console.tsx"
         ]
       }
     },
@@ -1084,6 +1170,7 @@
       "path": "/api/v1/me/",
       "used_by": {
         "app": [
+          "lib/features/grama/state/official_contact.dart",
           "lib/features/grama/state/remote.dart"
         ],
         "web": [
@@ -1101,6 +1188,39 @@
         ],
         "web": [
           "src/console/Console.tsx"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/me/contact/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/official_contact.dart"
+        ],
+        "web": [
+          "src/console/Console.tsx"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/me/contact/verify/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/official_contact.dart"
+        ],
+        "web": [
+          "src/console/Console.tsx"
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/me/device-id/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/official_contact.dart"
         ]
       }
     },
@@ -1210,6 +1330,9 @@
       "used_by": {
         "app": [
           "lib/features/grama/state/remote.dart"
+        ],
+        "web": [
+          "src/console/logic/compose.ts"
         ]
       }
     },
@@ -1351,32 +1474,6 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/service-requests/{}/",
-      "used_by": {
-        "app": [
-          "lib/features/grama/state/push.dart",
-          "lib/features/grama/state/service_requests.dart"
-        ],
-        "web": [
-          "src/console/logic/notifications.ts",
-          "src/console/logic/requests.ts"
-        ]
-      }
-    },
-    {
-      "method": "PATCH",
-      "path": "/api/v1/service-requests/{}/",
-      "used_by": {
-        "app": [
-          "lib/features/grama/state/service_requests.dart"
-        ],
-        "web": [
-          "src/console/logic/requests.ts"
-        ]
-      }
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/stats/",
       "used_by": {
         "app": [
@@ -1389,10 +1486,12 @@
       "path": "/api/v1/users/",
       "used_by": {
         "app": [
+          "lib/features/grama/state/distributor_handover.dart",
           "lib/features/grama/state/remote.dart"
         ],
         "web": [
           "src/console/logic/dashboard.ts",
+          "src/console/logic/distributorHandover.ts",
           "src/console/logic/requests.ts",
           "src/console/logic/users.ts"
         ]
@@ -1415,10 +1514,16 @@
       "path": "/api/v1/users/{}/",
       "used_by": {
         "app": [
-          "lib/features/grama/state/remote.dart"
+          "lib/features/grama/state/distributor_handover.dart",
+          "lib/features/grama/state/ref_tree.dart",
+          "lib/features/grama/state/remote.dart",
+          "lib/features/grama/state/wallet_admin.dart"
         ],
         "web": [
-          "src/console/logic/users.ts"
+          "src/console/logic/distributorHandover.ts",
+          "src/console/logic/referralTree.ts",
+          "src/console/logic/users.ts",
+          "src/console/logic/wallet.ts"
         ]
       }
     },
@@ -1459,7 +1564,7 @@
       }
     },
     {
-      "method": "DELETE",
+      "method": "PATCH",
       "path": "/api/v1/users/{}/role-assignments/{}/",
       "used_by": {
         "app": [
@@ -1471,8 +1576,8 @@
       }
     },
     {
-      "method": "PATCH",
-      "path": "/api/v1/users/{}/role-assignments/{}/",
+      "method": "DELETE",
+      "path": "/api/v1/users/{}/role-assignments/{}/{}",
       "used_by": {
         "app": [
           "lib/features/grama/state/remote.dart"
@@ -1513,6 +1618,21 @@
       "used_by": {
         "app": [
           "lib/features/grama/state/wallet_session.dart"
+        ],
+        "web": [
+          "src/console/logic/wallet.ts"
+        ]
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/wallet/referrals/",
+      "used_by": {
+        "app": [
+          "lib/features/grama/state/wallet_page.dart"
+        ],
+        "web": [
+          "src/console/logic/wallet.ts"
         ]
       }
     }
@@ -1546,7 +1666,17 @@
     {
       "client": "app",
       "file": "lib/features/grama/state/remote.dart",
+      "code": "get(url"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/remote.dart",
       "code": "post(path"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/reports_more.dart",
+      "code": "get(path"
     },
     {
       "client": "app",
@@ -1574,9 +1704,44 @@
       "code": "get(_accounts"
     },
     {
+      "client": "app",
+      "file": "lib/features/grama/state/wallet_admin.dart",
+      "code": "get(url"
+    },
+    {
       "client": "web",
       "file": "src/console/Console.tsx",
       "code": "del(o.url(ids[i])"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/dashboard.ts",
+      "code": "get(path"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/notifications.ts",
+      "code": "get(requestPath(n.kind === 'PRODUCT_REQUEST') + n.service_request_id + '/'"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/referralTree.ts",
+      "code": "get(url"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/reportsMore.ts",
+      "code": "get(path"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/requests.ts",
+      "code": "get(requestPath(isProduct(r)) + r.id + '/'"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/requests.ts",
+      "code": "patch(requestPath(isProduct(r)) + r.id + '/'"
     },
     {
       "client": "web",
@@ -1631,6 +1796,16 @@
     {
       "client": "web",
       "file": "src/console/logic/wallet.ts",
+      "code": "get(ACCOUNTS + id + '/'"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/wallet.ts",
+      "code": "get(url"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/wallet.ts",
       "code": "post(ACCOUNTS + 'find/'"
     },
     {
@@ -1656,7 +1831,17 @@
     {
       "client": "web",
       "file": "src/console/logic/wallet.ts",
+      "code": "post(url + 'subscribe/'"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/wallet.ts",
       "code": "post(url + 'unblock/'"
+    },
+    {
+      "client": "web",
+      "file": "src/console/logic/wallet.ts",
+      "code": "post(url + 'unsubscribe/'"
     }
   ]
 }
