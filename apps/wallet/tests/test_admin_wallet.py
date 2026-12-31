@@ -259,6 +259,93 @@ def test_no_adjustment_for_a_deleted_or_unknown_account(admin, pair):
     assert admin.get(f"/api/v1/admin/wallets/{uuid.uuid4()}/").status_code == 404
 
 
+# --- Sending an adjustment again (client_ref, BACKEND.md item 3) ----------------------------------------------------
+
+def adjust_ref(admin, account, points, ref, reason="Help-line fix"):
+    return admin.post(
+        f"/api/v1/admin/wallets/{account.pk}/adjust/", {"points": points, "reason": reason, "client_ref": ref},
+        format="json",
+    )
+
+
+def test_the_same_client_ref_adds_the_points_once(admin, pair):
+    account, ref = pair.referrer.citizen_account, str(uuid.uuid4())
+    first = adjust_ref(admin, account, 30, ref)
+    again = adjust_ref(admin, account, 30, ref)
+    assert (first.status_code, again.status_code) == (200, 200)
+    assert first.json() == again.json()
+    assert again.json()["confirmed_points"] == 30
+    assert cache(account) == (50, 30)
+    assert WalletEntry.objects.filter(kind=K.ADJUSTMENT).count() == 1
+    assert AuditLog.objects.filter(action="wallet.adjusted").count() == 1
+    assert services.check_wallets() == 0
+
+
+def test_the_same_client_ref_takes_points_away_once(admin, pair):
+    account = pair.referrer.citizen_account
+    adjust(admin, account, 40)
+    ref = str(uuid.uuid4())
+    assert adjust_ref(admin, account, -40, ref).json()["confirmed_points"] == 0
+    again = adjust_ref(admin, account, -40, ref)  # would be 409 not_enough_points as a new adjustment
+    assert (again.status_code, again.json()["confirmed_points"]) == (200, 0)
+    assert WalletEntry.objects.filter(kind=K.ADJUSTMENT).count() == 2
+    assert services.check_wallets() == 0
+
+
+def test_a_new_client_ref_or_none_is_a_new_adjustment(admin, pair):
+    account = pair.referrer.citizen_account
+    adjust_ref(admin, account, 10, str(uuid.uuid4()))
+    adjust_ref(admin, account, 10, str(uuid.uuid4()))
+    adjust(admin, account, 10)
+    adjust(admin, account, 10)
+    assert cache(account) == (50, 40)
+    assert AuditLog.objects.filter(action="wallet.adjusted").count() == 4
+
+
+def test_one_client_ref_on_two_wallets_counts_on_each(admin, pair):
+    ref = str(uuid.uuid4())
+    adjust_ref(admin, pair.referrer.citizen_account, 5, ref)
+    adjust_ref(admin, pair.referee, 7, ref)
+    assert cache(pair.referrer.citizen_account) == (50, 5)
+    assert cache(pair.referee) == (0, 27)  # its 20 welcome points are already confirmed
+
+
+def test_a_refused_adjustment_can_be_sent_again_with_the_same_ref(admin, pair):
+    account, ref = pair.referrer.citizen_account, str(uuid.uuid4())
+    refused = adjust_ref(admin, account, -10, ref)
+    assert (refused.status_code, err(refused)) == (409, "not_enough_points")
+    adjust(admin, account, 10)
+    assert adjust_ref(admin, account, -10, ref).json()["confirmed_points"] == 0
+    assert WalletEntry.objects.filter(kind=K.ADJUSTMENT).count() == 2
+
+
+def test_a_client_ref_must_be_a_uuid(admin, pair):
+    response = adjust_ref(admin, pair.referrer.citizen_account, 10, "not-a-uuid")
+    assert (response.status_code, err(response)) == (400, "validation_error")
+    assert "client_ref" in response.json()["error"]["fields"]
+    assert not WalletEntry.objects.filter(kind=K.ADJUSTMENT).exists()
+
+
+def test_two_saves_at_the_same_moment_count_once(admin, pair, monkeypatch):
+    """The other request wrote the entry between this one's check and its insert: the duplicate key rolls this
+    one's balance change back, and the answer is the summary."""
+    account = pair.referrer.citizen_account
+    ref = uuid.uuid4()
+    real = services._adjust_once
+
+    def the_other_request_first(wallet, user, points, **kwargs):
+        real(wallet, user, points, **kwargs)
+        return real(wallet, user, points, **kwargs)
+
+    monkeypatch.setattr(services, "_adjust_once", the_other_request_first)
+    result = services.adjust(account, 25, reason="x", by=None, via="console", client_ref=ref)
+    assert result["confirmed_points"] == 25
+    assert cache(account) == (50, 25)
+    assert WalletEntry.objects.filter(kind=K.ADJUSTMENT).count() == 1
+    assert AuditLog.objects.filter(action="wallet.adjusted").count() == 1
+    assert services.check_wallets() == 0
+
+
 # --- The CSV export -----------------------------------------------------------------------------------------------------
 
 def test_the_referrals_export_holds_no_full_email_or_number(admin, world, pair):

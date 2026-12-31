@@ -306,6 +306,9 @@ class CommentSerializer(serializers.Serializer):
 class AdjustSerializer(serializers.Serializer):
     points = serializers.IntegerField(min_value=-MAX_ADJUSTMENT, max_value=MAX_ADJUSTMENT)
     reason = serializers.CharField(max_length=500, help_text="Shown in the citizen's wallet history")
+    client_ref = serializers.UUIDField(
+        required=False, help_text="One id per opened Adjust dialog: sent again after a lost answer, it counts once"
+    )
 
     def validate_points(self, value):
         if value == 0:
