@@ -10,7 +10,10 @@ How a call is read: the clients call the API through small helpers with fixed me
 upload/uploadAll('path/')`). The first argument is read up to its comma: string pieces are kept, anything
 else (`+ a.id +`, `${id}`, `$vid`) becomes `{}`. A call whose address does not start with a string (for
 example `h.api.patch(path, …)`) cannot be read; it is listed under `unchecked` with its file, so nobody
-believes it is covered.
+believes it is covered. So is a Dart address with a private helper inside (`'citizen/${_reqPath(p)}'`): the
+helper writes part of the path, which cannot be read. A value that holds a query string (`+ (x ? '?a=' + y :
+'')`) ends the path. A call in PLANNED is a route the server does not have yet, which the client keeps switched
+off until it does: it is listed under `unchecked` with its reason, and the test fails once the route exists.
 """
 
 from __future__ import annotations
@@ -27,6 +30,18 @@ WEB_METHODS = {"get": "GET", "getBackground": "GET", "post": "POST", "patch": "P
                "upload": "POST", "download": "GET"}
 APP_METHODS = {"get": "GET", "post": "POST", "patch": "PATCH", "delete": "DELETE", "upload": "POST",
                "uploadAll": "POST"}
+
+#: Calls to routes this server does not have yet, kept switched off in the client until it does:
+#: (method, path) -> why. Remove an entry when the route lands (test_client_calls fails until then).
+PLANNED = {
+    ("GET", "/api/v1/distributor/recharges/"):
+        "Distributor recharges: the app keeps them off (_rechargesOnServer = false) until the server has them",
+    ("POST", "/api/v1/distributor/recharges/"):
+        "Distributor recharges: the app keeps them off (_rechargesOnServer = false) until the server has them",
+}
+
+_PRIVATE_HELPER = re.compile(r"\$\{_\w+\(")
+_QUERY_VALUE = re.compile(r"['\"`]\?")
 
 _WEB_CALL = re.compile(r"\.(" + "|".join(WEB_METHODS) + r")\s*(?:<[^()]*?>)?\s*\(")
 _APP_CALL = re.compile(r"\.(" + "|".join(APP_METHODS) + r")\s*\(")
@@ -110,7 +125,8 @@ def _read_literal(text: str, i: int, *, dart: bool) -> tuple[str, int]:
                 depth += text[k] == "{"
                 depth -= text[k] == "}"
                 k += 1
-            out.append("{}")
+            # `${x ? '' : '?a=…'}` is a query string: "?" ends the path (address() cuts there).
+            out.append("?" if _QUERY_VALUE.search(text[j:k]) else "{}")
             j = k
         elif dart and ch == "$" and re.match(r"[A-Za-z_]", text[j + 1:j + 2]):
             k = j + 1
@@ -128,6 +144,8 @@ def address(expression: str, *, dart: bool) -> str | None:
     """`'/admin/ads/' + a.id + '/'` -> `/admin/ads/{}/`. None when it does not start with a string."""
     out, i, first = [], 0, True
     expression = expression.strip()
+    if dart and _PRIVATE_HELPER.search(expression):
+        return None  # a helper writes part of the path
     while i < len(expression):
         ch = expression[i]
         if ch.isspace() or ch == "+":
@@ -140,11 +158,13 @@ def address(expression: str, *, dart: bool) -> str | None:
             if first:
                 return None
             # Anything else up to the next top-level "+" is one value.
-            depth = 0
+            depth, start = 0, i
             while i < len(expression) and not (expression[i] == "+" and depth == 0):
                 depth += expression[i] in "([{"
                 depth -= expression[i] in ")]}"
                 i += 1
+            if _QUERY_VALUE.search(expression[start:i]):
+                break  # a query string: the path ended before it
             out.append("{}")
         first = False
     path = "".join(out).split("?", 1)[0]
@@ -235,7 +255,13 @@ def scan(web_dir: Path | None, app_dir: Path | None) -> tuple[list[Call], list[U
 
 def as_document(calls: list[Call], unchecked: list[Unchecked]) -> dict:
     grouped: dict[tuple[str, str], dict[str, set[str]]] = {}
+    planned = [call for call in calls if (call.method, call.path) in PLANNED]
+    unchecked = list(unchecked) + [
+        Unchecked(c.client, c.source, f"{c.method} {c.path}: planned. {PLANNED[(c.method, c.path)]}") for c in planned
+    ]
     for call in calls:
+        if (call.method, call.path) in PLANNED:
+            continue
         grouped.setdefault((call.path, call.method), {}).setdefault(call.client, set()).add(call.source)
     return {
         "about": "Every API call of the web console and website (web) and the mobile app (app), read from their "
