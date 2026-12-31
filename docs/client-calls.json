@@ -882,33 +882,6 @@
     },
     {
       "method": "GET",
-      "path": "/api/v1/citizen/{}",
-      "used_by": {
-        "app": [
-          "lib/features/grama/state/service_requests.dart"
-        ]
-      }
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/citizen/{}",
-      "used_by": {
-        "app": [
-          "lib/features/grama/state/service_requests.dart"
-        ]
-      }
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/citizen/{}/cancel/",
-      "used_by": {
-        "app": [
-          "lib/features/grama/state/service_requests.dart"
-        ]
-      }
-    },
-    {
-      "method": "GET",
       "path": "/api/v1/contact-types/",
       "used_by": {
         "app": [
@@ -943,24 +916,6 @@
       "used_by": {
         "app": [
           "lib/features/grama/state/remote.dart"
-        ]
-      }
-    },
-    {
-      "method": "GET",
-      "path": "/api/v1/distributor/recharges/",
-      "used_by": {
-        "app": [
-          "lib/features/grama/state/distributor.dart"
-        ]
-      }
-    },
-    {
-      "method": "POST",
-      "path": "/api/v1/distributor/recharges/",
-      "used_by": {
-        "app": [
-          "lib/features/grama/state/distributor.dart"
         ]
       }
     },
@@ -1564,7 +1519,7 @@
       }
     },
     {
-      "method": "PATCH",
+      "method": "DELETE",
       "path": "/api/v1/users/{}/role-assignments/{}/",
       "used_by": {
         "app": [
@@ -1576,8 +1531,8 @@
       }
     },
     {
-      "method": "DELETE",
-      "path": "/api/v1/users/{}/role-assignments/{}/{}",
+      "method": "PATCH",
+      "path": "/api/v1/users/{}/role-assignments/{}/",
       "used_by": {
         "app": [
           "lib/features/grama/state/remote.dart"
@@ -1650,6 +1605,21 @@
     },
     {
       "client": "app",
+      "file": "lib/features/grama/state/distributor.dart",
+      "code": "GET /api/v1/distributor/recharges/: planned. Distributor recharges: the app keeps them off (_rechargesOnServer = false) until the server has them"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/distributor.dart",
+      "code": "POST /api/v1/distributor/recharges/: planned. Distributor recharges: the app keeps them off (_rechargesOnServer = false) until the server has them"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/push.dart",
+      "code": "get('${_reqPath(product)}$req/'"
+    },
+    {
+      "client": "app",
       "file": "lib/features/grama/state/remote.dart",
       "code": "get(next"
     },
@@ -1697,6 +1667,31 @@
       "client": "app",
       "file": "lib/features/grama/state/service_catalog.dart",
       "code": "uploadAll(path"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/service_requests.dart",
+      "code": "get('${_reqPath(r.product)}$id/'"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/service_requests.dart",
+      "code": "get('citizen/${_reqPath(product)}'"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/service_requests.dart",
+      "code": "patch('${_reqPath(r.product)}${r.id}/'"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/service_requests.dart",
+      "code": "post('citizen/${_reqPath(product)}'"
+    },
+    {
+      "client": "app",
+      "file": "lib/features/grama/state/service_requests.dart",
+      "code": "post('citizen/${_reqPath(r.product)}${r.id}/cancel/'"
     },
     {
       "client": "app",

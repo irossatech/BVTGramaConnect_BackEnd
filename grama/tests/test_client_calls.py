@@ -30,6 +30,24 @@ def test_every_client_call_exists_on_this_server(call):
     assert issue is None, f"{call['method']} {call['path']}: {issue}. Called by {users}"
 
 
+def test_planned_calls_are_still_missing_here():
+    """A planned call is a route the server does not have yet. Once it exists, remove it from PLANNED so the
+    contract test checks it like every other call."""
+    for method, path in clientcalls.PLANNED:
+        assert clientcalls.problem(path, method, words()) is not None, f"{method} {path} exists now: remove it from PLANNED"
+
+
+def test_the_scanner_reads_query_strings_helpers_and_planned_calls():
+    assert clientcalls.address("'/users/' + u.id + '/roles/' + r.id + '/' + (m ? '?move=' + m : '')", dart=False) == "/users/{}/roles/{}/"
+    assert clientcalls.address("'users/${u.id}/roles/${r.id}/' '${m.isEmpty ? '' : '?move=${m}'}'", dart=True) == "users/{}/roles/{}/"
+    assert clientcalls.address("'citizen/${_reqPath(product)}'", dart=True) is None
+    assert clientcalls.address("'posts/${r.id}/'", dart=True) == "posts/{}/"
+    call = clientcalls.Call("app", "GET", "/api/v1/distributor/recharges/", "lib/x.dart")
+    document = clientcalls.as_document([call], [])
+    assert document["calls"] == []
+    assert document["unchecked"][0]["code"].startswith("GET /api/v1/distributor/recharges/: planned.")
+
+
 def test_the_list_covers_both_clients_and_the_login_calls():
     clients = {client for call in CALLS for client in call["used_by"]}
     assert clients == {"web", "app"}
